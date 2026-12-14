@@ -1,0 +1,43 @@
+{
+  "root": ".",
+  "shooter": "GLeonard",
+  "units": {
+    "angular": "moa",
+    "atz": "moa",
+    "charge": "gr",
+    "coal": "in",
+    "diameter": "in",
+    "direction": "deg",
+    "distance": "m",
+    "energy": "J",
+    "headspace": "in",
+    "length": "mm",
+    "mass": "gr",
+    "pressure": "psi",
+    "temperature": "F",
+    "velocity": "fps",
+    "volume": "ml",
+    "wind": "fps"
+  },
+  "loads": {
+    "roots": [
+      "../loads",
+      "../../ChamberSim-Reloaded/loads"
+    ],
+    "extensions": [
+      ".csrload",
+      ".grtload"
+    ],
+    "maxDepth": 4
+  },
+  "apps": {
+    "chambersim": "open ../build/debug/ChamberSimReloaded.app",
+    "grt": "",
+    "quickload": ""
+  },
+  "referenceLength_mm": 20,
+  "zoomStep": 1.15,
+  "statisticsConvention": "sample",
+  "groupBasis": "centre",
+  "listen": "127.0.0.1:0"
+}

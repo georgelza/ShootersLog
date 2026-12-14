@@ -1,0 +1,87 @@
+[
+  {
+    "dir": "12122026_Matroosberg_LD_G_Leonard",
+    "date": "2026-12-12",
+    "location": "Matroosberg LD",
+    "shooter": "G Leonard",
+    "pages": [
+      {
+        "id": "P-9db244d7",
+        "label": "page1 50 m",
+        "distance_m": 50,
+        "photo": "source_artefacts/P-9db244d7.jpg",
+        "targets": [
+          {
+            "id": "T-a14c42ad",
+            "label": "Target 1",
+            "caliber": "6.5CM",
+            "holes": 5,
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+          }
+        ]
+      },
+      {
+        "id": "P-eea79792",
+        "label": "page2 50 m",
+        "distance_m": 50,
+        "photo": "source_artefacts/P-eea79792.jpg",
+        "targets": [
+          {
+            "id": "T-39ef6dda",
+            "label": "Target 1",
+            "caliber": "6.5CM",
+            "holes": 5,
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+          }
+        ]
+      },
+      {
+        "id": "P-d4044647",
+        "label": "Matroos 25 m",
+        "distance_m": 25,
+        "photo": "source_artefacts/P-d4044647.jpg",
+        "targets": [
+          {
+            "id": "T-40a1d3bf",
+            "label": "Target 1",
+            "caliber": "300PRC",
+            "holes": 2,
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+          },
+          {
+            "id": "T-492b5983",
+            "label": "Target 2",
+            "caliber": "300PRC",
+            "holes": 2,
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+          },
+          {
+            "id": "T-bff3202f",
+            "label": "Target 3",
+            "caliber": "300PRC",
+            "holes": 2,
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+          },
+          {
+            "id": "T-76dab760",
+            "label": "Target 4",
+            "caliber": "300PRC",
+            "holes": 2,
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+          }
+        ]
+      }
+    ],
+    "targets": 6,
+    "holes": 18
+  },
+  {
+    "dir": "11022023_xxx_GLeonard",
+    "date": "2023-02-11",
+    "location": "xxx",
+    "shooter": "GLeonard",
+    "pages": [],
+    "targets": 0,
+    "holes": 0
+  }
+]

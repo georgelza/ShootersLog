@@ -1,0 +1,221 @@
+// Package model is the document: one entry, its pages, their targets, their impacts and the
+// chronograph datasets that made them. The json tags are the on-disk contract (logbook.json).
+package model
+
+import "time"
+
+// Clock is a wall-clock time of day as a chronograph writes it ("07:50:55"), with no date and no zone.
+type Clock string
+
+// Point is a position in the stored image's pixels.
+type Point struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+// Impact is one hole, in its target's frame: millimetres, x right (windage), y up (elevation),
+// origin at that target's point of aim.
+type Impact struct {
+	N           int      `json:"n"`    // 1..m within its target: tagging order = firing order
+	Xmm         float64  `json:"x_mm"` // measured from this target's aim point
+	Ymm         float64  `json:"y_mm"`
+	DatasetShot int      `json:"datasetShot,omitempty"`  // 1-based shot chosen for this hole, 0 = follow firstShot
+	Velocity    *float64 `json:"velocity_mps,omitempty"` // only when typed in
+	Time        *Clock   `json:"time,omitempty"`         // only when typed in
+	Ignored     bool     `json:"ignored,omitempty"`
+	Remark      string   `json:"remark,omitempty"`
+}
+
+// Reference is the two points that give the photo its scale, and what they are apart on paper.
+type Reference struct {
+	From     Point   `json:"from"`
+	To       Point   `json:"to"`
+	LengthMm float64 `json:"length_mm"`
+	Preset   string  `json:"preset,omitempty"`
+}
+
+// Placement is a position in fractions of the image, so it survives a crop or a resize.
+type Placement struct {
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	Scale float64 `json:"scale,omitempty"`
+}
+
+// Label is free text placed on the page.
+type Label struct {
+	Text   string    `json:"text"`
+	At     Placement `json:"at"`
+	Colour string    `json:"colour,omitempty"`
+}
+
+// LoadRef is a pointer to a load that lives somewhere else — or nowhere.
+type LoadRef struct {
+	Source      string   `json:"source"` // chambersim | grt | quickload | manual | other | ""
+	Path        string   `json:"path,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Title       string   `json:"title,omitempty"`
+	BulletMake  string   `json:"bulletMake,omitempty"`
+	BulletModel string   `json:"bulletModel,omitempty"`
+	Propellant  string   `json:"propellant,omitempty"`
+	COALMm      *float64 `json:"coal_mm,omitempty"`
+	HeadspaceMm *float64 `json:"headspace_mm,omitempty"`
+	BrassMake   string   `json:"brassMake,omitempty"`
+	BrassLot    string   `json:"brassLot,omitempty"`
+	PrimerMake  string   `json:"primerMake,omitempty"`
+	PrimerModel string   `json:"primerModel,omitempty"`
+	BulletLot   string   `json:"bulletLot,omitempty"`
+	PowderLot   string   `json:"powderLot,omitempty"`
+	// CaseVolumeMl is the case's usable volume (grains of water is the other unit the reloader
+	// thinks in); ShoulderMm is the cartridge's shoulder datum, which decides headspace.
+	CaseVolumeMl *float64 `json:"caseVolume_ml,omitempty"`
+	ShoulderMm   *float64 `json:"shoulder_mm,omitempty"`
+	ChargeGr     *float64 `json:"charge_gr,omitempty"`
+	MassGr       *float64 `json:"projectileMass_gr,omitempty"`
+	Model        string   `json:"model,omitempty"`
+	Note         string   `json:"note,omitempty"`
+}
+
+// Gun names the firearm a target was shot with.
+type Gun struct {
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
+// Target is one set of impacts around one point of aim, from one firearm, bullet and load.
+type Target struct {
+	ID          string    `json:"id"`
+	Label       string    `json:"label"`
+	Aim         Point     `json:"aim"`
+	Gun         Gun       `json:"gun"`
+	Caliber     string    `json:"caliber"`
+	BulletMm    float64   `json:"bulletDiameter_mm"`
+	Load        *LoadRef  `json:"load,omitempty"`
+	Impacts     []Impact  `json:"impacts"`
+	Dataset     string    `json:"dataset"`
+	First       int       `json:"firstShot"`
+	Manual      *Summary  `json:"summaryManual,omitempty"`
+	Panel       Placement `json:"panel"`
+	PanelChrono Placement `json:"panelChrono,omitempty"`
+	Style       string    `json:"panelStyle,omitempty"`
+	Outputs     []string  `json:"outputs,omitempty"`
+	Ignored     bool      `json:"ignored,omitempty"`
+	Remark      string    `json:"remark,omitempty"`
+}
+
+// ShotPlace is one piece of paper at one distance.
+type ShotPlace struct {
+	ID          string    `json:"id"`
+	Label       string    `json:"label"`
+	DistanceM   float64   `json:"distance_m"`
+	Photo       string    `json:"photo"`                 // the image we render, relative to the entry
+	PhotoSource string    `json:"photoSource,omitempty"` // the original as uploaded (may be HEIC)
+	PhotoName   string    `json:"photoOriginalName"`
+	Crop        *Crop     `json:"crop,omitempty"`
+	Reference   Reference `json:"reference"`
+	PxPerMm     float64   `json:"pxPerMm"`
+	RotationDeg float64   `json:"rotation_deg,omitempty"`
+	Kind        string    `json:"kind,omitempty"`
+	Targets     []Target  `json:"targets"`
+	Labels      []Label   `json:"labels,omitempty"`
+	Guest       bool      `json:"guest,omitempty"`
+	Remark      string    `json:"remark,omitempty"`
+}
+
+// Crop is a fraction of the image.
+type Crop struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+// ChronoShot is one row of a chronograph session, normalised to m/s and J.
+type ChronoShot struct {
+	N         int      `json:"n"`
+	Time      *Clock   `json:"time,omitempty"`
+	Velocity  float64  `json:"velocity_mps"`
+	DeltaAvg  *float64 `json:"deltaAvg_mps,omitempty"`
+	EnergyJ   *float64 `json:"energy_J,omitempty"`
+	PowerFact *float64 `json:"powerFactor,omitempty"`
+	Bore      string   `json:"bore,omitempty"`
+	Note      string   `json:"note,omitempty"`
+}
+
+// Summary is the session's own numbers, kept verbatim.
+type Summary struct {
+	Count      int               `json:"count"`
+	AverageMps *float64          `json:"average_mps,omitempty"`
+	SdMps      *float64          `json:"sd_mps,omitempty"`
+	SpreadMps  *float64          `json:"spread_mps,omitempty"`
+	AverageJ   *float64          `json:"averageEnergy_J,omitempty"`
+	AveragePF  *float64          `json:"averagePowerFactor,omitempty"`
+	WeightGr   *float64          `json:"projectileWeight_gr,omitempty"`
+	SDConvent  string            `json:"sdConvention,omitempty"` // population | sample | manual | ""
+	Note       string            `json:"note,omitempty"`
+	Date       *time.Time        `json:"date,omitempty"`
+	Units      map[string]string `json:"units,omitempty"` // the units these figures are in
+}
+
+// Dataset is one chronograph string as imported.
+type Dataset struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Format string `json:"format"`
+	File   string `json:"file"` // the file the shots were read from
+	// Files lists every file this session was imported from — a Garmin session saved as CSV, XLSX
+	// and FIT is one dataset with three files, not three datasets.
+	Files      []string     `json:"files,omitempty"`
+	Series     string       `json:"series,omitempty"`
+	ImportedAt time.Time    `json:"importedAt"`
+	TZOffset   *int         `json:"tzOffsetMin,omitempty"`
+	OffsetFrom string       `json:"offsetFrom,omitempty"`
+	Summary    Summary      `json:"summary"`
+	Shots      []ChronoShot `json:"shots"`
+}
+
+// Location is the entry's one place.
+type Location struct {
+	Name      string   `json:"name"`
+	Latitude  *float64 `json:"latitude,omitempty"`
+	Longitude *float64 `json:"longitude,omitempty"`
+	AltitudeM *float64 `json:"altitude_m,omitempty"`
+}
+
+// Conditions are the day's weather and target geometry, all optional.
+type Conditions struct {
+	TemperatureC *float64 `json:"temperature_C,omitempty"`
+	PressureHpa  *float64 `json:"airPressure_hpa,omitempty"`
+	HumidityPct  *float64 `json:"humidity_percent,omitempty"`
+	WindMps      *float64 `json:"wind_mps,omitempty"`
+	WindDirDeg   *float64 `json:"windDirection_deg,omitempty"`
+	// WindReference says what WindDirDeg is measured against: "compass" (from north) or
+	// "shooting" (relative to the firing direction, 0 = from straight ahead).
+	WindReference  string   `json:"windReference,omitempty"`
+	ShootingDirDeg *float64 `json:"shootingDirection_deg,omitempty"`
+	InclinationDeg *float64 `json:"inclination_deg,omitempty"` // positive up, negative down
+	ElevationDeg   *float64 `json:"elevation_deg,omitempty"`
+}
+
+// Entry is one shooter's session: one date, one location, one set of conditions.
+type Entry struct {
+	ID         string      `json:"id"`
+	Folder     string      `json:"folder"`
+	Date       string      `json:"date"` // yyyy-mm-dd
+	Shooter    string      `json:"shooter"`
+	Note       string      `json:"note,omitempty"`
+	Location   Location    `json:"location"`
+	Conditions Conditions  `json:"conditions"`
+	Datasets   []Dataset   `json:"datasets"`
+	Places     []ShotPlace `json:"shotPlaces"`
+}
+
+// Document is the file: format version, the app that wrote it, the entry.
+type Document struct {
+	Format int    `json:"format"`
+	App    string `json:"app"`
+	// Units records what this entry was measured in. config.json is the default at open time;
+	// anything here is a deviation that belongs to the record, so reopening the entry shows the
+	// units it was written with.
+	Units map[string]string `json:"units,omitempty"`
+	Entry Entry             `json:"entry"`
+}

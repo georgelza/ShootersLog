@@ -1,0 +1,26 @@
+{
+  "app": "logbook 0.4.4",
+  "entry": {
+    "conditions": {},
+    "datasets": [],
+    "date": "2023-02-11",
+    "folder": "11022023_xxx_GLeonard",
+    "id": "11022023_xxx_GLeonard",
+    "location": {
+      "name": "xxx"
+    },
+    "shooter": "GLeonard",
+    "shotPlaces": []
+  },
+  "format": 1,
+  "units": {
+    "length": "mm",
+    "velocity": "fps",
+    "energy": "J",
+    "pressure": "psi",
+    "temperature": "C",
+    "wind": "m/s",
+    "angular": "moa",
+    "atz": "moa"
+  }
+}

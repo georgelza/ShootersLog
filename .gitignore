@@ -1,0 +1,58 @@
+# ---- build output and IDE files -------------------------------------------------------------
+/build/
+/build-*/
+CMakeLists.txt.user*
+*.autosave
+.cache/
+.vscode/
+compile_commands.json
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- material that comes from the original program: do NOT publish ---------------------------
+# (the original's license forbids reverse engineering and redistribution; keep these local)
+
+# the original's database (decrypted copy) and anything derived from it
+*.db
+*.db.gz
+*.sqlite
+tools/GordonsReloadingTool*
+reference/
+tools/GRTRef/calibers.json
+tools/GRTRef/powders.json
+tools/GRTRef/jobs/
+tools/GRTRef/jobs_all/
+tools/GRTRef/jobs_done/
+tools/GRTRef/jobs[0-9]*/
+tools/GRTRef/jobs_*/
+analysis/calibrated.json
+
+# scripts and reports about extracting the database key (and the decryption reports)
+tools/grt_extract_key.sh
+tools/grt_*report*.txt
+
+# sample loads and screenshots taken from the original program
+*.grtload
+*.csrload
+!data/measurements/*.grtload
+!tests/fixtures/*.grtload
+tests/data/
+user/*
+
+# personal agent notes and local Claude Code state (the shared instructions are AGENTS.md, CLAUDE.md, .agents/skills)
+CLAUDE.local.md
+.claude/*
+!.claude/skills
+
+# files exchanged with the VM that runs the original program
+results/
+*.log
+
+# manufacturer catalogues used as data sources (not ours to redistribute)
+/Vectan-Reloading-catalogue*.pdf
+
+# downloaded manufacturer data (manuals, web pages, sample files): local only, see scripts/data/loaddata/README.md
+/scripts/data/loaddata/sources/
+/*.pdf

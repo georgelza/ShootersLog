@@ -217,17 +217,17 @@
         "photo": "source_artefacts/P-9db244d7.jpg",
         "photoOriginalName": "logbook-3474732318.jpg",
         "photoSource": "source_artefacts/P-9db244d7.jpg",
-        "pxPerMm": 8.56228327948121,
+        "pxPerMm": 8.326239280492647,
         "reference": {
           "from": {
-            "x": 110.7697652787657,
-            "y": 388.12477430650546
+            "x": 110.85637970507862,
+            "y": 386.9654735235469
           },
           "length": 20,
           "preset": "custom",
           "to": {
-            "x": 281.99316080319534,
-            "y": 390.88644197625433
+            "x": 277.36262031953913,
+            "y": 389.450641293912
           }
         },
         "targets": [

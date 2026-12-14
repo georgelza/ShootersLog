@@ -233,6 +233,7 @@ async function bindWindow() {
   rt.EventsOn('menu', async (action) => {
     if (action === 'new-entry') { el('btn-new-entry').click(); return; }
     if (action === 'save') {
+      commitFocusedField();
       await save();
       setHint('saved ' + state.dir);
       return;
@@ -240,6 +241,7 @@ async function bindWindow() {
     if (action === 'preferences') { openPreferences(); return; }
     if (action === 'report') { openReport(); return; }
     if (action === 'save-as') {
+      commitFocusedField();
       await save(); // the copy is of what is on disk, so write the record first
       try {
         const path = await api.SaveEntryAs(state.dir);
@@ -324,6 +326,16 @@ el('btn-print').onclick = async () => {
     try { await api.Print(); } catch (err) { setHint('could not print: ' + err.message); }
   } else { el('report-frame').contentWindow?.print?.(); }
 };
+
+// A field commits on blur, and ⌘S can arrive while the cursor is still in it: the menu's Save would
+// then write the document as it was *before* the edit, and the redraw would put the old number back.
+// Letting go of the field first runs its own handler, which sets the value before anything is saved.
+function commitFocusedField() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return;
+  if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return;
+  active.blur();
+}
 
 // ---------- preferences ----------
 

@@ -1,57 +1,380 @@
 # Logbook
 
-A shooter's record: one **entry** per day (date · location · shooter), each holding **target pages** (one
-photograph at one distance), each page holding its **targets** (a point of aim and the holes), and the
-**chronograph sessions** the holes are matched to. The record is plain files — `logbook.json` per entry,
-photographs beside it — so a logbook can be read, copied and version-controlled without this program.
+A shooter's record: one **entry** per day (date · location · shooter), each holding **target pages**
+(one photograph at one distance), each page holding its **targets** (a point of aim and the holes),
+and the **chronograph sessions** the holes are read against. The record is plain files —
+`logbook.json` per entry, photographs beside it — so a logbook can be read, copied and
+version-controlled without this program.
 
-- Design and decisions: [logbook.md](logbook.md)
-- The document format is the contract: numbers are stored in the units the entry was measured in, and
-  converted to SI only in memory.
+This file describes **what the program asks for and what it keeps**: every panel, every field, what is
+required, and where it lands on disk. It is deliberately plain so it can be rewritten in friendlier
+words.
 
-## The window (macOS, Windows, Linux)
+- Design and the decisions behind it: [logbook.md](logbook.md)
 
-One codebase, one window: Go for everything, Wails for the window, and the platform's own webview to
-draw the page — so there is no bundled browser, and the Open, Save and print panels are the system's.
+---
 
-```bash
-cd logbook
-./run.sh                     # builds the window on first use, then starts it
-./run.sh -root ~/shoots      # against another logbook folder
+## Starting it
+
+| | |
+|:---|:---|
+| **`./run.sh`** | starts the window (builds it on first use if needed) |
+| `./run.sh -root ~/shoots` | starts it against another logbook folder |
+| `./logbook serve` | **deprecated**, development and tests only: the same page in a browser (no menus, no platform panels) |
+
+Build requirements: Go, and the Wails CLI once
+(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`); macOS (Xcode command-line tools),
+Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.1-dev`). Each platform builds on itself.
+
+---
+
+## The window at a glance
+
+```
+┌ title bar ──────────────────────────────────────────────────────────────────────────────────┐
+│ Logbook         │ Logbook · Report ×                │ …entry name… │[Report] [Preferences…] │
+├ sidebar (left) ─┬ canvas (middle) ──────────────────┬ cards (right)─────────────────────────┤
+│ Entry           │ toolbar: Look · Set reference ·   │ Entry                                 │
+│ Target Page     │ Point of aim · Mark impact ·      │ Conditions                            │
+│ Targets         │ zoom − % + Fit wheel · Overlay ·  │ Page                                  │
+│ Photos          │ Export                            │ Load                                  │ 
+│ Chronograph     │                                   │ Group                                 │
+│ Mapping         │ the photograph of the page        │ Chronograph                           │
+├─────────────────┴───────────────────────────────────┴───────────────────────────────────────┤
+│ status bar: the last thing that happened                                                    │
+└─────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-`run.sh` needs the Wails CLI once: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`; behind it is
-`wails build -s -ldflags "-X main.version=0.20.0"` → `build/bin/Logbook.app | Logbook.exe | Logbook`.
+The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
+the **cards** are the record of what is selected. Everything saves as you go — there is no unsaved
+state, and *File ▸ Save* (⌘S) only makes certain of it.
 
-| Platform | Needs | Result |
-|---|---|---|
-| macOS (ARM64) | Xcode command-line tools | `build/bin/Logbook.app` |
-| Windows (AMD64) | Go and WebView2 (present on Windows 10/11) | `build/bin/Logbook.exe` |
-| Linux (AMD64) | `libgtk-3-dev libwebkit2gtk-4.1-dev` | `build/bin/Logbook` |
+---
 
-Each platform is built **on that platform** (the webview is the OS's; there is no cross-compiling).
+## Sidebar
 
-The window's menu:
+### Entry
+
+The entries in the logbook folder, newest first. The open one is highlighted; `+` creates one; `−`
+deletes the entry and **everything in its folder** (with a confirmation that says so).
+
+Required to make a new entry: **date**, **location**, **shooter** — the three that also name its
+folder (`ddmmyyyy_location_shooter`).
+
+### Target Page
+
+The pages of the open entry. `+` asks for the **distance in metres**, creates the page, and
+immediately opens the photograph panel for it. `−` deletes the page and its targets; the photograph
+stays in `source_artefacts/`.
+
+A page row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`, or both.
+
+### Targets
+
+The targets of the **selected page only** (the heading names the page). `+` adds one; double-click a
+row to rename it; `−` deletes it and its holes.
+
+### Photos
+
+The entry's picture library (`photos/`): every picture imported into the entry, with its size. Click a
+name to view it full size; `−` deletes it. `+` imports a picture (the platform's own panel in the
+window). These are **not** page photographs — a page's photograph is chosen in the Page card.
+
+### Chronograph
+
+The files in `chrono/`, each with its extension as a badge and the number of sessions it provides.
+Click a file to make it the one the selected target reads; the file the target currently reads is
+highlighted, the other encodings of the same session are dimmed. `+` imports a file (CSV, XLSX, FIT,
+Labradar, MagnetoSpeed); `−` removes the file, and with it the session unless another file of the same
+session remains.
+
+### Mapping
+
+The shots of the session the selected target reads, as a table: shot number, velocity, time.
+
+- **`Target 1 reads shots [n] –m of N`** — the first shot this target takes and how many follow from
+  the holes it has. One session can serve several targets: target 1 takes 1–5, target 2 takes 6–10.
+- **Drag a row** to reorder the session (the shot numbers follow the new order).
+- **Drag a row onto the shot table (right)** to bind one hole to one shot.
+- Click a row to highlight the hole it belongs to (or, in *Mark impact* mode, to choose the shot the
+  next hole will be bound to).
+
+---
+
+## The cards (right)
+
+### Entry
+
+| Field | Meaning | Needed | On disk |
+|:---|:---|:---|:---|
+| date | the day | yes | `entry.date` (`yyyy-mm-dd`) |
+| shooter | who shot it | yes | `entry.shooter` |
+| location | range or place | yes | `entry.location.name` |
+| Lat / long | the place on a map; **click the label** to open Google Maps at those coordinates (or search the location name) | no | `entry.location.latitude` / `longitude` |
+| note | free text for the day | no | `entry.note` |
+
+Changing date, location or shooter **renames the entry's folder** (ask first; a name already taken
+gains `_2`).
+
+### Conditions
+
+The day's weather and geometry — one set for the whole day. All optional, all in the units chosen for
+their quantity (each row has its own unit picker, which applies to this entry only):
+
+| Field | Meaning | On disk |
+|:---|:---|:---|
+| Temperature | air temperature | `conditions.temperature_C` |
+| Air pressure | barometric pressure | `conditions.airPressure_hpa` |
+| Wind speed | at the firing point | `conditions.wind_mps` |
+| Wind direction | degrees | `conditions.windDirection_deg` |
+| Shooting dir | the direction the shooter faces | `conditions.shootingDirection_deg` |
+| Inclination ± | up or down slope, degrees | `conditions.inclination_deg` |
+| Wind ref | what the wind direction is measured against: `compass` (from north) or `shooting` (0 = from straight ahead) | `conditions.windReference` |
+
+### Page
+
+| Field | Meaning | Needed | On disk |
+|:---|:---|:---|:---|
+| distance | firing point to paper (m / yd / ft) | yes | `shotPlaces[].distance_m` |
+| reference | the known length on the paper used to scale the photo | for any mark | `reference.length_mm` |
+| scale | derived: pixels per millimetre | — | `shotPlaces[].pxPerMm` |
+| targets | how many targets carry this page | — | `shotPlaces[].targets` |
+| photo | the photograph; click the name to open it, **Replace…** to choose another | yes | `shotPlaces[].photo` (+ `photoSource`, the upload) |
+
+The reference is set on the canvas: *Set reference*, click the two ends of a known length, type what
+it is in millimetres. Nothing can be measured until it is set.
+
+### Load · \<target\>
+
+The rifle and the load that made the target's holes. Everything except the gun and calibre is
+optional; the fields with a unit picker are stored in the entry's units on disk and in SI in memory.
+
+| Field | Meaning | On disk |
+|:---|:---|:---|
+| gun | the firearm (name) | `target.gun.name` |
+| caliber | cartridge designation, e.g. `6.5CM` | `target.caliber` |
+| bullet dia | bullet diameter | `target.bulletDiameter_mm` |
+| bullet make / model / **lot** | projectile and its lot number | `load.bulletMake` / `bulletModel` / `bulletLot` |
+| bullet mass | projectile weight (gr / g) | `load.projectileMass_gr` |
+| powder / **lot** | propellant and its lot or serial | `load.propellant` / `powderLot` |
+| charge | charge weight (gr / g) | `load.charge_gr` |
+| case volume | usable case capacity (ml / cm³ / grains of water) | `load.caseVolume_ml` |
+| COAL | cartridge overall length | `load.coal_mm` |
+| shoulder | cartridge shoulder datum (a length) | `load.shoulder_mm` |
+| headspace | headspace measured on the case | `load.headspace_mm` |
+| brass make / **lot** | case make and its lot | `load.brassMake` / `brassLot` |
+| primer make / model | primer | `load.primerMake` / `primerModel` |
+| load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
+| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
+
+A load file is a **pointer**: the record keeps the path and the few numbers read from it, not a copy of
+the load.
+
+### Group · \<target\>
+
+The group computed from the target's holes (holes ticked "counted" only):
+
+| Row | Meaning |
+|:---|:---|
+| holes | how many holes are counted |
+| ES | extreme spread (the diameter of the smallest circle holding every hole), in length and in MOA/mil at the page's distance |
+| W / H | width and height of the group box |
+| mean radius | average distance of the holes from the group centre |
+| POI | point of impact: the group centre, right/left and up/down from the aim |
+| ATZ | adjustment to zero: how far the sights must move (U/D and L/R) in MOA, mil, inches or centimetres |
+| CEP | circular error probable: the radius that would hold half the holes |
+
+Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity`, `x`, `y`, `ign`, `−`.
+
+- **time** and **velocity** are editable. Typing one stores it on that hole (and the hole stops reading
+  the session — the number is yours now).
+- **Drag a row from Mapping onto a row** to make that hole read that shot of the session instead.
+- Click the tick (`ign` column) to leave a hole out of the group: the hole turns grey on the page and
+  stops being counted.
+- `−` deletes the hole; the remaining holes are renumbered.
+
+### Chronograph (card)
+
+The session's own numbers, read from the file and summarised for the shots this target takes:
+`shots`, `average`, `SD (n−1)`, `SD (n)`, `spread`. Empty when the target has no session.
+
+---
+
+## Canvas and toolbar
+
+| Control | What it does |
+|:---|:---|
+| **Look** | drag to pan; drag a statistic card by its body to place it; the targets are chosen in the sidebar, not on the page |
+| **Set reference** | click the two ends of a known length on the paper, then type that length in millimetres — the scale is computed from the two points |
+| **Point of aim** | one click where the rifle was pointed; uses the selected target, and makes a new one if none is selected; then returns to *Look* |
+| **Mark impact** | one click per hole, numbered in the order you click; needs a target, a scale and an aim, and binds the hole to the shot chosen in *Mapping* if one is |
+| zoom `−` `%` `+` **Fit**, **wheel** | the view; *wheel* enables the mouse wheel for zoom |
+| **Overlay** | shows the two statistic cards on the page (draggable); their placement is remembered per target |
+| **Export** | writes the **selected target's** overlay — the page photograph with that target's marks and both cards — to `output_artefacts/` (e.g. `50m_t1_6.5CM_VV_N555_42.5_overlay.png`); needs an aim, holes and a scale, and is the only export that carries the cards whether or not *Overlay* is on |
+
+`Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group
+circle; the selected target's cards are drawn when *Overlay* is on.
+
+---
+
+## Menus
 
 | Menu | Items |
-|---|---|
-| **Logbook** | Preferences… (⌘,) — `config.json` and the **Units** page, edited in the window · Reload Configuration — reads it again · Quit Logbook (⌘Q) |
-| **File** | New Entry (⌘N) · Open… (⌘O) — a logbook folder or one entry · Save (⌘S) · Save As… (⇧⌘S) |
+|:---|:---|
+| **Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Logbook* (⌘Q) |
+| **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
 | **Edit** | the platform's usual items |
-| **Window** | **Report** (⌘R) — a tab beside *Logbook* · Minimize · Zoom · Full Screen |
-| **Help** | About Logbook · Open Logbook Folder |
+| **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
+| **Help** | *About Logbook* · *Open Logbook Folder* |
 
-`Open…` is the platform's own **folder** panel: choose the logbook (a folder whose children are entries)
-or one entry's folder, and the window switches to it. `Preferences…` edits `config.json` in the window —
-the save is validated before the file is touched. `Save As…` writes a copy of the record where you choose.
-`Load…` in the page uses the platform's panel inside the window, and a `logbook.json` dropped on the icon
-opens too.
+*Open…* takes a folder: a folder with `logbook.json` in it is one entry; a folder whose children are
+entries is the logbook itself (its newest entry is shown). Anything else is refused with the reason.
 
-## The browser version (deprecated)
+---
 
-`./logbook serve` still exists for development and the tests — the same Go backend and the same page in
-a browser — but it is not the program: there is no menu, no platform panels, and questions the page asks
-itself. Use `./run.sh`.
+## Report (Window ▸ Report)
+
+A tab beside *Logbook* in the title bar, holding the printable report of the open entry. **Print**
+(beside the tabs, in the window) sends it to the platform's print dialog; in a browser the report's own
+*Print / Save as PDF* button does.
+
+What it prints, in order:
+
+1. **Entry** — date, shooter, location, coordinates, note.
+2. **Conditions** — temperature, pressure, humidity, wind, direction, inclination.
+3. **For each target page** — its settings (distance, reference, scale, targets, photo), then the rifle
+   and load of every target on it, then **one picture of the page with every target's marks**, then the
+   two statistic cards of each target whose overlay was never placed (side by side under the picture).
+4. **Measurements** (on a new page) — per target: the group table (holes, ES, W/H, MR, POI, ATZ, CEP),
+   the session table (shots, average, SD n−1, SD n, spread) and the shot table (#, time, velocity, x, y,
+   counted).
+
+Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of megabytes.
+
+---
+
+## Preferences (Logbook ▸ Preferences…)
+
+One screen for `config.json`, in sections. *Save* writes the file and the window uses it immediately.
+
+| Section | Fields |
+|:---|:---|
+| **Logbook** | *Root* — the folder the entries live in · *Shooter* — the name new entries start with |
+| **Units** | the chosen unit of every quantity (see below) |
+| **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work) · *Extensions* · *Depth* |
+| **Programs** | the commands used by *Open in ChamberSim*, the original GRT, QuickLoad |
+| **Behaviour** | *Reference length (mm)* — the default for the scale · *Wheel zoom step* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim |
+
+### Units
+
+Each quantity has its own chosen unit; a card field can also use its own unit picker, which applies to
+that entry only. Values are stored in the entry's units in the file and in SI in memory, so switching
+units never changes a number's meaning.
+
+| Quantity | Choices | Base |
+|:---|:---|;---|
+| Length | mm, cm, in, m | mm |
+| Distance | m, yd, ft | m |
+| Velocity | m/s, fps, km/h, mph | m/s |
+| Energy | J, ft·lb | J |
+| Group / offsets | moa, mil | moa |
+| Adjustment to zero | moa, mil, in, cm | moa |
+| Bullet diameter | mm, in | mm |
+| Bullet mass | gr, g | gr |
+| Charge | gr, g | gr |
+| Case volume | ml, cm³, gr (water) | ml |
+| COAL | mm, in | mm |
+| Headspace | mm, in | mm |
+| Temperature | °C, °F | °C |
+| Air pressure | hPa, inHg, psi, bar | hPa |
+| Wind speed | m/s, fps, km/h, mph, kn | m/s |
+| Wind direction | degrees, compass | degrees |
+
+---
+
+## What is on disk
+
+```
+<root>/
+├── config.json          the settings (Preferences)
+├── index.json           every entry: date, location, shooter, its pages, each page's targets
+└── 12122026_Vlakplaas_GLeonard/          ddmmyyyy_<location>_<shooter>
+    ├── logbook.json     the entry: pages, targets, holes, sessions
+    ├── source_artefacts/  the photos as uploaded, never rewritten
+    ├── output_artefacts/  exported overlays
+    ├── photos/            the entry's picture library
+    └── chrono/            chronograph files (CSV, XLSX, FIT)
+```
+
+**`index.json`** is derived: written on every save, never edited by hand, rebuilt when missing.
+
+**`logbook.json`** holds the entry in the units it was measured in:
+
+```json
+{
+  "format": 1,
+  "app": "logbook 0.20.0",
+  "units": { "velocity": "fps", "length": "in", "pressure": "hPa", ... },
+  "entry": {
+    "id": "…", "folder": "12122026_Vlakplaas_GLeonard",
+    "date": "2026-12-12", "shooter": "G Leonard",
+    "location": { "name": "Vlakplaas", "latitude": -33.44, "longitude": 19.83 },
+    "conditions": { "temperature": 68, "pressure": 1008, "wind": 20, "windDirection_deg": 90, "windReference": "compass" },
+    "datasets": [ { "id": "…", "format": "garmin-xero/csv", "file": "chrono/…csv",
+                    "files": ["…csv", "…xlsx", "…fit"], "summary": { … }, "shots": [ … ] } ],
+    "shotPlaces": [ {
+      "id": "P-…", "label": "page1 50 m", "distance": 50, "photo": "source_artefacts/P-….jpg",
+      "reference": { "from": { "x": 123, "y": 456 }, "to": { … }, "length": 0.787 },
+      "targets": [ {
+        "id": "T-…", "label": "Target 1", "aim": { "x": 748, "y": 1015 },
+        "gun": { "name": "Tika T3X" }, "caliber": "6.5CM", "bulletDiameter": 0.256,
+        "load": { "source": "manual", "powder": "VV N555", "charge_gr": 42.5, "coal": 2.815,
+                  "shoulder": 1.5, "caseVolume": 60, "bulletLot": "…", "powderLot": "…", "brassLot": "…" },
+        "impacts": [ { "n": 1, "x": -0.5, "y": 0.25, "time": "07:50:55" } ],
+        "dataset": "…", "firstShot": 1,
+        "panel": { "x": 0.64, "y": 0.71 }, "panelChrono": { "x": 0.05, "y": 0.71 }
+      } ]
+    } ]
+  }
+}
+```
+
+Pixels (`aim`, `reference.from/to`) and card placements (`panel`, `panelChrono`) are stored as they are
+— pixels and fractions of the picture — never converted with the units.
+
+---
+
+## Chronograph files
+
+| Device / format | How it is read |
+|:---|:---|
+| Garmin Xero C1 — `.csv` | one session per file |
+| Garmin Xero C1 — `.xlsx` | one session per sheet |
+| Garmin Xero C1 — `.fit` | the binary record; times are UTC |
+| Labradar — `*.csv` | Report export |
+| MagnetoSpeed — `.CSV` | one session per series in the file |
+
+The same session saved as a CSV, an XLSX and a FIT file is **one session with three files**: the
+richest reading is kept, the others are listed, and clicking any of them re-reads the session from that
+file (the FIT carries no energy or power factor, and does not pretend to).
+
+Each target reads a **slice** of the session: `firstShot` plus one shot per hole. A new target on a
+page starts where the previous ones ended.
+
+---
+
+## Interactions worth knowing
+
+- **A page's photo picker** opens the platform's panel (the browser version cannot read a path).
+- **Cards on the page** are dragged by their body; positions are fractions of the picture, so they
+  survive a resize.
+- **Rename** a page or a target by double-clicking it in the sidebar.
+- **⌘S** commits the field you are in before saving — you never have to click away first.
+- **Every change saves itself**; the status bar says what happened last.
+- A question always appears as a dialog in the window (not a system alert), with the consequence
+  spelled out and the verb on the button.
+
+---
 
 ## Tests
 
@@ -61,5 +384,9 @@ go test ./...
 go vet ./...
 ```
 
-`csr_sim`-style fixtures for the chronograph readers live in `testdata/`; the parsers are tested against
-Garmin (CSV, XLSX, FIT), MagnetoSpeed and Labradar files.
+The chronograph readers are tested against Garmin (CSV, XLSX, FIT), MagnetoSpeed and Labradar fixtures
+in `testdata/`; the store against the document format (units, panels, sessions, index); the group
+statistics against vectors; the renderer against a page of several targets.
+
+---
+*End of Document*

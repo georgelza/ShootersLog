@@ -2504,6 +2504,11 @@ is now the user's. A row dragged from **Mapping** onto a hole links the hole to 
 any typed values, and the status bar says *"hole 1 now reads shot 1 of 20"*. The "counted" tick moved to its own cell, so
 editing a number no longer toggles the hole; the row highlights while a Mapping row is over it.
 
+**⌘S commits the field you are in.** A field writes its value on blur, and the menu's *Save* could arrive while the cursor was
+still in the field: the save then wrote the document as it was *before* the edit, and the redraw put the old number back
+(headspace 2.198 reverting to 2.1654). *Save* and *Save As…* now let go of the focused field first, which runs that field's
+own handler, and only then save — the typed value is in the document before the file is written.
+
 **`run.sh` is the way in.** `logbook/run.sh` starts the window (Launch Services on macOS, the binary elsewhere) and builds
 it on first use if it is missing; arguments are handed to the binary (`./run.sh -root ~/shoots`). The browser version,
 `logbook serve`, is **deprecated**: it is kept for development and the tests, and is no longer the program.
@@ -2677,3 +2682,6 @@ resolutions have tests: `classifyFolder` (`app_test.go`: entry, logbook, strange
 - **The chronograph is genuinely per target.** Nothing in the UI assumes one dataset per page, because the JSON never did.
 - **The file is the interface.** Every action the page takes is a read or a write of `logbook.json`; a hand-edited entry opens
   unchanged, which is the test of a document format.
+
+---
+*End of Document*

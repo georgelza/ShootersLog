@@ -268,10 +268,16 @@ its profile on the right in three tabs:
 - Every numeric measurement has a **unit dropdown**: it shows the default from Preferences ▸ Units;
   choosing another unit stores an override on that rifle field (`units`, e.g.
   `{"barrelLength_mm": "in"}`) and changes only that field's display; values are kept in the base unit
-  internally.
+  internally. **Picatinny angle** and **scope mount cant** are numbers with a fixed `MOA` label;
+  **zero range** has its own `m` / `yd` picker (stored in metres, remembered in `zeroRangeUnit`).
+- **Clickable (i) hints:** the circle **i** beside **scope sight height** explains the difference
+  between mount height and sight height above bore; the one beside **scope units** explains MOA vs MRAD;
+  the one beside **scope mount cant** explains intentional MOA/MRAD cant vs accidental side tilt.
+  Hints open on click and close on a second click, outside click, Escape, scroll or tab change.
 - **created_at** is set when the rifle is added and preserved on update; **modified_at** is stamped every
   time the rifle is saved. Entry records (`logbook.json`) carry the same two timestamps: `created_at` when
   the entry is made and `modified_at` on every save.
+- The dialog can be **resized** by dragging the little tab in its bottom-right corner (min 640×420).
 - **Save** writes the edited rifle(s) to `rifles.json`; **Close** with unsaved changes asks before
   discarding; **−** asks before deleting (`Targets that used it keep the values already copied into
   their entries`).
@@ -294,9 +300,19 @@ history — `date`, `location`, `shots` and a **Total shots** row — plus `shot
 - **Count (reset)** clears the cached rows and scans every entry again.
 - Both cache their result on the rifle in `rifles.json` (`shotCount`, `shotCountUpdatedAt`,
   `shotUsage`) — the counter only changes when one of these buttons is pressed.
-- **Print rifle report** is a dedicated print on the rifle page: it prints the rifle's information and
-  its shoot history (date · location · shots), with **Total shots · Entries** in the summary at the top
-  and the entries listed newest first, oldest last, using the configured paper and orientation.
+- **Print rifle report** is a dedicated print on the rifle page: it prints the rifle's information
+  (including photo, units, dates and formatted dates) and its shoot history (date · location · shots),
+  with **Total shots · Entries** in the summary at the top and the entries listed newest first, oldest
+  last, using the configured paper size and orientation. The entry report's **Print** remains separate.
+
+**Rifle photos.** The photos live in the logbook-root `photos/` folder beside `rifles.json`; the rifle
+record keeps `photo` (the primary, shown on the Rifle tab and in the printed rifle report) and `photos`
+(the additional gallery). **Add photo…** in the Photos tab uploads several photos at once (native
+multi-file dialog via `PickFiles`, or a multiple file input in a browser); with no primary yet the first
+uploaded photo becomes the primary. A star over a thumbnail makes that photo primary and moves the old
+primary into the gallery; the small **−** over a thumbnail removes it (removing the primary promotes the
+next photo). The Rifle tab shows the primary photo only — no upload/remove buttons there; clicking it
+opens the Photos tab.
 
 ### Group · \<target\>
 
@@ -388,7 +404,7 @@ the printed report. That is what tells a Benchrest sheet's four groups apart.
 | Menu | Items |
 |:---|:---|
 | **Shotlog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Shotlog Logbook* (⌘Q) |
-| **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
+| **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · **Rifles…** — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
 | **Edit** | the platform's usual items |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
 | **Help** | *About Shotlog Logbook* · *Open Logbook Folder* |
@@ -497,12 +513,15 @@ units never changes a number's meaning.
 ├── run.sh                          starts the window
 ├── config.json                     the settings (Preferences)
 ├── index.json                      every entry: date, location, shooter, its pages, each page's targets
+├── rifles.json                     the rifle library (empty {"format":1,"rifles":[]} on bootstrap)
+├── photos/                         rifle photos (primary and additional), beside rifles.json
 ├── data/                           the shoot records — one folder per entry
 │   └── 12122026_Vlakplaas_GLeonard/        ddmmyyyy_<location>_<shooter>
-│       ├── logbook.json           the entry: pages, targets, holes, sessions
+│       ├── logbook.json           the entry: pages, targets, holes, sessions (+ created_at/modified_at)
 │       ├── source_artefacts/      the photos as uploaded, never rewritten
 │       ├── output_artefacts/      exported overlays
 │       ├── photos/                the entry's picture library
+│       ├── loads/                 local copies of chosen load files: <target page>/<target>/<file>
 │       └── chrono/                chronograph files (CSV, XLSX, FIT)
 └── app/                            the program — all source, and the built window
     ├── main.go · app.go · menu.go  the window: startup, platform panels, menus
@@ -516,7 +535,10 @@ units never changes a number's meaning.
 
 Keeping the records in `data/` and the program in `app/` means the two never mix: `data/` is what
 you back up or move to another machine, `app/` is what you replace when there is a new version. The
-root itself holds only the settings, the derived index, the launcher and the two documents.
+root itself holds the settings (`config.json`), the derived index, the rifle library (`rifles.json`
+and its `photos/` folder), the launcher and the documents. On first start in an empty folder the root
+is bootstrapped: `config.json`, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`),
+`data/` and `photos/` are created.
 
 **`index.json`** stays in the root (not in `data/`) and is derived: written on every save, never
 edited by hand, rebuilt when missing.
@@ -526,7 +548,9 @@ edited by hand, rebuilt when missing.
 ```json
 {
   "format": 1,
-  "app": "logbook 0.20.0",
+  "app": "shotlog-logbook 0.21.0",
+  "created_at": "2026-12-12T07:30:00Z",
+  "modified_at": "2026-12-12T18:05:00Z",
   "units": { "velocity": "fps", "length": "in", "pressure": "hPa", ... },
   "entry": {
     "id": "…", "folder": "12122026_Vlakplaas_GLeonard",
@@ -540,14 +564,15 @@ edited by hand, rebuilt when missing.
       "reference": { "from": { "x": 123, "y": 456 }, "to": { … }, "length": 0.787 },
       "targets": [ {
         "id": "T-…", "label": "Target 1", "aim": { "x": 748, "y": 1015 },
-        "gun": { "name": "Tika T3X" }, "caliber": "6.5CM", "bulletDiameter": 0.256,
-        "load": { "source": "manual", "powder": "VV N555", "charge_gr": 42.5, "coal": 2.815,
-                  "shoulder": 1.5, "caseVolume": 60, "bulletLot": "…", "powderLot": "…", "brassLot": "…" },
+        "gun": { "id": "R-1a2b3c4d", "name": "Emirates 300 PRC" }, "caliber": "300 PRC", "bulletDiameter": 0.308,
+        "load": { "source": "chambersim", "path": "loads/page1 50 m/Target 1/300prc_1.csrload",
+                  "powderMake": "Vihtavuori", "powderModel": "N568", "charge_gr": 72.5, "coal": 3.7,
+                  "shoulder": 1.5, "caseVolume": 60, "g1BC": 0.878, "g7BC": 0.442, "bulletLot": "…", "powderLot": "…", "brassLot": "…" },
         "impacts": [ { "n": 1, "x": -0.5, "y": 0.25, "time": "07:50:55" } ],
         "dataset": "…", "firstShot": 1,
         "panel": { "x": 0.64, "y": 0.71 }, "panelChrono": { "x": 0.05, "y": 0.71 },
         "number": { "x": 0.13, "y": 0.13 },
-        "units": { "diameter": "mm" }
+        "units": { "neckTension": "in" }
       } ]
     } ]
   }
@@ -556,6 +581,85 @@ edited by hand, rebuilt when missing.
 
 Pixels (`aim`, `reference.from/to`) and card placements (`panel`, `panelChrono`) are stored as they are
 — pixels and fractions of the picture — never converted with the units.
+
+### rifles.json
+
+`rifles.json` sits at the logbook root beside `config.json` and `index.json`. It is the **rifle library**
+managed by **File ▸ Rifles…** (the library dialog):
+
+```json
+{
+  "format": 1,
+  "rifles": [
+    {
+      "id": "R-1a2b3c4d",
+      "name": "Emirates 300 PRC",
+      "make": "Emirates", "model": "Custom",
+      "caliber": "300 PRC",
+      "bulletDiameter_mm": 7.8232,
+      "zeroRange_m": 91.44, "zeroRangeUnit": "yd",
+      "actionMake": "Defiance", "actionModel": "Ruckus", "actionSerialNumber": "AC-002",
+      "picatinnyRailMake": "Area 419", "picatinnyAngle_moa": 20,
+      "barrelMake": "Bartlein", "barrelLength_mm": 660.4,
+      "twistRate_mm": 203.2, "barrelTwistDirection": "right", "barrelGrooves": 6,
+      "barrelContour": "heavy palma", "barrelSerialNumber": "BR-001",
+      "chassisMake": "MDT", "chassisModel": "ACC Elite",
+      "triggerMake": "TriggerTech", "triggerModel": "Diamond", "triggerWeight": "2.5 lb",
+      "scopeMake": "Nightforce", "scopeModel": "ATACR", "scopeReticle": "Mil-XT",
+      "scopeTubeDiam_mm": 34, "scopeHeight_mm": 39, "scopeUnits": "mrad",
+      "scopeMountMake": "Spuhr", "scopeMountModel": "SP-4006",
+      "scopeMountHeight_mm": 32, "scopeMountTubeDiam_mm": 34, "scopeMountCant_moa": 20,
+      "suppressorMake": "Pixie", "suppressorModel": "…",
+      "brakeMake": "Area 419", "brakeModel": "…",
+      "gunLicenseNumber": "LIC-2026-99", "gunLicenseIssueDate": "2026-01-15",
+      "photo": "photos/rifle_1797….jpg",
+      "photos": ["photos/rifle_1797….png"],
+      "notes": "…",
+      "units": { "barrelLength_mm": "in" },
+      "created_at": "2026-12-15T14:11:45Z",
+      "modified_at": "2026-12-15T15:02:10Z",
+      "shotCount": 8,
+      "shotCountUpdatedAt": "2026-12-15T19:35:34Z",
+      "shotUsage": [
+        { "entryId": "…", "dir": "12122026_Vlakplaas_GLeonard", "date": "2026-12-12", "location": "Vlakplaas", "shots": 6 },
+        { "entryId": "…", "dir": "02012027_Second_Range_Tester", "date": "2027-01-02", "location": "Second Range", "shots": 2 }
+      ]
+    }
+  ]
+}
+```
+
+| Key(s) | Meaning |
+|:---|:---|
+| `id`, `name`, `make`, `model` | stable `R-…` id, display name and the rifle's make/model |
+| `caliber`, `bulletDiameter_mm` | cartridge designation and default bullet diameter |
+| `zeroRange_m`, `zeroRangeUnit` | the rifle's zero distance stored in metres, plus `m` or `yd` for how it is shown/entered |
+| `actionMake/Model/SerialNumber`, `picatinnyRailMake`, `picatinnyAngle_moa` | action and rail details; picatinny angle is always MOA |
+| `barrelMake`, `barrelLength_mm`, `twistRate_mm`, `barrelTwistDirection`, `barrelGrooves`, `barrelContour`, `barrelSerialNumber` | barrel details; twist rate is one turn in that many mm |
+| `chassisMake`, `chassisModel` | chassis/stock |
+| `triggerMake`, `triggerModel`, `triggerWeight` | trigger details (weight is free text, e.g. `2.5 lb`) |
+| `scopeMake/Model/Reticle`, `scopeTubeDiam_mm`, `scopeHeight_mm` (sight height), `scopeUnits` (`moa`/`mrad`) | optic details |
+| `scopeMountMake/Model/Height_mm/TubeDiam_mm/Cant_moa` | mount details; cant is always MOA (intentional rail cant or accidental tilt) |
+| `suppressorMake/Model`, `brakeMake/Model` | muzzle devices |
+| `gunLicenseNumber`, `gunLicenseIssueDate` (ISO `yyyy-mm-dd`) | licence details; issued date is shown/edited in the chosen date format |
+| `photo`, `photos` | paths relative to the logbook root under `photos/`: primary photo and additional photos |
+| `notes` | free text |
+| `units` | per-field display overrides (e.g. `barrelLength_mm: "in"`); values themselves stay in base units (mm, metres) |
+| `created_at`, `modified_at` | timestamps: created when added, modified on every profile save |
+| `shotCount`, `shotCountUpdatedAt`, `shotUsage` | cached shoot history from the **Report** tab: total counted shots, when it was last updated, one row per entry (`entryId`, `dir`, `date`, `location`, `shots`). Only changed by **Update** / **Count (reset)** |
+
+**File ▸ Rifles… functionality.** The library dialog has the rifle list on the left with **+** (new) and
+**−** (delete, with confirmation; entries keep the values already copied to them); picking a name shows
+the tabs **Rifle · Barrel & Action · Trigger, Sights & Muzzle · Registration · Photos · Report**. Every
+measured field has the Preferences default unit and its own unit dropdown; the dialog can be resized by
+the bottom-right tab; **Save** writes to `rifles.json` (atomic, directly — no external service), **Close**
+asks before discarding unsaved edits. **Photos** manages the whole gallery with multiple upload, the star
+to choose the primary/favourite and the small **−** to remove; the **Report** tab caches the per-entry
+shoot history (**Update** adds only entries not yet reflected, only counted holes are counted; **Count
+(reset)** clears and scans `index.json` plus every `logbook.json` again) and holds **Print rifle report**,
+which prints the rifle's information and its history (total shots and entry count in the top summary,
+newest entry first). The **Load** card's top dropdown copies a rifle's basics into the entry and the
+**gun** link reopens its profile.
 
 ---
 

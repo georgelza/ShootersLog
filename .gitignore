@@ -12,5 +12,8 @@ __pycache__/
 venv/
 .DS_Store
 
-# ---- the logbook's own layout (data/ is the records and stays tracked; only build output goes) ----
+# ---- the logbook's own layout (data/ rifles and photos/ are personal so executed) ----
 /app/build/
+/photos/
+/data/
+rifles.json

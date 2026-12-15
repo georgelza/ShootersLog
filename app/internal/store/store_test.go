@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   store_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 11:27
+//   Revised               :   15 Dec 2026 @ 12:52
 //
 //   The document round-trip, the units, the index, the sessions and the entry directories.
 //

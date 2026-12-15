@@ -55,7 +55,9 @@ label.file:hover { background: var(--midlight); }
   background: var(--window); border-bottom: 1px solid var(--mid);
 }
 .brand { font-weight: 700; letter-spacing: .3px; }
-.entry-label { color: var(--placeholder); }
+.entry-label { color: var(--text); }
+/* a change waiting to be written (or being written) turns the Entry red until it is saved */
+#entry-label.dirty, #entries li.selected.dirty > span:first-child { color: var(--bad); font-weight: 600; }
 .spacer { flex: 1; }
 
 main { flex: 1; display: grid; grid-template-columns: 260px 1fr 320px; min-height: 0; }
@@ -335,3 +337,24 @@ main[hidden] { display: none !important; }
 /* a dialog is moved by its heading (and the picture viewer by its picture) */
 dialog > form > h2, .prefs-head { cursor: move; user-select: none; }
 #photo-view-img { cursor: move; user-select: none; }
+
+/* the envelope that follows the mouse while a Mapping shot is dragged onto a hole */
+.drag-envelope {
+  position: fixed; z-index: 9999; pointer-events: none;
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 9px; border-radius: 6px;
+  background: var(--accent); color: var(--accent-text);
+  border: 1px solid var(--link); box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+  font-size: 12px; white-space: nowrap; transform: rotate(-4deg);
+}
+.drag-envelope[hidden] { display: none; }
+
+/* hovering the shot/time/velocity cells lights the record they read in the Mapping list */
+.shots li.hover {
+  background: rgba(124, 192, 255, .24);
+  outline: 2px solid var(--link); outline-offset: -2px;
+}
+
+/* while a Mapping shot is being carried the page shows it: no text selection, a grabbing cursor */
+body.shot-dragging, body.shot-dragging * { user-select: none !important; cursor: grabbing !important; }
+.shots li.drag-over { outline: 2px dashed var(--link); outline-offset: -2px; }

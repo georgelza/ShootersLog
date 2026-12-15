@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   loadfile.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 11:27
+//   Revised               :   15 Dec 2026 @ 12:52
 //
 //   Reading a load file: the title, bullet, propellant, charge, COAL and mass from a .csrload or .grtload.
 //

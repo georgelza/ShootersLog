@@ -446,7 +446,8 @@
               "y": 0.7108426426002714
             },
             "units": {
-              "length": "in"
+              "length": "in",
+              "volume": "gr"
             }
           }
         ]
@@ -524,13 +525,13 @@
               "bulletModel": "ELDM",
               "charge_gr": 42.5,
               "coal": 72.1,
-              "headspace_mm": 0.050800000000000005,
+              "headspace_mm": 55.8292,
               "path": "../loads/300prc_1.csrload",
               "primerMake": "CCI",
               "primerModel": "400",
               "projectileMass_gr": 147,
               "propellant": "Vihtavuori N555",
-              "source": "chambersim",
+              "source": "manual",
               "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
             },
             "outputs": [
@@ -547,6 +548,9 @@
               "scale": 1,
               "x": 0.03927804954683442,
               "y": 0.716150304132795
+            },
+            "units": {
+              "length": "in"
             }
           }
         ]
@@ -707,6 +711,7 @@
               "y": 0.1866537524371374
             },
             "units": {
+              "diameter": "in",
               "length": "in"
             }
           },
@@ -761,6 +766,9 @@
               "x": 0.8271013834660728,
               "y": 0.4315259847812225
             },
+            "outputs": [
+              "output_artefacts/Matroos_25_m_t3_300PRC_Vihtavuori_N568_72.5_overlay.png"
+            ],
             "panel": {
               "scale": 1,
               "x": 0.12752346493037056,
@@ -827,6 +835,9 @@
               "x": 0.8298275240762368,
               "y": 0.5961522918199842
             },
+            "outputs": [
+              "output_artefacts/Matroos_25_m_t4_300PRC_Vihtavuori_N568_72.5_overlay.png"
+            ],
             "panel": {
               "scale": 1,
               "x": 0.11951571639265303,
@@ -838,6 +849,7 @@
               "y": 0.520309941508702
             },
             "units": {
+              "diameter": "in",
               "length": "in"
             }
           }

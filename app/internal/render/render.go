@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   render.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 11:27
+//   Revised               :   15 Dec 2026 @ 12:52
 //
 //   Drawing the overlay: the aim, the holes with their numbers, the group circle, the cards and each target's
 //   number.
@@ -539,8 +539,8 @@ func FileName(place model.ShotPlace, t model.Target, index int) string {
 	}
 	parts := []string{page, fmt.Sprintf("t%d", index+1), clean(t.Caliber)}
 	if t.Load != nil {
-		if t.Load.Propellant != "" {
-			parts = append(parts, clean(t.Load.Propellant))
+		if powder := t.Load.PowderName(); powder != "" {
+			parts = append(parts, clean(powder))
 		}
 		if t.Load.ChargeGr != nil {
 			// grains as typed: no 72.5000002207978 from the kilogram round-trip

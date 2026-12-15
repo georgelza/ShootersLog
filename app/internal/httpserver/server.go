@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 11:27
+//   Revised               :   15 Dec 2026 @ 12:52
 //
 //   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
 //
@@ -18,6 +18,8 @@
 //       type EntryResponse struct
 //       func (Server) entryResponse()
 //       type PhotoFile struct
+//       type FileUse struct
+//       type ChronoFile struct
 //       type Server struct
 //       func (Server) Handler()
 //       func (Server) export()
@@ -120,6 +122,22 @@ type PhotoFile struct {
 	Size   int64  `json:"size"`
 	Folder string `json:"folder"` // photos | output_artefacts
 	Path   string `json:"path"`   // relative to the entry
+}
+
+// FileUse is one target page whose targets read a chronograph file: the targets are their 1-based
+// ordinals on the page (Target 1, Target 2, ...), the same numbers the badges use.
+type FileUse struct {
+	Page    string `json:"page"`
+	Targets []int  `json:"targets"`
+}
+
+// ChronoFile is one file in chrono/ as the files list sees it: its size, how many sessions it
+// belongs to, and which target pages and targets read those sessions.
+type ChronoFile struct {
+	Name    string    `json:"name"`
+	Size    int64     `json:"size"`
+	Used    int       `json:"used"`
+	Targets []FileUse `json:"targets"`
 }
 
 // Server serves the logbook.
@@ -235,20 +253,42 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		out := make([]ChronoFile, 0, len(files))
+		for _, f := range files {
+			out = append(out, ChronoFile{Name: f.Name, Size: f.Size, Targets: []FileUse{}})
+		}
 		doc, _ := s.Store.Load(dir)
 		if doc != nil {
-			for i := range files {
+			for i := range out {
+				// the datasets (sessions) this file is one encoding of
+				ids := map[string]bool{}
 				for _, d := range doc.Entry.Datasets {
 					for _, f := range datasetFiles(d) {
-						if filepath.Base(f) == files[i].Name {
-							files[i].Used++
+						if filepath.Base(f) == out[i].Name {
+							out[i].Used++
+							ids[d.ID] = true
 							break
 						}
 					}
 				}
+				if len(ids) == 0 {
+					continue
+				}
+				// every target that reads one of those sessions, grouped by its target page
+				for _, place := range doc.Entry.Places {
+					nums := []int{}
+					for ti, t := range place.Targets {
+						if t.Dataset != "" && ids[t.Dataset] {
+							nums = append(nums, ti+1)
+						}
+					}
+					if len(nums) > 0 {
+						out[i].Targets = append(out[i].Targets, FileUse{Page: place.Label, Targets: nums})
+					}
+				}
 			}
 		}
-		writeJSON(w, files)
+		writeJSON(w, out)
 	})
 
 	mux.HandleFunc("/api/chrono-file/", func(w http.ResponseWriter, r *http.Request) {

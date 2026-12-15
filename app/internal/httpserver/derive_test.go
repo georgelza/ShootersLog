@@ -8,13 +8,14 @@
 //   Version               :   0.21.0
 //   File                  :   derive_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 11:27
+//   Revised               :   15 Dec 2026 @ 12:52
 //
 //   What each hole reads from its session: slices, explicit links, and holes unlinked on purpose.
 //
 //   Functions/Types:
 //       func TestTargetsReadTheirOwnSliceOfOneSession()
 //       func TestUnlinkedHoleReadsNoShot()
+//       func TestImpactShotNamesTheFileAndShot()
 //
 //   License:
 //       See <project root>/License.md
@@ -101,5 +102,37 @@ func TestUnlinkedHoleReadsNoShot(t *testing.T) {
 	}
 	if view.Session.Count != 2 {
 		t.Errorf("an unlinked hole must not count in the session: %d", view.Session.Count)
+	}
+}
+
+// The measurement list names the chronograph file each target reads and, for every hole, the shot
+// in that file it is associated with: its own datasetShot, the target's firstShot range, or nothing
+// when the hole is unlinked.
+func TestImpactShotNamesTheFileAndShot(t *testing.T) {
+	doc := &model.Document{}
+	doc.Entry.Datasets = []model.Dataset{{
+		ID:   "ds",
+		File: "chrono/Rifle_session_2026-12-12.xlsx",
+		Shots: []model.ChronoShot{
+			{N: 1, Velocity: 800}, {N: 2, Velocity: 801}, {N: 3, Velocity: 802},
+		},
+	}}
+	tgt := model.Target{ID: "T-1", Dataset: "ds", First: 2}
+
+	ds, sh, n := impactShot(doc, tgt, model.Impact{N: 1})
+	if ds == nil || ds.File != "chrono/Rifle_session_2026-12-12.xlsx" {
+		t.Fatalf("hole 1 should know its chronograph file: %+v", ds)
+	}
+	if sh == nil || n != 2 || sh.Velocity != 801 {
+		t.Errorf("hole 1 follows firstShot: shot %d %+v", n, sh)
+	}
+	if _, sh, n = impactShot(doc, tgt, model.Impact{N: 3, DatasetShot: 3}); n != 3 || sh == nil {
+		t.Errorf("an explicit datasetShot wins: shot %d %+v", n, sh)
+	}
+	if _, sh, n = impactShot(doc, tgt, model.Impact{N: 2, DatasetShot: -1}); sh != nil || n != 0 {
+		t.Errorf("an unlinked hole reads no shot: shot %d %+v", n, sh)
+	}
+	if ds, _, _ = impactShot(doc, model.Target{ID: "T-9"}, model.Impact{N: 1}); ds != nil {
+		t.Errorf("a target without a session has no file")
 	}
 }

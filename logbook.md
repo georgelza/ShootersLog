@@ -2734,6 +2734,79 @@ pickers keep their 104 px. In the Load card's `file` row the **Load…** button 
 the entry boxes (`dd.file-row { justify-content: flex-start }` with the button `flex: 1`, so it widens to fill the
 gap and **Open in ChamberSim** stays flush with the fields' right edge).
 
+#### 16.4.28 The report names each hole's chronograph file and shot; the files list names page and targets
+
+The Measurements section listed each hole's time, speed and position but did not say **which chronograph file**,
+or **which shot in that file**, the point of impact belonged to. Each target's measurement block now prints a line
+`chrono file: <basename of the session's primary file>` above the shot table, and the table gained a `shot` column
+giving the 1-based shot number in that file for every hole. The resolution is one helper, `impactShot(doc, target,
+impact) (*Dataset, *ChronoShot, int)`: the hole's own `datasetShot`, else `firstShot + n − 2` (in `N` order), and
+nothing for a hole unlinked with `-1` or a target without a session (`—`). `imVelocity` now uses the same helper.
+
+The files list in **Chronograph** showed a tooltip that named the *selected* target for any file whose session
+existed, so two pages each with a "Target 1" both read "Target 1 reads this file". `GET /api/chrono-files/<entry>`
+now returns, per file, `targets: [{page, targets:[1, …]}]` — each page whose targets read the file, in page order,
+with the targets' 1-based ordinals (the same numbers as the badge). The tooltip reads
+`target page: page2 50 m / Target 1 · target page: Matroos 25 m / Targets 1, 2, 3, 4`, and `no target reads this
+file yet` when the session is not linked to any target; the alt-encoding note is appended when relevant.
+
+#### 16.4.29 Only the file a session was recorded with is assignable; drag envelope; hover links
+
+Three fixes around mapping chronograph shots:
+
+- **Alternate encodings are not used files.** A session imported from CSV, XLSX and FIT is one dataset
+  whose `file` is the file the targets read (here the XLSX). The files list selected only that primary
+  file; the CSV/FIT rows are `alt` (dimmed) and clicking them no longer POSTs `/api/chrono-primary` (which
+  used to re-read the session and make the alt file primary) and no longer reassigns a target. Their
+  click reports *"another encoding of <primary>; the targets read <primary>"* and their tooltip says so,
+  while still naming the pages/targets of the session. `li.selected` stays false on them; the Mapping
+  list only marks `in-range`/`current` rows when the selected target actually reads that dataset
+  (`t.dataset === ds.id`).
+- **Moving a target to another session asks first.** Clicking a primary file while the selected target
+  reads a different session opens the `askYes` dialog (*"<target> on <page> reads <session>. Point it at
+  <new> instead?"*). Cancelling changes nothing, so clicking the files list to inspect tooltips cannot
+  silently corrupt which target maps to which session — the cause of the 2nd/3rd set tooltips naming
+  Matroos Target 4.
+- **Carrying a shot is press-hold-drag with mouse events, not HTML5 drag-and-drop.** The browser's native
+  drag from the Mapping list stopped working in the macOS webview once `setDragImage` was involved, so the
+  row's `mousedown` starts a held drag: after 5 px of movement `#drag-envelope` — an envelope icon and the
+  shot's details (`18 · 2795.8 fps · 09:11:45`) — follows the cursor, the hole under it gets
+  `tr.drag-over`, and the shot table scrolls when the pointer nears its edge. Releasing over a hole links
+  the shot (`hole 3 now reads shot 18 of 20`), releasing over another Mapping row reorders the session,
+  and the click that would follow a drag is suppressed so it does not also pick the shot. A plain click
+  (no movement) still toggles the Mapping row as before.
+- **Hovering the shot table lights the Mapping record.** `mouseenter`/`mouseleave` on a hole's `shot`,
+  `time` and `velocity` cells toggles `.hover` on the Mapping row whose `data-shot` matches the shot the
+  hole reads, and each cell's title names `shot N of <chrono file>` (or `no shot (unlinked)` / `no shot`).
+
+#### 16.4.30 Mapping lights the shots the holes read; the Entry is red while saving
+
+- **Mapping highlight is per hole, not a range.** `renderMapping` highlighted `firstShot … firstShot + holes − 1`, so
+  after hole 3 of Matroos Target 4 was linked to shot 15 (its `datasetShot = 15`), rows 10, 11 and **12** stayed lit and
+  15 did not. It now builds `readSet` from `effectiveShot(t, im)` for each impact: `in-range` is exactly the shots read
+  (10, 11, 15), `current` is the last of them, and when the holes are not a contiguous run the header says
+  `holes read 10, 11, 15` instead of `–12 of 20`. The slice key also includes the dataset id so switching a target
+  between sessions re-aligns the list.
+- **The Entry shows unsaved work until an explicit save.** `#entry-label` (and the open row in the Entry list) is
+  normal `var(--text)` — white on dark, black on light — and `.dirty` turns it red (`var(--bad)`). A document-level
+  `input` listener marks it dirty as soon as anything is typed (selects and textareas included; dialogs and Preferences
+  excluded), and every `save()` keeps it dirty; it is cleared only by `commitSave()` — **File ▸ Save**, **⌘S** (menu
+  accelerator in the window, a `keydown` handler in a browser) or **Save As…** — and by `loadEntry` when another entry
+  is opened. `commitFocusedField()` now also dispatches a `change` event when the blur did not fire one, so ⌘S while a
+  field is still focused writes the value being typed and not the old one. Edits still go to disk as they happen
+  (`save()` PUTs the document); the red mark is the explicit-save state.
+
+#### 16.4.31 Powder make/model; brass case volume beneath brass lot
+
+The Load card's single **powder** field is split into **powder make** and **powder model** (with **powder lot** after them,
+like bullet/brass/primer). `LoadRef` carries `powderMake`/`powderModel`; an older record or a load file that only has
+`propellant` ("Vihtavuori N555") is read by `powderParts()` in JS (first word = make, the rest = model) and by
+`LoadRef.PowderName()` in Go (used by the report and the export file name), and the first edit rewrites it as the two
+fields and drops `propellant`. Reading a load file clears the split fields so the file's string splits again.
+
+**case volume** moved from beside charge to immediately after **brass lot**, and is labelled **brass case volume** in
+the card and the report (`load.caseVolume_ml` unchanged on disk).
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

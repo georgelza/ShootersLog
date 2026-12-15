@@ -103,10 +103,14 @@ its folder. `+` imports a picture into `photos/` (the platform's own panel in th
 ### Chronograph
 
 The files in `chrono/`, each with its extension as a badge and the number of sessions it provides.
-Click a file to make it the one the selected target reads; the file the target currently reads is
-highlighted, the other encodings of the same session are dimmed. `+` imports a file (CSV, XLSX, FIT,
-Labradar, MagnetoSpeed); `−` removes the file, and with it the session unless another file of the same
-session remains.
+Hovering shows which targets read a file, page by page — e.g. `Target page: page2 50 m / Target 1 ·
+Target page: Matroos 25 m / Targets 1, 2, 3, 4` — because a "Target 1" on two pages is two different
+targets. Only the file the targets actually read (the session's primary — the XLSX in this record) is
+highlighted; the CSV and FIT of the same session are dimmed as *another encoding* and clicking them
+changes nothing (no target is pointed at them, no mapping moves). Click the primary file to make it the
+one the selected target reads; if the target already reads another session, the app asks first before
+moving it. `+` imports a file (CSV, XLSX, FIT, Labradar, MagnetoSpeed); `−` removes the file, and with it
+the session unless another file of the same session remains.
 
 ### Mapping
 
@@ -115,15 +119,29 @@ The shots of the session the selected target reads, as a table: shot number, vel
 - **`Target 1 reads shots [n] –m of N`** — the first shot this target takes and how many follow from
   the holes it has. One session can serve several targets: target 1 takes 1–5, target 2 takes 6–10.
 - **Drag a row** to reorder the session (the shot numbers follow the new order).
-- **Drag a row onto the shot table (right)** to bind one hole to one shot.
+- **Press and hold a row, drag it onto the shot table (right)** and let go to bind one hole to one shot.
+  While you hold and drag, a small **envelope** carrying the shot (`18 · 2795.8 fps · 09:11:45`) follows
+  the mouse, and the hole you are over is outlined; letting go over another Mapping row reorders the
+  session instead.
+- **Hover the shot table's shot, time or velocity cell** to light the matching record in the Mapping
+  list; the cell's tooltip names the shot and the chronograph file it comes from
+  (`shot 3 of Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx`).
 - Click a row to highlight the hole it belongs to (or, in *Mark impact* mode, to choose the shot the
   next hole will be bound to).
 - The list **starts at the target's first shot**: choosing a target (or changing its first shot) puts
   that shot at the top, so shots 3, 4 and 6 are visible together instead of only the last one. Within the
   same slice, marking holes only scrolls far enough to keep the shot being read in sight; that row carries
   a blue edge.
+- Which rows are lit follows the **shots the holes actually read**, not just the first-shot range: if
+  hole 3 of Target 4 was linked to shot 15, rows 10, 11 and 15 are lit, 12 is not, and the header reads
+  `holes read 10, 11, 15`.
 
 ---
+
+The **Entry** name at the top (and its row in the Entry list) is white in the dark theme and black in
+the light theme. As soon as anything is edited it turns **red** and stays red until you save —
+**File ▸ Save** or **⌘S** — when it goes back to normal. (Edits also write to disk as they happen, so
+nothing is lost; ⌘S commits a field still being typed in and clears the mark.)
 
 ## The cards (right)
 
@@ -180,9 +198,9 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | bullet dia | bullet diameter | `target.bulletDiameter_mm` |
 | bullet make / model / **lot** | projectile and its lot number | `load.bulletMake` / `bulletModel` / `bulletLot` |
 | bullet mass | projectile weight (gr / g) | `load.projectileMass_gr` |
-| powder / **lot** | propellant and its lot or serial | `load.propellant` / `powderLot` |
+| powder make / model / **lot** | propellant make and model (an older `propellant` string is split into the two) and its lot or serial | `load.powderMake` / `powderModel` / `powderLot` |
 | charge | charge weight (gr / g) | `load.charge_gr` |
-| case volume | usable case capacity (ml / cm³ / grains of water) | `load.caseVolume_ml` |
+| brass case volume | usable case capacity (ml / cm³ / grains of water), listed after brass lot | `load.caseVolume_ml` |
 | COAL | cartridge overall length | `load.coal_mm` |
 | shoulder | cartridge shoulder datum (a length) | `load.shoulder_mm` |
 | headspace/o-drive | headspace measured on the case with a headspace comparator, or the ogive ("o-drive") reading with a bullet comparator (one length) | `load.headspace_mm` |
@@ -313,8 +331,8 @@ What it prints, in order:
    chronograph). A page of four targets is therefore printed four times — once per target — each with
    its own group and its own cards.
 4. **Measurements** (on a new page) — per target: the group table (holes, ES, W/H, MR, POI, ATZ, CEP),
-   the session table (shots, average, SD n−1, SD n, spread) and the shot table (#, time, velocity, x, y,
-   counted).
+   the session table (shots, average, SD n−1, SD n, spread), the **chronograph file** the target reads,
+   and the shot table (#, **shot** in that file, time, velocity, x, y, counted).
 
 Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of megabytes.
 

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   model.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 11:27
+//   Revised               :   15 Dec 2026 @ 12:52
 //
 //   The document: one entry, its pages, their targets, their impacts and the sessions — the on-disk contract of
 //   logbook.json.
@@ -21,6 +21,7 @@
 //       type Placement struct
 //       type Label struct
 //       type LoadRef struct
+//       func (LoadRef) PowderName()
 //       type Gun struct
 //       type Target struct
 //       type ShotPlace struct
@@ -42,7 +43,10 @@
 // chronograph datasets that made them. The json tags are the on-disk contract (logbook.json).
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 const (
 	Author    = "George Leonard"
@@ -99,13 +103,18 @@ type Label struct {
 
 // LoadRef is a pointer to a load that lives somewhere else — or nowhere.
 type LoadRef struct {
-	Source      string   `json:"source"` // chambersim | grt | quickload | manual | other | ""
-	Path        string   `json:"path,omitempty"`
-	Name        string   `json:"name,omitempty"`
-	Title       string   `json:"title,omitempty"`
-	BulletMake  string   `json:"bulletMake,omitempty"`
-	BulletModel string   `json:"bulletModel,omitempty"`
+	Source      string `json:"source"` // chambersim | grt | quickload | manual | other | ""
+	Path        string `json:"path,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Title       string `json:"title,omitempty"`
+	BulletMake  string `json:"bulletMake,omitempty"`
+	BulletModel string `json:"bulletModel,omitempty"`
+	// Propellant is the powder as a load file wrote it ("Vihtavuori N555"); the card edits
+	// PowderMake and PowderModel separately, like bullet make/model. An old record that only has
+	// Propellant still reads as a powder name.
 	Propellant  string   `json:"propellant,omitempty"`
+	PowderMake  string   `json:"powderMake,omitempty"`
+	PowderModel string   `json:"powderModel,omitempty"`
 	COALMm      *float64 `json:"coal_mm,omitempty"`
 	// HeadspaceMm is measured with a headspace comparator, or the same way with an ogive comparator
 	// (the "o-drive" reading): whichever comparator was on the case, it is one length.
@@ -126,6 +135,18 @@ type LoadRef struct {
 	MassGr       *float64 `json:"projectileMass_gr,omitempty"`
 	Model        string   `json:"model,omitempty"`
 	Note         string   `json:"note,omitempty"`
+}
+
+// PowderName is the powder's make and model together, or the Propellant string an older record
+// (or a load file) carries when the split fields are still empty.
+func (l *LoadRef) PowderName() string {
+	if l == nil {
+		return ""
+	}
+	if l.PowderMake != "" || l.PowderModel != "" {
+		return strings.TrimSpace(l.PowderMake + " " + l.PowderModel)
+	}
+	return l.Propellant
 }
 
 // Gun names the firearm a target was shot with.

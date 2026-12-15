@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   report.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 11:27
+//   Revised               :   15 Dec 2026 @ 12:52
 //
 //   The printable report: the heading with the logo, the entry, the conditions, each target's picture with its two
 //   cards, and the measurements.
@@ -18,6 +18,7 @@
 //       func unitsWith()
 //       func (Server) unitsFor()
 //       func optNum()
+//       func impactShot()
 //       func imVelocity()
 //       func (Server) volumeU()
 //       func (Server) lengthU()
@@ -51,6 +52,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	xdraw "golang.org/x/image/draw"
@@ -96,6 +98,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 .doc table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:6px}
 .doc th,.doc td{border:1px solid #bbb;padding:3px 6px;text-align:right} .doc th{background:#eee;font-weight:600}
 .doc td.l,.doc th.l{text-align:left} .doc td.v{text-align:right}
+.doc .chronofile{margin:2px 0 4px;font-size:12px} .doc .chronofile b{font-weight:600}
 .doc .muted{color:#666;font-size:12px} .doc img{max-width:100%;margin:8px 0;border:1px solid #ccc}
 @page{size:` + pageSize + ` ` + orientation + `;margin:12mm}
 .doc .break{page-break-before:always;break-before:page}
@@ -214,7 +217,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 					u := tu.UnitFor("mass")
 					trow("bullet mass", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*t.Load.MassGr, u), u.ID))
 				}
-				trow("powder", t.Load.Propellant)
+				trow("powder", t.Load.PowderName())
 				if t.Load.ChargeGr != nil {
 					u := tu.UnitFor("charge")
 					trow("charge", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*t.Load.ChargeGr, u), u.ID))
@@ -229,7 +232,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 					trow("neck tension", s.lengthU(tu, *t.Load.NeckTensionMm, "length"))
 				}
 				if t.Load.CaseVolumeMl != nil {
-					trow("case volume", s.volumeU(tu, *t.Load.CaseVolumeMl))
+					trow("brass case volume", s.volumeU(tu, *t.Load.CaseVolumeMl))
 				}
 				if t.Load.ShoulderMm != nil {
 					trow("shoulder", s.lengthU(tu, *t.Load.ShoulderMm, "length"))
@@ -286,11 +289,34 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 			if len(t.Impacts) > 0 {
 				vu := units.UnitFor("velocity")
 				lu := units.UnitFor("length")
-				fmt.Fprintf(&b, `<table><tr><th>#</th><th>time</th><th>v [%s]</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
+				// which chronograph file the target reads, once above the table, then beside every
+				// hole the shot in that file it is associated with
+				chronoFile := "—"
+				for i := range doc.Entry.Datasets {
+					if doc.Entry.Datasets[i].ID == t.Dataset {
+						ds := doc.Entry.Datasets[i]
+						name := filepath.Base(ds.File)
+						if name == "" || name == "." {
+							if len(ds.Files) > 0 {
+								name = filepath.Base(ds.Files[0])
+							}
+						}
+						if name != "" && name != "." {
+							chronoFile = name
+						}
+						break
+					}
+				}
+				fmt.Fprintf(&b, `<p class="chronofile">chrono file: <b>%s</b></p>`, html.EscapeString(chronoFile))
+				fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
 					html.EscapeString(vu.ID), html.EscapeString(lu.ID), html.EscapeString(lu.ID))
 				for _, im := range t.Impacts {
-					fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
-						im.N, clock(im.Time), s.velocityNumU(units, imVelocity(doc, t, im)), s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
+					shot := "—"
+					if _, _, n := impactShot(doc, t, im); n > 0 {
+						shot = strconv.Itoa(n)
+					}
+					fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
+						im.N, shot, clock(im.Time), s.velocityNumU(units, imVelocity(doc, t, im)), s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
 						yesNo(!im.Ignored))
 				}
 				b.WriteString(`</table>`)
@@ -343,37 +369,53 @@ func optNum(v *float64) string {
 	return fmt.Sprintf("%g", *v)
 }
 
-// imVelocity is the speed shown for one hole: its own, or the one its dataset shot carries.
-func imVelocity(doc *model.Document, t model.Target, im model.Impact) *float64 {
-	if im.Velocity != nil {
-		return im.Velocity
+// impactShot is the chronograph row one hole reads: its target's session, the shot in that session
+// and the shot's 1-based number (the shot's own N, or its place in the file). The hole's own
+// datasetShot wins; otherwise the target's firstShot and the hole's order decide it. A hole
+// unlinked in the shot table reads none, and a target with no session has none.
+func impactShot(doc *model.Document, t model.Target, im model.Impact) (*model.Dataset, *model.ChronoShot, int) {
+	if im.DatasetShot == -1 {
+		return nil, nil, 0
 	}
 	var ds *model.Dataset
 	for i := range doc.Entry.Datasets {
 		if doc.Entry.Datasets[i].ID == t.Dataset {
 			ds = &doc.Entry.Datasets[i]
+			break
 		}
 	}
 	if ds == nil {
-		return nil
+		return nil, nil, 0
 	}
-	if im.DatasetShot == -1 {
-		return nil // deliberately unlinked: this hole reads no shot
-	}
-	idx := 0
+	idx := -1
 	switch {
 	case im.DatasetShot > 0:
 		idx = im.DatasetShot - 1
 	case t.First > 0:
 		idx = t.First + im.N - 2
-	default:
+	}
+	if idx < 0 || idx >= len(ds.Shots) {
+		return ds, nil, 0
+	}
+	sh := &ds.Shots[idx]
+	n := sh.N
+	if n <= 0 {
+		n = idx + 1
+	}
+	return ds, sh, n
+}
+
+// imVelocity is the speed shown for one hole: its own, or the one its dataset shot carries.
+func imVelocity(doc *model.Document, t model.Target, im model.Impact) *float64 {
+	if im.Velocity != nil {
+		return im.Velocity
+	}
+	_, sh, _ := impactShot(doc, t, im)
+	if sh == nil {
 		return nil
 	}
-	if idx >= 0 && idx < len(ds.Shots) {
-		v := ds.Shots[idx].Velocity
-		return &v
-	}
-	return nil
+	v := sh.Velocity
+	return &v
 }
 
 // volumeU is the case volume in the unit the entry was measured in.

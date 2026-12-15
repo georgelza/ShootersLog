@@ -2807,6 +2807,22 @@ fields and drops `propellant`. Reading a load file clears the split fields so th
 **case volume** moved from beside charge to immediately after **brass lot**, and is labelled **brass case volume** in
 the card and the report (`load.caseVolume_ml` unchanged on disk).
 
+#### 16.4.32 Energy and power factor per shot: on hover in the logbook, in the report
+
+The chronograph model already had `energy_J`/`powerFactor` on each shot (Garmin CSV/XLSX fill them) and
+`averageEnergy_J`/`averagePowerFactor` in the summary, but nothing showed them. `energyAndPower(shot, v, massGr)`
+in `httpserver` resolves both for a shot: the file's own figures win; otherwise, when the velocity and the target's
+`projectileMass_gr` are known, it computes **energy** `½·m·v²` (1 gr = 6.479891e-5 kg) and **power factor**
+`mass (gr) × velocity (fps) / 1000` (fps = m/s ÷ 0.3048).
+
+- **Logbook:** `ShotView` carries `energy_J` and `powerFactor` from `derive()` (for a linked shot or a typed velocity).
+  The bottom-right shot table keeps its compact columns; **hovering a shot record** shows `#shot-pop` — a small
+  floating card with the shot number, velocity and time, then `energy 3105 J · power factor 389.4` (energy in the
+  chosen unit, PF to one decimal; `no energy / power factor …` when there is neither mass nor a file value). It hides
+  on leaving the row, scrolling or resizing; it is `pointer-events: none` so it never blocks editing.
+- **Report:** the Measurements shot table gains **energy [unit]** and **PF** columns beside velocity (`3105`, `389`),
+  using the same helper; the report stays 9 sheets.
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

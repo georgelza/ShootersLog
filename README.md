@@ -35,7 +35,7 @@ you have the logbook; replace `app/` and you have another version of the program
 |:---|:---|
 | **`./run.sh`** (in the logbook folder) | starts the window against this folder; builds it on first use if `app/build/bin` is missing |
 | `./run.sh -root ~/shoots` | starts it against another logbook folder |
-| `cd app && go run ./cmd/logbook serve` | **deprecated**, development and tests only: the same page in a browser (no menus, no platform panels). The command line also has `ls`, `new`, `import` and `check` |
+
 
 Build requirements: Go, and the Wails CLI once
 (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`); macOS (Xcode command-line tools),
@@ -252,6 +252,11 @@ Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity
   and velocity go; click it again to read the target's range once more.
 - **time** and **velocity** are editable. Typing one stores it on that hole (and the hole stops reading
   the session — the number is yours now).
+- **Hover a shot record** to see a small card with that shot's **energy** and **power factor** — the
+  values the chronograph file itself carries when it has them (Garmin CSV/XLSX), otherwise calculated
+  from the velocity and the target's bullet mass: `energy = ½·m·v²` (mass converted grains → kg) in the
+  chosen energy unit (J / ft·lb), and `power factor = bullet mass (gr) × velocity (fps) / 1000`. With no
+  bullet mass and no file value the card says so. The table itself keeps its compact columns.
 - **Drag a row from Mapping onto a row** to make that hole read that shot. **One shot, one hole**: a shot
   already read by another hole is refused with the message *"shot 6 already belongs to hole 1 — unlink it
   in the shot table first"*.
@@ -261,8 +266,21 @@ Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity
 
 ### Chronograph (card)
 
-The session's own numbers, read from the file and summarised for the shots this target takes:
-`shots`, `average`, `SD (n−1)`, `SD (n)`, `spread`. Empty when the target has no session.
+The session's numbers summarised over the speeds **this target actually uses**: one speed per counted
+hole (its linked chronograph shot, or a velocity typed into the hole), with ignored holes left out.
+Empty when the target has no session.
+
+| Row | How it is calculated |
+|:---|:---|
+| `shots` | number of speeds used, `n` |
+| `average` | mean: `(v₁ + … + vₙ) / n` |
+| `SD (n−1)` | sample standard deviation: `√( Σ(vᵢ − average)² / (n − 1) )` — the usual "SD" of a chronograph, shown only when `n ≥ 2` |
+| `SD (n)` | population standard deviation: `√( Σ(vᵢ − average)² / n )` — the same spread treated as the whole population, shown only when `n ≥ 2` |
+| `spread` | extreme spread: `max(vᵢ) − min(vᵢ)` |
+
+The speeds are stored in m/s and displayed in the chosen velocity unit (`Preferences ▸ Units`); the
+statistics are computed on the m/s values, so the unit only changes how they are shown. The report's
+session table prints the same five figures.
 
 ---
 
@@ -332,7 +350,7 @@ What it prints, in order:
    its own group and its own cards.
 4. **Measurements** (on a new page) — per target: the group table (holes, ES, W/H, MR, POI, ATZ, CEP),
    the session table (shots, average, SD n−1, SD n, spread), the **chronograph file** the target reads,
-   and the shot table (#, **shot** in that file, time, velocity, x, y, counted).
+   and the shot table (#, **shot** in that file, time, velocity, **energy**, **PF**, x, y, counted).
 
 Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of megabytes.
 
@@ -469,8 +487,9 @@ Pixels (`aim`, `reference.from/to`) and card placements (`panel`, `panelChrono`)
 | MagnetoSpeed — `.CSV` | one session per series in the file |
 
 The same session saved as a CSV, an XLSX and a FIT file is **one session with three files**: the
-richest reading is kept, the others are listed, and clicking any of them re-reads the session from that
-file (the FIT carries no energy or power factor, and does not pretend to).
+richest reading is kept as the primary (the one the targets read), the others are listed as alternate
+encodings and clicking them changes nothing. (The FIT carries no energy or power factor; where the file
+gives none, the logbook calculates them from the velocity and the target's bullet mass.)
 
 Each target reads a **slice** of the session: `firstShot` plus one shot per hole. A new target on a
 page starts where the previous ones ended.

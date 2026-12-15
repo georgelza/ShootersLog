@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   model.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   The document: one entry, its pages, their targets, their impacts and the sessions — the on-disk contract of
 //   logbook.json.

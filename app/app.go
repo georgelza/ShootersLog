@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   app.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   What the window can be asked for: open a logbook or one entry, save a copy, place a target's number.
 //

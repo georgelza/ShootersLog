@@ -358,3 +358,15 @@ dialog > form > h2, .prefs-head { cursor: move; user-select: none; }
 /* while a Mapping shot is being carried the page shows it: no text selection, a grabbing cursor */
 body.shot-dragging, body.shot-dragging * { user-select: none !important; cursor: grabbing !important; }
 .shots li.drag-over { outline: 2px dashed var(--link); outline-offset: -2px; }
+
+/* the small card shown over a shot record: its energy and power factor */
+.shot-pop {
+  position: fixed; z-index: 9998; pointer-events: none;
+  padding: 6px 10px; border-radius: 6px; max-width: 300px;
+  background: var(--alt); color: var(--text);
+  border: 1px solid var(--mid); box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+  font-size: 12px; line-height: 1.35;
+}
+.shot-pop[hidden] { display: none; }
+.shot-pop-head { color: var(--placeholder); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+.shot-pop-body { font-weight: 600; font-variant-numeric: tabular-nums; }

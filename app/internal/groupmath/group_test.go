@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   group_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   The statistics against fixed vectors and against the devices' own summaries.
 //

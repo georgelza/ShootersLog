@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   derive_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   What each hole reads from its session: slices, explicit links, and holes unlinked on purpose.
 //
@@ -16,6 +16,7 @@
 //       func TestTargetsReadTheirOwnSliceOfOneSession()
 //       func TestUnlinkedHoleReadsNoShot()
 //       func TestImpactShotNamesTheFileAndShot()
+//       func TestEnergyAndPower()
 //
 //   License:
 //       See <project root>/License.md
@@ -25,6 +26,7 @@
 package httpserver
 
 import (
+	"math"
 	"testing"
 
 	"logbook/internal/model"
@@ -134,5 +136,31 @@ func TestImpactShotNamesTheFileAndShot(t *testing.T) {
 	}
 	if ds, _, _ = impactShot(doc, model.Target{ID: "T-9"}, model.Impact{N: 1}); ds != nil {
 		t.Errorf("a target without a session has no file")
+	}
+}
+
+// Energy and power factor come from the chronograph file when it carries them, and otherwise from
+// the velocity and the target's bullet mass: E = ½mv² and PF = grains × fps / 1000.
+func TestEnergyAndPower(t *testing.T) {
+	v := 800.0
+	massGr := 150.0
+	e, pf := energyAndPower(nil, &v, massGr)
+	if e == nil || math.Abs(*e-0.5*massGr*6.479891e-5*v*v) > 1e-6 {
+		t.Errorf("energy = %v", e)
+	}
+	if pf == nil || math.Abs(*pf-massGr*(v/0.3048)/1000) > 1e-6 {
+		t.Errorf("power factor = %v", pf)
+	}
+
+	// the file's own figures win
+	fe, fp := 3000.0, 380.0
+	e, pf = energyAndPower(&model.ChronoShot{EnergyJ: &fe, PowerFact: &fp}, &v, massGr)
+	if e == nil || *e != fe || pf == nil || *pf != fp {
+		t.Errorf("file figures should win: %v %v", e, pf)
+	}
+
+	// no mass and no file figures: nothing to show
+	if e, pf = energyAndPower(nil, &v, 0); e != nil || pf != nil {
+		t.Errorf("no mass should give nil: %v %v", e, pf)
 	}
 }

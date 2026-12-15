@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
 //
@@ -25,6 +25,7 @@
 //       func (Server) export()
 //       func stats()
 //       func writeJSON()
+//       func energyAndPower()
 //       func derive()
 //       func datasetByID()
 //       func tempFile()
@@ -81,10 +82,12 @@ type TargetView struct {
 
 // ShotView is what an impact's partner in the dataset says.
 type ShotView struct {
-	N        int      `json:"n"`
-	Velocity *float64 `json:"velocity_mps,omitempty"`
-	Time     *string  `json:"time,omitempty"`
-	Shot     int      `json:"shot,omitempty"` // 1-based in the dataset, 0 = not mapped
+	N           int      `json:"n"`
+	Velocity    *float64 `json:"velocity_mps,omitempty"`
+	Time        *string  `json:"time,omitempty"`
+	Shot        int      `json:"shot,omitempty"` // 1-based in the dataset, 0 = not mapped
+	EnergyJ     *float64 `json:"energy_J,omitempty"`
+	PowerFactor *float64 `json:"powerFactor,omitempty"`
 }
 
 // EntryResponse is the document plus what the app derives from it, and the units this entry uses
@@ -846,6 +849,38 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_ = enc.Encode(v)
 }
 
+// energyAndPower gives a shot's energy (joules) and power factor. A value the chronograph file
+// itself carries wins; otherwise they are computed from the velocity and the bullet's mass in
+// grains: E = ½·m·v² (mass gr -> kg, 1 gr = 6.479891e-5 kg) and PF = mass (gr) × velocity (fps) / 1000.
+func energyAndPower(shot *model.ChronoShot, v *float64, massGr float64) (*float64, *float64) {
+	const (
+		grToKg = 6.479891e-5
+		mpsFps = 1 / 0.3048
+	)
+	var energy, pf *float64
+	if shot != nil {
+		if shot.EnergyJ != nil {
+			e := *shot.EnergyJ
+			energy = &e
+		}
+		if shot.PowerFact != nil {
+			p := *shot.PowerFact
+			pf = &p
+		}
+	}
+	if v != nil && massGr > 0 {
+		if energy == nil {
+			e := 0.5 * (massGr * grToKg) * (*v) * (*v)
+			energy = &e
+		}
+		if pf == nil {
+			p := massGr * (*v * mpsFps) / 1000
+			pf = &p
+		}
+	}
+	return energy, pf
+}
+
 func derive(doc *model.Document) map[string]map[string]TargetView {
 	out := map[string]map[string]TargetView{}
 	for _, place := range doc.Entry.Places {
@@ -855,6 +890,10 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 			var speeds []float64
 			shots := make([]ShotView, 0, len(t.Impacts))
 			ds := datasetByID(doc, t.Dataset)
+			var massGr float64
+			if t.Load != nil && t.Load.MassGr != nil {
+				massGr = *t.Load.MassGr
+			}
 			for _, im := range t.Impacts {
 				if im.Ignored {
 					continue
@@ -863,6 +902,7 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 			}
 			for _, im := range t.Impacts {
 				sv := ShotView{N: im.N}
+				var linked *model.ChronoShot
 				if im.Velocity != nil {
 					v := *im.Velocity
 					sv.Velocity = &v
@@ -883,6 +923,7 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 					}
 					if idx >= 0 && idx < len(ds.Shots) {
 						sh := ds.Shots[idx]
+						linked = &sh
 						v := sh.Velocity
 						sv.Shot = sh.N
 						sv.Velocity = &v
@@ -895,6 +936,7 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 						}
 					}
 				}
+				sv.EnergyJ, sv.PowerFactor = energyAndPower(linked, sv.Velocity, massGr)
 				shots = append(shots, sv)
 			}
 			view := TargetView{Group: groupmath.Compute(pts, place.DistanceM), Session: groupmath.Velocities(speeds), Speeds: shots}

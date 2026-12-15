@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   report.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   The printable report: the heading with the logo, the entry, the conditions, each target's picture with its two
 //   cards, and the measurements.
@@ -307,16 +307,31 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 						break
 					}
 				}
+				eu := units.UnitFor("energy")
+				var massGr float64
+				if t.Load != nil && t.Load.MassGr != nil {
+					massGr = *t.Load.MassGr
+				}
 				fmt.Fprintf(&b, `<p class="chronofile">chrono file: <b>%s</b></p>`, html.EscapeString(chronoFile))
-				fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
-					html.EscapeString(vu.ID), html.EscapeString(lu.ID), html.EscapeString(lu.ID))
+				fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>energy [%s]</th><th>PF</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
+					html.EscapeString(vu.ID), html.EscapeString(eu.ID), html.EscapeString(lu.ID), html.EscapeString(lu.ID))
 				for _, im := range t.Impacts {
 					shot := "—"
-					if _, _, n := impactShot(doc, t, im); n > 0 {
+					_, sh, n := impactShot(doc, t, im)
+					if n > 0 {
 						shot = strconv.Itoa(n)
 					}
-					fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
-						im.N, shot, clock(im.Time), s.velocityNumU(units, imVelocity(doc, t, im)), s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
+					v := imVelocity(doc, t, im)
+					e, pf := energyAndPower(sh, v, massGr)
+					energy, power := "—", "—"
+					if e != nil {
+						energy = fmt.Sprintf("%.*f", eu.Decimals, config.Convert(*e, eu))
+					}
+					if pf != nil {
+						power = fmt.Sprintf("%.0f", *pf)
+					}
+					fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
+						im.N, shot, clock(im.Time), s.velocityNumU(units, v), energy, power, s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
 						yesNo(!im.Ignored))
 				}
 				b.WriteString(`</table>`)

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   group.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   The geometry: extreme spread, width and height, mean radius, point of impact, adjustment to zero, CEP, and the
 //   session's speeds.

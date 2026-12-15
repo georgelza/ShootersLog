@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   render.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   Drawing the overlay: the aim, the holes with their numbers, the group circle, the cards and each target's
 //   number.

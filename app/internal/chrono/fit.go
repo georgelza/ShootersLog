@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   fit.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   The Garmin Xero FIT reader: the binary records, the sessions inside them, and the UTC times they carry.
 //

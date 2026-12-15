@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   chrono_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 12:52
+//   Revised               :   15 Dec 2026 @ 13:26
 //
 //   The readers against real exports: the three Garmin encodings of one session, a MagnetoSpeed file, a truncated
 //   FIT.

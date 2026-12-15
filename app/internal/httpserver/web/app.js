@@ -986,6 +986,55 @@ function hideDragEnvelope() {
   if (dragEnvelope) dragEnvelope.hidden = true;
 }
 
+// ---------- the little card that shows a shot's energy and power factor on hover ----------
+
+// The shot table keeps its compact columns; hovering a shot record shows the figures computed from
+// its velocity and the target's bullet mass (or supplied by the chronograph file).
+let shotPop = null;
+
+function popEl() {
+  if (shotPop) return shotPop;
+  shotPop = document.createElement('div');
+  shotPop.id = 'shot-pop';
+  shotPop.className = 'shot-pop';
+  shotPop.hidden = true;
+  shotPop.innerHTML = '<div class="shot-pop-head"></div><div class="shot-pop-body"></div>';
+  document.body.appendChild(shotPop);
+  return shotPop;
+}
+
+function showShotPop(tr, sv) {
+  const pop = popEl();
+  const info = sv || {};
+  const head = [
+    info.shot ? `shot ${info.shot}` : (info.n ? `hole ${info.n}` : ''),
+    info.velocity_mps != null ? fmt('velocity', info.velocity_mps) : '',
+    info.time ? info.time : '',
+  ].filter(Boolean).join(' · ');
+  const bits = [];
+  if (info.energy_J != null) bits.push(`energy ${fmt('energy', info.energy_J)}`);
+  if (info.powerFactor != null) bits.push(`power factor ${Math.round(info.powerFactor * 10) / 10}`);
+  pop.querySelector('.shot-pop-head').textContent = head || 'no shot';
+  pop.querySelector('.shot-pop-body').textContent = bits.length
+    ? bits.join(' · ')
+    : 'no energy / power factor (this shot has no velocity or the target has no bullet mass)';
+  pop.hidden = false;
+  const r = tr.getBoundingClientRect();
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const left = Math.min(Math.max(8, r.left + 6), window.innerWidth - pw - 8);
+  let top = r.top - ph - 6;
+  if (top < 8) top = r.bottom + 6;
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+
+function hideShotPop() {
+  if (shotPop) shotPop.hidden = true;
+}
+
+document.addEventListener('scroll', hideShotPop, true);
+window.addEventListener('resize', hideShotPop);
+
 // ---------- mapping: which dataset, in which order, and which shot for which hole ----------
 
 function renderMapping() {
@@ -2389,6 +2438,7 @@ function renderResults() {
 
   renderConditions();
 
+  hideShotPop();
   const tb = el('impacts').querySelector('tbody');
   tb.innerHTML = '';
   const velUnit = unitOf('velocity');
@@ -2454,6 +2504,11 @@ function renderResults() {
       }
       await save(true); renderLists(); renderResults(); draw();
     };
+
+    // hovering a shot record shows its energy and power factor (calculated from its velocity and
+    // the target's bullet mass, or the values the chronograph file itself carries)
+    tr.addEventListener('mouseenter', () => showShotPop(tr, sv));
+    tr.addEventListener('mouseleave', hideShotPop);
 
     // over shot, time or velocity: light the record this hole reads in the Mapping list on the left
     const mapRow = () => reads ? el('shots').querySelector(`li[data-shot="${reads}"]`) : null;

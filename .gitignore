@@ -10,7 +10,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-
+.DS_Store
 
 # ---- the logbook's own layout (data/ is the records and stays tracked; only build output goes) ----
 /app/build/

@@ -586,7 +586,7 @@
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
             "firstShot": 1,
             "gun": {
-              "name": "Emirates (BAT Model M + Bartlein)"
+              "name": "Emirates"
             },
             "id": "T-40a1d3bf",
             "impacts": [
@@ -611,19 +611,31 @@
             ],
             "label": "Target 1",
             "load": {
+              "barrelLength_mm": 812.8,
               "brassMake": "Lapua",
+              "bulletLength_mm": 47.2,
               "bulletMake": "Hornady",
               "bulletModel": "A-Tip Match 3092",
+              "bulletTailDiaA_mm": 7.82,
+              "bulletTailDiaB_mm": 6.78,
+              "bulletTailType": 2,
+              "bulletTail_mm": 4.06,
+              "caseLength_mm": 65.53,
+              "caseVolume": 6.34381328897553,
               "charge_gr": 72.5000002207978,
               "coal": 93.98,
+              "g1BC": 0.878,
+              "g7BC": 0.442,
               "neckTension_mm": 7.7978,
               "path": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads/300prc_1.csrload",
               "primerMake": "CCI",
               "primerModel": "250",
               "projectileMass_gr": 250,
               "propellant": "Vihtavuori N568",
-              "source": "manual",
-              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
+              "seatingDepth_mm": 18.75,
+              "source": "chambersim",
+              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568",
+              "twistLength_mm": 203.2
             },
             "number": {
               "x": 0.8163265306122449,
@@ -644,7 +656,8 @@
             },
             "units": {
               "diameter": "in",
-              "length": "in"
+              "length": "in",
+              "volume": "gr"
             }
           },
           {

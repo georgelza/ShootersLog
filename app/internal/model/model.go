@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   model.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 13:26
+//   Revised               :   15 Dec 2026 @ 14:04
 //
 //   The document: one entry, its pages, their targets, their impacts and the sessions — the on-disk contract of
 //   logbook.json.
@@ -127,6 +127,23 @@ type LoadRef struct {
 	PrimerLot     string   `json:"primerLot,omitempty"`
 	BulletLot     string   `json:"bulletLot,omitempty"`
 	PowderLot     string   `json:"powderLot,omitempty"`
+	// BulletLengthMm is the projectile's overall length and G1BC/G7BC are its ballistic
+	// coefficients, as a ChamberSim load file carries them (`glen`, `g1bc`, `g7bc`).
+	BulletLengthMm *float64 `json:"bulletLength_mm,omitempty"`
+	G1BC           *float64 `json:"g1BC,omitempty"`
+	G7BC           *float64 `json:"g7BC,omitempty"`
+	// The rest of what a ChamberSim load file tells us about the cartridge, bullet and barrel.
+	// The card does not show all of it, but it travels with the record.
+	CaseLengthMm     *float64 `json:"caseLength_mm,omitempty"`     // caliber/caselen
+	BarrelLengthMm   *float64 `json:"barrelLength_mm,omitempty"`   // gun/xe
+	TwistLengthMm    *float64 `json:"twistLength_mm,omitempty"`    // gun/twistlen
+	SeatingDepthMm   *float64 `json:"seatingDepth_mm,omitempty"`   // projectile/gdepth
+	BulletTailMm     *float64 `json:"bulletTail_mm,omitempty"`     // projectile/gtailh
+	BulletTailDiaAMm *float64 `json:"bulletTailDiaA_mm,omitempty"` // projectile/gTailDiaA
+	BulletTailDiaBMm *float64 `json:"bulletTailDiaB_mm,omitempty"` // projectile/gTailDiaB
+	BulletTailType   *float64 `json:"bulletTailType,omitempty"`    // projectile/gTailType
+	BulletUBCS       string   `json:"bulletUBCS,omitempty"`        // projectile/gUBCS
+	BulletMaterial   string   `json:"bulletMaterial,omitempty"`    // projectile/gmaterial
 	// CaseVolumeMl is the case's usable volume (grains of water is the other unit the reloader
 	// thinks in); ShoulderMm is the cartridge's shoulder datum, which decides headspace.
 	CaseVolumeMl *float64 `json:"caseVolume_ml,omitempty"`

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   main.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 13:26
+//   Revised               :   15 Dec 2026 @ 14:04
 //
 //   The window: startup, the local page, and the platform's file panels and menu.
 //

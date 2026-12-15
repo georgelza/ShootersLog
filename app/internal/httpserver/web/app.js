@@ -1951,6 +1951,18 @@ async function chooseLoad(f) {
       delete t.load.powderMake;
       delete t.load.powderModel;
     }
+    // what else a ChamberSim load file tells us: coefficients, bullet length and the rest that
+    // travels with the record even when the card does not show it
+    const take = (key, infoKey = key) => {
+      if (info[infoKey] != null && info[infoKey] !== '') t.load[key] = info[infoKey];
+      else delete t.load[key];
+    };
+    take('g1BC'); take('g7BC'); take('bulletLength_mm');
+    take('caseVolume_ml'); take('caseLength_mm');
+    take('barrelLength_mm'); take('twistLength_mm'); take('seatingDepth_mm');
+    take('bulletTail_mm'); take('bulletTailDiaA_mm'); take('bulletTailDiaB_mm');
+    take('bulletTailType'); take('bulletUBCS'); take('bulletMaterial');
+    take('bulletLot'); take('powderLot');
     if (info.charge_gr != null) t.load.charge_gr = info.charge_gr;
     if (info.projectileMass_gr != null) t.load.projectileMass_gr = info.projectileMass_gr;
     if (info.coal_mm != null) t.load.coal_mm = info.coal_mm;
@@ -2356,6 +2368,30 @@ function renderLoad() {
   text('bullet model', () => L.bulletModel, (v) => { L.bulletModel = v; }, touch);
   text('bullet lot', () => L.bulletLot, (v) => { L.bulletLot = v; }, touch);
   num('bullet mass', 'mass', () => L.projectileMass_gr, (v) => { L.projectileMass_gr = v; }, touch);
+  // ballistic coefficients: two blocks, G1 on the left and G7 on the right of a slash
+  {
+    const dt = document.createElement('dt'); dt.textContent = 'G1 / G7 BC';
+    const dd = document.createElement('dd'); dd.className = 'bc-row';
+    const bcInput = (label, get, set) => {
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.step = 'any'; inp.title = label;
+      const base = get();
+      inp.value = base == null ? '' : trim(base, 4);
+      inp.onchange = async () => {
+        const v = parseFloat(inp.value);
+        set(Number.isNaN(v) ? undefined : v);
+        touch();
+        await save(true);
+      };
+      return inp;
+    };
+    const g1 = bcInput('G1 ballistic coefficient', () => L.g1BC, (v) => { L.g1BC = v; });
+    const g7 = bcInput('G7 ballistic coefficient', () => L.g7BC, (v) => { L.g7BC = v; });
+    const slash = document.createElement('span'); slash.textContent = '/';
+    dd.append(g1, slash, g7);
+    dl.append(dt, dd);
+  }
+  num('bullet length', 'length', () => L.bulletLength_mm, (v) => { L.bulletLength_mm = v ?? undefined; }, touch);
   // powder is split into make and model like the bullet, brass and primer; an old record with
   // only `propellant` ("Vihtavuori N555") reads as its first word + the rest and is rewritten as
   // the two fields on the first edit

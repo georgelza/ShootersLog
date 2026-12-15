@@ -370,3 +370,7 @@ body.shot-dragging, body.shot-dragging * { user-select: none !important; cursor:
 .shot-pop[hidden] { display: none; }
 .shot-pop-head { color: var(--placeholder); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
 .shot-pop-body { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* the G1 / G7 entry row in the Load card: two equal blocks around a slash */
+#card-load dd.bc-row input { flex: 1 1 0; width: 0; min-width: 0; text-align: center; }
+#card-load dd.bc-row span { flex: 0 0 auto; color: var(--placeholder); }

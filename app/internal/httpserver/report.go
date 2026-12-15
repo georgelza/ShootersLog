@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   report.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 13:26
+//   Revised               :   15 Dec 2026 @ 14:04
 //
 //   The printable report: the heading with the logo, the entry, the conditions, each target's picture with its two
 //   cards, and the measurements.
@@ -216,6 +216,15 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 				if t.Load.MassGr != nil {
 					u := tu.UnitFor("mass")
 					trow("bullet mass", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*t.Load.MassGr, u), u.ID))
+				}
+				if t.Load.BulletLengthMm != nil {
+					trow("bullet length", s.lengthU(tu, *t.Load.BulletLengthMm, "length"))
+				}
+				if t.Load.G1BC != nil {
+					trow("G1 BC", strconv.FormatFloat(*t.Load.G1BC, 'f', -1, 64))
+				}
+				if t.Load.G7BC != nil {
+					trow("G7 BC", strconv.FormatFloat(*t.Load.G7BC, 'f', -1, 64))
 				}
 				trow("powder", t.Load.PowderName())
 				if t.Load.ChargeGr != nil {

@@ -198,6 +198,8 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | bullet dia | bullet diameter | `target.bulletDiameter_mm` |
 | bullet make / model / **lot** | projectile and its lot number | `load.bulletMake` / `bulletModel` / `bulletLot` |
 | bullet mass | projectile weight (gr / g) | `load.projectileMass_gr` |
+| G1 / G7 BC | G1 and G7 ballistic coefficients, two equal boxes either side of a `/` (label `G1 / G7 BC`) | `load.g1BC` / `load.g7BC` |
+| bullet length | projectile overall length (a length with its unit picker) | `load.bulletLength_mm` |
 | powder make / model / **lot** | propellant make and model (an older `propellant` string is split into the two) and its lot or serial | `load.powderMake` / `powderModel` / `powderLot` |
 | charge | charge weight (gr / g) | `load.charge_gr` |
 | brass case volume | usable case capacity (ml / cm³ / grains of water), listed after brass lot | `load.caseVolume_ml` |
@@ -210,8 +212,14 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
 | file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
-A load file is a **pointer**: the record keeps the path and the few numbers read from it, not a copy of
-the load.
+A load file is a **pointer**: the record keeps the path and the numbers read from it, not a copy of
+the load. From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
+diameter — the ballistic coefficients (`g1bc`, `g7bc`), bullet length (`glen`), case volume (`casevol`),
+and also keeps a few details the card does not show: case length (`caselen`), seating depth (`gdepth`),
+barrel length (`xe`), twist length (`twistlen`), bullet tail height/diameters/type (`gtailh`,
+`gTailDiaA`, `gTailDiaB`, `gTailType`), UBCS code, material and the bullet/powder lot ids (`lotid`),
+stored as `caseLength_mm`, `seatingDepth_mm`, `barrelLength_mm`, `twistLength_mm`, `bulletTail_mm`,
+`bulletTailDiaA_mm`, `bulletTailDiaB_mm`, `bulletTailType`, `bulletUBCS`, `bulletMaterial`.
 
 **Each target may show its load in units of its own.** The unit picker beside a load value normally
 follows the settings (`Preferences ▸ Units`); changing it here is saved **for that target only**, in the

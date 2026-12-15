@@ -2823,6 +2823,26 @@ in `httpserver` resolves both for a shot: the file's own figures win; otherwise,
 - **Report:** the Measurements shot table gains **energy [unit]** and **PF** columns beside velocity (`3105`, `389`),
   using the same helper; the report stays 9 sheets.
 
+#### 16.4.33 G1 / G7 BC row, bullet length, and the rest of a ChamberSim load file
+
+The Load card keeps **bullet lot** as it was and gains, between **bullet mass** and **powder make**:
+
+- **G1 / G7 BC** — one row whose control is two equal number boxes either side of a `/` (`dd.bc-row`: G1 left, G7
+  right, each `flex: 1 1 0` and centred; 4-decimal display), stored as `load.g1BC` / `load.g7BC`;
+- **bullet length** — a measured length row with the target's unit picker, stored as `load.bulletLength_mm`.
+
+Both come from a ChamberSim `.csrload`: `loadfile.Info` now maps `projectile/g1bc`, `projectile/g7bc` and
+`projectile/glen`, and `chooseLoad` copies them onto the target's load. Since the file exposes more than the card shows,
+the importer also keeps `casevol` → `caseVolume_ml`, `caselen` → `caseLength_mm`, `gun/xe` → `barrelLength_mm`,
+`gun/twistlen` → `twistLength_mm`, `projectile/gdepth` → `seatingDepth_mm`, `gtailh`/`gTailDiaA`/`gTailDiaB`/`gTailType` →
+`bulletTail_mm`/`bulletTailDiaA_mm`/`bulletTailDiaB_mm`/`bulletTailType`, `gUBCS`/`gmaterial`, and `lotid` for the
+projectile and propellant (`bulletLot`/`powderLot`). Reading a new load file clears these derived keys when the new file
+does not carry them. The report's load table prints bullet length, G1 BC and G7 BC when present.
+
+Tests: `TestReadChamberSimLoadDetails` (an inline `.csrload` with every mapped field) and
+`TestReadRealChamberSimLoad` (the repository's `loads/300prc_1.csrload`: G1 0.878, G7 0.442, length 47.2 mm,
+case volume 6.34 ml).
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

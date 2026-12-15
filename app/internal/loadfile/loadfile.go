@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   loadfile.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 13:26
+//   Revised               :   15 Dec 2026 @ 14:04
 //
 //   Reading a load file: the title, bullet, propellant, charge, COAL and mass from a .csrload or .grtload.
 //
@@ -47,19 +47,35 @@ const (
 // Info is what a load file told us. The names on the left are the logbook's; the names in the
 // comments are the ones the file actually uses, taken from a real `.csrload`.
 type Info struct {
-	Source     string   `json:"source"` // "chambersim" | "grt"
-	Path       string   `json:"path"`
-	Title      string   `json:"title,omitempty"`
-	Caliber    string   `json:"caliber,omitempty"`           // CaliberName
-	GunName    string   `json:"gunName,omitempty"`           // GunName
-	BulletMake string   `json:"bulletMake,omitempty"`        // projectile/mname
-	BulletType string   `json:"bulletModel,omitempty"`       // projectile/pname
-	BulletMass *float64 `json:"projectileMass_gr,omitempty"` // caliber/ps (grains) or projectile/mp (grams)
-	Propellant string   `json:"propellant,omitempty"`        // propellant/mname + pname
-	Charge     *float64 `json:"charge_gr,omitempty"`         // propellant/mc (grams)
-	Diameter   *float64 `json:"bulletDiameter_mm,omitempty"` // caliber/Dz or projectile/Dbul
-	COALMm     *float64 `json:"coal_mm,omitempty"`           // caliber/oal
-	Fields     int      `json:"fields"`                      // how many inputs the file carried
+	Source         string   `json:"source"` // "chambersim" | "grt"
+	Path           string   `json:"path"`
+	Title          string   `json:"title,omitempty"`
+	Caliber        string   `json:"caliber,omitempty"`           // CaliberName
+	GunName        string   `json:"gunName,omitempty"`           // GunName
+	BulletMake     string   `json:"bulletMake,omitempty"`        // projectile/mname
+	BulletType     string   `json:"bulletModel,omitempty"`       // projectile/pname
+	BulletMass     *float64 `json:"projectileMass_gr,omitempty"` // caliber/ps (grains) or projectile/mp (grams)
+	Propellant     string   `json:"propellant,omitempty"`        // propellant/mname + pname
+	Charge         *float64 `json:"charge_gr,omitempty"`         // propellant/mc (grams)
+	Diameter       *float64 `json:"bulletDiameter_mm,omitempty"` // caliber/Dz or projectile/Dbul
+	COALMm         *float64 `json:"coal_mm,omitempty"`           // caliber/oal
+	CaseVolumeMl   *float64 `json:"caseVolume_ml,omitempty"`     // caliber/casevol (cm3)
+	CaseLengthMm   *float64 `json:"caseLength_mm,omitempty"`     // caliber/caselen (mm)
+	BarrelLengthMm *float64 `json:"barrelLength_mm,omitempty"`   // gun/xe (mm)
+	TwistLengthMm  *float64 `json:"twistLength_mm,omitempty"`    // gun/twistlen (mm)
+	SeatingDepthMm *float64 `json:"seatingDepth_mm,omitempty"`   // projectile/gdepth (mm)
+	BulletLengthMm *float64 `json:"bulletLength_mm,omitempty"`   // projectile/glen (mm)
+	G1BC           *float64 `json:"g1BC,omitempty"`              // projectile/g1bc
+	G7BC           *float64 `json:"g7BC,omitempty"`              // projectile/g7bc
+	BulletTailMm   *float64 `json:"bulletTail_mm,omitempty"`     // projectile/gtailh (mm)
+	TailDiaAMm     *float64 `json:"bulletTailDiaA_mm,omitempty"` // projectile/gTailDiaA (mm)
+	TailDiaBMm     *float64 `json:"bulletTailDiaB_mm,omitempty"` // projectile/gTailDiaB (mm)
+	TailType       *float64 `json:"bulletTailType,omitempty"`    // projectile/gTailType
+	BulletUBCS     string   `json:"bulletUBCS,omitempty"`        // projectile/gUBCS
+	BulletMaterial string   `json:"bulletMaterial,omitempty"`    // projectile/gmaterial
+	BulletLot      string   `json:"bulletLot,omitempty"`         // projectile/lotid
+	PowderLot      string   `json:"powderLot,omitempty"`         // propellant/lotid
+	Fields         int      `json:"fields"`                      // how many inputs the file carried
 }
 
 const grainsPerGram = 15.4323584
@@ -184,6 +200,93 @@ func applyField(info *Info, path []string, name, value string) {
 				g := v * grainsPerGram
 				info.Charge = &g
 			}
+		}
+	case "casevol": // case capacity, cm3 (= ml)
+		if info.CaseVolumeMl == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.CaseVolumeMl = &v
+			}
+		}
+	case "caselen": // case length, mm
+		if info.CaseLengthMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.CaseLengthMm = &v
+			}
+		}
+	case "xe": // barrel length, mm
+		if info.BarrelLengthMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.BarrelLengthMm = &v
+			}
+		}
+	case "twistlen": // twist length, mm
+		if info.TwistLengthMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.TwistLengthMm = &v
+			}
+		}
+	case "gdepth": // bullet seating depth, mm
+		if info.SeatingDepthMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.SeatingDepthMm = &v
+			}
+		}
+	case "glen": // projectile overall length, mm
+		if info.BulletLengthMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.BulletLengthMm = &v
+			}
+		}
+	case "g1bc":
+		if info.G1BC == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.G1BC = &v
+			}
+		}
+	case "g7bc":
+		if info.G7BC == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.G7BC = &v
+			}
+		}
+	case "gtailh":
+		if info.BulletTailMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.BulletTailMm = &v
+			}
+		}
+	case "gtaildiaa":
+		if info.TailDiaAMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.TailDiaAMm = &v
+			}
+		}
+	case "gtaildiab":
+		if info.TailDiaBMm == nil {
+			if v, ok := num(); ok && v > 0 {
+				info.TailDiaBMm = &v
+			}
+		}
+	case "gtailtype":
+		if info.TailType == nil {
+			if v, ok := num(); ok {
+				info.TailType = &v
+			}
+		}
+	case "gubcs":
+		if info.BulletUBCS == "" {
+			info.BulletUBCS = text
+		}
+	case "gmaterial":
+		if info.BulletMaterial == "" {
+			info.BulletMaterial = text
+		}
+	case "lotid":
+		switch {
+		case in("projectile") && info.BulletLot == "":
+			info.BulletLot = text
+		case in("propellant") && info.PowderLot == "":
+			info.PowderLot = text
 		}
 	case "mname":
 		switch {

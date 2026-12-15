@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   config_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 13:26
+//   Revised               :   15 Dec 2026 @ 14:04
 //
 //   Writing config.json from the preferences screen: a bad save leaves the good file alone.
 //

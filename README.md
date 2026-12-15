@@ -17,15 +17,34 @@ The logbook folder is two things side by side, so the root stays small and reada
 ```
 logbook/          the logbook folder
 ├── data/         the shoot records: one folder per entry (your data)
+├── rifles.json   the rifle library: profiles, photos references and cached shoot history
+├── photos/       rifle photos (the primary and additional ones), beside rifles.json
 ├── app/          the program: every source file, and the built window in app/build/bin
 ├── config.json   the settings (Preferences)
 ├── index.json    the derived list of entries (written on save)
-├── run.sh        starts the window
+├── Makefile      arm64 / linux / win builds and run
+├── run.sh        starts the built window
 └── README.md · logbook.md
 ```
 
-Nothing in `app/` is your data and nothing in `data/` is code: copy `data/` (with `config.json`) and
-you have the logbook; replace `app/` and you have another version of the program.
+**`rifles.json` + `photos/` — the rifle library.** `rifles.json` holds one object per rifle in a
+`rifles` array (format 1): its `R-…` id, name/make/model/calibre, zero range, action, picatinny rail
+and angle, barrel (make, length, twist rate/direction, grooves, contour), chassis, trigger, scope and
+mount, suppressor/brake, serial numbers, gun licence and notes, with `created_at`/`modified_at`,
+per-field `units` overrides, and cached shoot history (`shotCount`, `shotCountUpdatedAt`, `shotUsage`).
+`photos/` beside it holds the pictures the rifle references: `photo` is the primary shown on the Rifle
+tab and printed rifle report, and `photos` lists the additional gallery; both are paths relative to
+the logbook root (`photos/<name>`). The library is edited through **File ▸ Rifles…**: add/delete in the
+list, edit the tabs, upload/choose photos, refresh the counted shoot history (**Update** / **Count
+(reset)**) and print the rifle report. Selecting a rifle in the Load card copies its basics into that
+entry's `logbook.json` (keeping `target.gun.id` to traverse back to the full profile) — entries keep
+their copy if the rifle is later changed or deleted, so `rifles.json` and `photos/` are not needed to
+read an entry. On first start in an empty folder both are bootstrapped (`rifles.json` =
+`{"format":1,"rifles":[]}`, `photos/` created).
+
+Nothing in `app/` is your data and nothing in `data/` is code: copy `data/` (with `config.json`,
+`rifles.json` and `photos/`) and you have the logbook; replace `app/` and you have another version of
+the program.
 
 ---
 
@@ -68,8 +87,9 @@ default settings, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`
 ```
 
 The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
-the **cards** are the record of what is selected. Everything saves as you go — there is no unsaved
-state, and *File ▸ Save* (⌘S) only makes certain of it.
+the **cards** are the record of what is selected. Edits write as you go; the Entry name turns red
+while changes have not been confirmed by *File ▸ Save* (⌘S), which also commits a field still being
+typed in and clears the red.
 
 ---
 

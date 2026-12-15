@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   main.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The command line: serve (deprecated), ls, new, init, import and check.
 //
@@ -301,13 +301,10 @@ func serve(args []string) {
 		log.Fatal(err)
 	}
 	s := store.New(*root)
-	s.Units = cfg
-	if _, err := os.Stat(filepath.Join(*root, "index.json")); err != nil {
-		// Rebuild on start, so a hand-copied or hand-renamed folder appears in the index.
-		if err := s.RebuildIndex(); err != nil {
-			log.Printf("index: %v", err)
-		}
+	if err := s.Ensure(); err != nil {
+		log.Fatal(err)
 	}
+	s.Units = cfg
 
 	if *addr == "127.0.0.1:0" && cfg.Listen != "" {
 		*addr = cfg.Listen

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   store_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The document round-trip, the units, the index, the sessions and the entry directories.
 //
@@ -23,6 +23,7 @@
 //       func keptWith()
 //       func TestFolderForIsTheNameThatWillBeUsed()
 //       func TestIndexListsPagesAndTheirTargets()
+//       func TestImportLoadFile()
 //
 //   License:
 //       See <project root>/License.md
@@ -344,5 +345,43 @@ func TestIndexListsPagesAndTheirTargets(t *testing.T) {
 	}
 	if len(e.Pages[1].Targets) != 1 || e.Pages[1].DistanceM != 100 {
 		t.Errorf("second page: %+v", e.Pages[1])
+	}
+}
+
+// Choosing a load file copies it into the entry, under loads/<target page>/<target>/, so the
+// original used stays with the record even if the source file changes later.
+func TestImportLoadFile(t *testing.T) {
+	root := t.TempDir()
+	s := New(root)
+	srcDir := t.TempDir()
+	src := filepath.Join(srcDir, "300prc_1.csrload")
+	if err := os.WriteFile(src, []byte("<ChamberSimReloaded/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := "12122026_Range_Shooter"
+	rel, err := s.ImportLoadFile(dir, "page1 50 m", "Target 1", src)
+	if err != nil {
+		t.Fatalf("ImportLoadFile: %v", err)
+	}
+	wantRel := "loads/page1 50 m/Target 1/300prc_1.csrload"
+	if rel != wantRel {
+		t.Errorf("relative path = %q, want %q", rel, wantRel)
+	}
+	abs := s.Abs(dir, rel)
+	got, err := os.ReadFile(abs)
+	if err != nil || string(got) != "<ChamberSimReloaded/>" {
+		t.Errorf("copied file = %q (%v)", got, err)
+	}
+	// the source changing afterwards does not change the local copy
+	if err := os.WriteFile(src, []byte("changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = os.ReadFile(abs)
+	if string(got) != "<ChamberSimReloaded/>" {
+		t.Errorf("local copy changed with the source: %q", got)
+	}
+	// importing the local copy again is a no-op, not an error
+	if rel2, err := s.ImportLoadFile(dir, "page1 50 m", "Target 1", abs); err != nil || rel2 != wantRel {
+		t.Errorf("re-import = %q (%v)", rel2, err)
 	}
 }

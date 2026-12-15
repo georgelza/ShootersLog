@@ -18,7 +18,9 @@
   <span class="spacer"></span>
   <input type="file" id="photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
   <input type="file" id="chrono-file" accept=".fit,.csv,.xlsx,.CSV,.FIT,.XLSX" hidden>
+  <input type="file" id="rifle-photo-file" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.HEIC" multiple hidden>
   <input type="file" id="page-photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
+  <button id="btn-rifles" title="The rifle library">Rifles</button>
   <button id="btn-report" title="The report of this entry">Report</button>
   <button id="btn-settings" title="Preferences">Preferences…</button>
 </header>
@@ -98,6 +100,9 @@
 <section id="report-view" class="report-view" hidden>
   <div id="report-pane" class="report-pane"></div>
 </section>
+<section id="rifle-print-view" class="rifle-print-view">
+  <div id="rifle-print-pane" class="rdoc"></div>
+</section>
 
 <dialog id="photo-view">
   <form method="dialog">
@@ -159,6 +164,31 @@
       <button id="new-entry-create" value="create" class="primary">Create</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="rifles-dialog">
+  <div class="rifles-wrap">
+    <div class="rifles-top">
+      <h2>Rifles</h2>
+      <span class="spacer"></span>
+    </div>
+    <div class="rifles-main">
+      <div class="rifles-side">
+        <ul id="rifles-list" class="list"></ul>
+        <div class="rifles-side-actions">
+          <button id="rifle-new" class="mini" title="Add a rifle">+</button>
+          <button id="rifle-del" class="mini" title="Delete the selected rifle">−</button>
+        </div>
+      </div>
+      <div class="rifles-form" id="rifle-form"></div>
+    </div>
+    <div class="rifles-actions">
+      <span id="rifle-hint" class="hint"></span>
+      <button id="rifle-close">Close</button>
+      <button id="rifle-save" class="primary">Save</button>
+    </div>
+    <div id="rifles-resize" class="resize-handle" title="Drag to resize"></div>
+  </div>
 </dialog>
 
 <dialog id="prefs">

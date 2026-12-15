@@ -14,7 +14,7 @@
           {
             "id": "T-a14c42ad",
             "label": "Target 1",
-            "caliber": "6.5CM",
+            "caliber": "6.5 CreedMoor",
             "holes": 5,
             "dataset": "bcf17fdf-d722-4755-b49a-f23dd4e02a73"
           }
@@ -29,7 +29,7 @@
           {
             "id": "T-39ef6dda",
             "label": "Target 1",
-            "caliber": "6.5CM",
+            "caliber": "6.5 CreedMoor",
             "holes": 5,
             "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
           }
@@ -44,28 +44,28 @@
           {
             "id": "T-40a1d3bf",
             "label": "Target 1",
-            "caliber": "300PRC",
+            "caliber": "300 PRC",
             "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           },
           {
             "id": "T-ebc1291f",
             "label": "Target 2",
-            "caliber": "300PRC",
+            "caliber": "300 PRC",
             "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           },
           {
             "id": "T-47b8e581",
             "label": "Target 3",
-            "caliber": "300PRC",
+            "caliber": "300 PRC",
             "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           },
           {
             "id": "T-7b02b6fd",
             "label": "Target 4",
-            "caliber": "300PRC",
+            "caliber": "300 PRC",
             "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           }

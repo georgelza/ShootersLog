@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   model.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The document: one entry, its pages, their targets, their impacts and the sessions — the on-disk contract of
 //   logbook.json.
@@ -22,6 +22,8 @@
 //       type Label struct
 //       type LoadRef struct
 //       func (LoadRef) PowderName()
+//       type Rifle struct
+//       type RifleShotUsage struct
 //       type Gun struct
 //       type Target struct
 //       type ShotPlace struct
@@ -164,6 +166,77 @@ func (l *LoadRef) PowderName() string {
 		return strings.TrimSpace(l.PowderMake + " " + l.PowderModel)
 	}
 	return l.Propellant
+}
+
+// Rifle is one firearm in the logbook's rifle library (rifles.json, next to config.json and
+// index.json). Lengths are kept in millimetres internally; the dialog shows the settings' default
+// unit and each quantity can be overridden per rifle in Units. Only the basics (name, calibre,
+// bullet diameter, barrel/twist) are copied into an entry when a rifle is picked; the rest stays
+// reachable through the entry's gun id.
+type Rifle struct {
+	ID                   string   `json:"id"`
+	Name                 string   `json:"name"`
+	Make                 string   `json:"make,omitempty"`
+	Model                string   `json:"model,omitempty"`
+	Caliber              string   `json:"caliber,omitempty"`
+	BulletDiameterMm     *float64 `json:"bulletDiameter_mm,omitempty"`
+	ZeroRangeM           *float64 `json:"zeroRange_m,omitempty"`   // distance the rifle is zeroed at, metres
+	ZeroRangeUnit        string   `json:"zeroRangeUnit,omitempty"` // "m" or "yd" (how it is entered/shown)
+	ActionMake           string   `json:"actionMake,omitempty"`
+	ActionModel          string   `json:"actionModel,omitempty"`
+	PicatinnyRailMake    string   `json:"picatinnyRailMake,omitempty"`
+	PicatinnyAngleMoa    *float64 `json:"picatinnyAngle_moa,omitempty"`
+	ActionSerialNumber   string   `json:"actionSerialNumber,omitempty"`
+	BarrelMake           string   `json:"barrelMake,omitempty"`
+	BarrelLengthMm       *float64 `json:"barrelLength_mm,omitempty"`
+	TwistRateMm          *float64 `json:"twistRate_mm,omitempty"`
+	BarrelTwistDirection string   `json:"barrelTwistDirection,omitempty"`
+	BarrelGrooves        *int     `json:"barrelGrooves,omitempty"`
+	BarrelContour        string   `json:"barrelContour,omitempty"`
+	ChassisMake          string   `json:"chassisMake,omitempty"`
+	ChassisModel         string   `json:"chassisModel,omitempty"`
+	BarrelSerialNumber   string   `json:"barrelSerialNumber,omitempty"`
+	TriggerMake          string   `json:"triggerMake,omitempty"`
+	TriggerModel         string   `json:"triggerModel,omitempty"`
+	TriggerWeight        string   `json:"triggerWeight,omitempty"`
+	ScopeMake            string   `json:"scopeMake,omitempty"`
+	ScopeModel           string   `json:"scopeModel,omitempty"`
+	ScopeReticle         string   `json:"scopeReticle,omitempty"`
+	ScopeTubeDiamMm      *float64 `json:"scopeTubeDiam_mm,omitempty"`
+	ScopeHeightMm        *float64 `json:"scopeHeight_mm,omitempty"`
+	ScopeUnits           string   `json:"scopeUnits,omitempty"` // "moa" or "mrad"
+	ScopeMountMake       string   `json:"scopeMountMake,omitempty"`
+	ScopeMountModel      string   `json:"scopeMountModel,omitempty"`
+	ScopeMountHeightMm   *float64 `json:"scopeMountHeight_mm,omitempty"`
+	ScopeMountTubeDiamMm *float64 `json:"scopeMountTubeDiam_mm,omitempty"`
+	ScopeMountCantMoa    *float64 `json:"scopeMountCant_moa,omitempty"`
+	SuppressorMake       string   `json:"suppressorMake,omitempty"`
+	SuppressorModel      string   `json:"suppressorModel,omitempty"`
+	BrakeMake            string   `json:"brakeMake,omitempty"`
+	BrakeModel           string   `json:"brakeModel,omitempty"`
+	GunLicenseNumber     string   `json:"gunLicenseNumber,omitempty"`
+	GunLicenseIssueDate  string   `json:"gunLicenseIssueDate,omitempty"`
+	Photo                string   `json:"photo,omitempty"`
+	Photos               []string `json:"photos,omitempty"`
+	Notes                string   `json:"notes,omitempty"`
+	// Cached shooting history: updated only when the Report tab asks for it (Update adds entries
+	// not yet reflected; Count (reset) clears and rescans all). ShotUsage is one row per entry that
+	// used this rifle, with the holes recorded on its targets.
+	ShotCount          int               `json:"shotCount,omitempty"`
+	ShotCountUpdatedAt string            `json:"shotCountUpdatedAt,omitempty"`
+	ShotUsage          []RifleShotUsage  `json:"shotUsage,omitempty"`
+	CreatedAt          string            `json:"created_at,omitempty"`
+	ModifiedAt         string            `json:"modified_at,omitempty"`
+	Units              map[string]string `json:"units,omitempty"`
+}
+
+// RifleShotUsage is one entry in a rifle's cached shoot history.
+type RifleShotUsage struct {
+	EntryID  string `json:"entryId,omitempty"`
+	Dir      string `json:"dir,omitempty"`
+	Date     string `json:"date,omitempty"`
+	Location string `json:"location,omitempty"`
+	Shots    int    `json:"shots"`
 }
 
 // Gun names the firearm a target was shot with.
@@ -310,6 +383,9 @@ type Entry struct {
 type Document struct {
 	Format int    `json:"format"`
 	App    string `json:"app"`
+	// CreatedAt is when the entry record was made; ModifiedAt is stamped on every save.
+	CreatedAt  string `json:"created_at,omitempty"`
+	ModifiedAt string `json:"modified_at,omitempty"`
 	// Units records what this entry was measured in. config.json is the default at open time;
 	// anything here is a deviation that belongs to the record, so reopening the entry shows the
 	// units it was written with.

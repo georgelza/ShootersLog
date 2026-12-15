@@ -8,9 +8,9 @@
 //   Version               :   0.21.0
 //   File                  :   loadfile_test.go
 //   Created               :   15 Dec 2026
-//   Revised               :   15 Dec 2026 @ 13:30
+//   Revised               :   15 Dec 2026 @ 21:01
 //
-//   Reading a ChamberSim load file: cartridge, bullet (BC, length, tail), gun and powder details.
+//   Reading a ChamberSim load file: cartridge, bullet, gun and powder details.
 //
 //   Functions/Types:
 //       func TestReadChamberSimLoadDetails()

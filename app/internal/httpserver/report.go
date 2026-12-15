@@ -8,13 +8,14 @@
 //   Version               :   0.21.0
 //   File                  :   report.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The printable report: the heading with the logo, the entry, the conditions, each target's picture with its two
 //   cards, and the measurements.
 //
 //   Functions/Types:
 //       func (Server) handleReport()
+//       func (Server) fieldUnit()
 //       func unitsWith()
 //       func (Server) unitsFor()
 //       func optNum()
@@ -28,6 +29,8 @@
 //       func (Server) angleU()
 //       func (Server) atzU()
 //       func clock()
+//       func (Server) dateText()
+//       func (Server) clockText()
 //       func yesNo()
 //       func (Server) inlineOverlay()
 //       func logoDataURI()
@@ -76,6 +79,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 	units := s.unitsFor(doc)
 	e := doc.Entry
+	trajCond := conditionsFor(e.Conditions)
 	pageSize, orientation := "A4", "portrait"
 	if s.Config != nil {
 		if s.Config.Report.PageSize != "" {
@@ -88,7 +92,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Shotlog - Logbook — ` +
-		html.EscapeString(e.Date+" "+e.Location.Name) + `</title><style>
+		html.EscapeString(s.dateText(e.Date)+" "+e.Location.Name) + `</title><style>
 .doc{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f26;background:#fff;padding:24px;font-size:13px}
 .doc h1{font-size:20px;margin:0 0 2px} .doc h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #bbb;padding-bottom:3px}
 .doc .report-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 6px}
@@ -130,7 +134,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	row := func(label, value string) {
 		fmt.Fprintf(&b, `<tr><td class="l">%s</td><td class="l">%s</td></tr>`, html.EscapeString(label), html.EscapeString(value))
 	}
-	row("date", e.Date)
+	row("date", s.dateText(e.Date))
 	row("shooter", e.Shooter)
 	row("location", e.Location.Name)
 	if e.Location.Latitude != nil || e.Location.Longitude != nil {
@@ -204,21 +208,23 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 				}
 				fmt.Fprintf(&b, `<tr><td class="l">%s</td><td class="l">%s</td></tr>`, html.EscapeString(label), html.EscapeString(value))
 			}
-			// this target's own units (a deviation kept in the logbook) over the entry's and config's
-			tu := unitsWith(units, t.Units)
+			// this target's own unit overrides, field by field (a deviation kept in the logbook),
+			// over the entry's and config's defaults
+			valU := func(v float64, u config.Unit) string {
+				return fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(v, u), u.ID)
+			}
 			trow("gun", t.Gun.Name)
 			trow("calibre", t.Caliber)
 			if t.BulletMm > 0 {
-				trow("bullet diameter", s.lengthU(tu, t.BulletMm, "diameter"))
+				trow("bullet diameter", valU(t.BulletMm, s.fieldUnit(units, t.Units, "diameter", "diameter")))
 			}
 			if t.Load != nil {
 				trow("bullet", strings.TrimSpace(t.Load.BulletMake+" "+t.Load.BulletModel))
 				if t.Load.MassGr != nil {
-					u := tu.UnitFor("mass")
-					trow("bullet mass", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*t.Load.MassGr, u), u.ID))
+					trow("bullet mass", valU(*t.Load.MassGr, s.fieldUnit(units, t.Units, "mass", "mass")))
 				}
 				if t.Load.BulletLengthMm != nil {
-					trow("bullet length", s.lengthU(tu, *t.Load.BulletLengthMm, "length"))
+					trow("bullet length", valU(*t.Load.BulletLengthMm, s.fieldUnit(units, t.Units, "bulletLength", "length")))
 				}
 				if t.Load.G1BC != nil {
 					trow("G1 BC", strconv.FormatFloat(*t.Load.G1BC, 'f', -1, 64))
@@ -228,23 +234,22 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 				}
 				trow("powder", t.Load.PowderName())
 				if t.Load.ChargeGr != nil {
-					u := tu.UnitFor("charge")
-					trow("charge", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*t.Load.ChargeGr, u), u.ID))
+					trow("charge", valU(*t.Load.ChargeGr, s.fieldUnit(units, t.Units, "charge", "charge")))
 				}
 				if t.Load.COALMm != nil {
-					trow("COAL", s.lengthU(tu, *t.Load.COALMm, "coal"))
+					trow("COAL", valU(*t.Load.COALMm, s.fieldUnit(units, t.Units, "coal", "coal")))
 				}
 				if t.Load.HeadspaceMm != nil {
-					trow("headspace/o-drive", s.lengthU(tu, *t.Load.HeadspaceMm, "headspace"))
+					trow("headspace/o-drive", valU(*t.Load.HeadspaceMm, s.fieldUnit(units, t.Units, "headspace", "headspace")))
 				}
 				if t.Load.NeckTensionMm != nil {
-					trow("neck tension", s.lengthU(tu, *t.Load.NeckTensionMm, "length"))
+					trow("neck tension", valU(*t.Load.NeckTensionMm, s.fieldUnit(units, t.Units, "neckTension", "length")))
 				}
 				if t.Load.CaseVolumeMl != nil {
-					trow("brass case volume", s.volumeU(tu, *t.Load.CaseVolumeMl))
+					trow("brass case volume", valU(*t.Load.CaseVolumeMl, s.fieldUnit(units, t.Units, "volume", "volume")))
 				}
 				if t.Load.ShoulderMm != nil {
-					trow("shoulder", s.lengthU(tu, *t.Load.ShoulderMm, "length"))
+					trow("shoulder", valU(*t.Load.ShoulderMm, s.fieldUnit(units, t.Units, "shoulder", "length")))
 				}
 				trow("brass", t.Load.BrassMake)
 				trow("brass lot", t.Load.BrassLot)
@@ -322,8 +327,8 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 					massGr = *t.Load.MassGr
 				}
 				fmt.Fprintf(&b, `<p class="chronofile">chrono file: <b>%s</b></p>`, html.EscapeString(chronoFile))
-				fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>energy [%s]</th><th>PF</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
-					html.EscapeString(vu.ID), html.EscapeString(eu.ID), html.EscapeString(lu.ID), html.EscapeString(lu.ID))
+				fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>at target [%s]</th><th>energy [%s]</th><th>PF</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
+					html.EscapeString(vu.ID), html.EscapeString(vu.ID), html.EscapeString(eu.ID), html.EscapeString(lu.ID), html.EscapeString(lu.ID))
 				for _, im := range t.Impacts {
 					shot := "—"
 					_, sh, n := impactShot(doc, t, im)
@@ -332,15 +337,18 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 					}
 					v := imVelocity(doc, t, im)
 					e, pf := energyAndPower(sh, v, massGr)
-					energy, power := "—", "—"
+					energy, power, atTarget := "—", "—", "—"
 					if e != nil {
 						energy = fmt.Sprintf("%.*f", eu.Decimals, config.Convert(*e, eu))
 					}
 					if pf != nil {
 						power = fmt.Sprintf("%.0f", *pf)
 					}
-					fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
-						im.N, shot, clock(im.Time), s.velocityNumU(units, v), energy, power, s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
+					if tv, _ := targetVelocity(t, place.DistanceM, v, trajCond); tv != nil {
+						atTarget = fmt.Sprintf("%.*f", vu.Decimals, config.Convert(*tv, vu))
+					}
+					fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
+						im.N, shot, s.clockText(im.Time), s.velocityNumU(units, v), atTarget, energy, power, s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
 						yesNo(!im.Ignored))
 				}
 				b.WriteString(`</table>`)
@@ -350,6 +358,29 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(`</div></body></html>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(b.String()))
+}
+
+// fieldUnit resolves the unit for one load field: the target's own override for that field (or an
+// old quantity-level override), else the entry/config default. Field-level keys keep e.g. neck
+// tension's unit from changing shoulder's or bullet length's.
+func (s *Server) fieldUnit(base *config.Config, own map[string]string, field, quantity string) config.Unit {
+	id := ""
+	if own != nil {
+		id = own[field]
+		if id == "" && field != quantity {
+			id = own[quantity]
+		}
+	}
+	if id == "" {
+		return base.UnitFor(quantity)
+	}
+	merged := *base
+	merged.Units = map[string]string{}
+	for k, v := range base.Units {
+		merged.Units[k] = v
+	}
+	merged.Units[quantity] = id
+	return merged.UnitFor(quantity)
 }
 
 // unitsWith lays one target's own unit choices over the entry's: a target's load may be printed in
@@ -500,6 +531,55 @@ func clock(c *model.Clock) string {
 		return "—"
 	}
 	return string(*c)
+}
+
+// dateText shows an entry's stored yyyy-mm-dd date in Preferences' date format.
+func (s *Server) dateText(v string) string {
+	format := "dd/mm/yyyy"
+	if s.Config != nil && s.Config.DateFormat == "mm/dd/yyyy" {
+		format = "mm/dd/yyyy"
+	}
+	if len(v) >= 10 && v[4] == '-' && v[7] == '-' {
+		y, m, d := v[0:4], v[5:7], v[8:10]
+		if format == "mm/dd/yyyy" {
+			return m + "/" + d + "/" + y
+		}
+		return d + "/" + m + "/" + y
+	}
+	return v
+}
+
+// clockText shows a chronograph time in Preferences' time format: 24h or 12h with AM/PM.
+func (s *Server) clockText(c *model.Clock) string {
+	if c == nil {
+		return "—"
+	}
+	raw := string(*c)
+	parts := strings.Split(raw, ":")
+	if len(parts) < 2 {
+		return raw
+	}
+	h, err := strconv.Atoi(parts[0])
+	m, err2 := strconv.Atoi(parts[1])
+	if err != nil || err2 != nil {
+		return raw
+	}
+	sec := ""
+	if len(parts) > 2 {
+		sec = ":" + parts[2]
+	}
+	if s.Config != nil && s.Config.TimeFormat == "12h" {
+		ap := "AM"
+		if h >= 12 {
+			ap = "PM"
+		}
+		h12 := h % 12
+		if h12 == 0 {
+			h12 = 12
+		}
+		return fmt.Sprintf("%d:%02d%s %s", h12, m, sec, ap)
+	}
+	return fmt.Sprintf("%02d:%02d%s", h, m, sec)
 }
 
 func yesNo(b bool) string {

@@ -14,6 +14,10 @@ export function PickFile(arg1) {
   return window['go']['main']['App']['PickFile'](arg1);
 }
 
+export function PickFiles(arg1) {
+  return window['go']['main']['App']['PickFiles'](arg1);
+}
+
 export function Print() {
   return window['go']['main']['App']['Print']();
 }

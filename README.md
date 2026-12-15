@@ -33,15 +33,20 @@ you have the logbook; replace `app/` and you have another version of the program
 
 | | |
 |:---|:---|
-| **`./run.sh`** (in the logbook folder) | starts the window against this folder; builds it on first use if `app/build/bin` is missing |
+| **`make run`** | builds macOS arm64 and starts it with `run.sh` |
+| **`make arm64`** / **`make linux`** / **`make win`** | builds `app/build/bin/shotlog.app` (macOS arm64), `app/build/bin/shotlog` (Linux amd64), `app/build/bin/shotlog.exe` (Windows amd64) |
+| **`./run.sh`** | runs the built binary against this folder (macOS/Linux; on Windows run `app/build/bin/shotlog.exe -root <folder>`) |
 | `./run.sh -root ~/shoots` | starts it against another logbook folder |
-
 
 Build requirements: Go, and the Wails CLI once
 (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`); macOS (Xcode command-line tools),
 Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.1-dev`). Each platform builds on itself; the
-Wails build runs in `app/` and writes `app/build/bin/Logbook.app` (`Logbook.exe` on Windows, `Logbook`
+Wails build runs in `app/` and writes `app/build/bin/shotlog.app` (`shotlog.exe` on Windows, `shotlog`
 on Linux).
+
+**Starting in an empty folder** is fine: on start the root is bootstrapped — `config.json` with the
+default settings, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`), and the `data/` and
+`photos/` folders are created when they are missing.
 
 ---
 
@@ -212,8 +217,11 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
 | file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
-A load file is a **pointer**: the record keeps the path and the numbers read from it, not a copy of
-the load. From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
+A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
+under `data/<entry>/loads/<target page>/<target>/<file>` (ChamberSim, GRT or another configured type),
+and the record keeps that relative path plus the numbers read from it. The source can change later;
+the local copy stays the version that was used. **Load…** / **Open in ChamberSim** resolve that path
+inside the entry. From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
 diameter — the ballistic coefficients (`g1bc`, `g7bc`), bullet length (`glen`), case volume (`casevol`),
 and also keeps a few details the card does not show: case length (`caselen`), seating depth (`gdepth`),
 barrel length (`xe`), twist length (`twistlen`), bullet tail height/diameters/type (`gtailh`,
@@ -239,6 +247,57 @@ point of aim, its holes, its session slice and its card placements. So target 1 
 target 3 made a copy of it, and target 4 a copy of target 2 — each edited afterwards without touching
 the others.
 
+### Rifles (the rifle library)
+
+The rifle library lives in `rifles.json` at the logbook root — beside `config.json` and `index.json`,
+not inside `data/` (which holds the entry folders). Rifle photos are saved in a `photos/` folder
+beside it. Open the library from **File ▸ Rifles…**, from the **Rifles** button (browser), or from the
+Load card's rifle dropdown (**Manage rifles…**).
+
+The dialog lists the rifles on the left with **+** (new) and **−** (delete); clicking a name shows
+its profile on the right in three tabs:
+
+| Tab | Fields |
+|:---|:---|
+| **Rifle** | primary photo preview (managed in Photos), name, make, model, caliber, bullet diameter, zero range (number + `m`/`yd` picker), chassis make/model |
+| **Barrel & Action** | action make/model, picatinny rail make, picatinny angle (number + fixed `MOA`), barrel make, barrel length, barrel twist rate, barrel twist direction, barrel grooves, barrel contour |
+| **Trigger, Sights & Muzzle** | trigger make/model/weight, scope make/model/reticle, scope tube diam, scope sight height (clickable **(i)** hint), scope units (`moa`/`mrad`, clickable **(i)** hint), scope mount make/model/height, scope mount tube diam, scope mount cant (number + fixed `MOA`, clickable **(i)** hint), suppressor make/model, brake make/model |
+| **Photos** | all rifle photos as a gallery: **Add photo…** selects **multiple** photos at once (first becomes primary if there is none yet), a star overlaid on each thumbnail (**★** primary, **☆** make this the primary — swaps it into the primary slot and moves the old primary into the extras), and a small **−** overlaid on each thumbnail removes it (removing the primary promotes the next one) |
+| **Registration** | barrel serial number, action serial number, gun license number, gun license issue date, created (read-only), modified (read-only), notes |
+
+- Every numeric measurement has a **unit dropdown**: it shows the default from Preferences ▸ Units;
+  choosing another unit stores an override on that rifle field (`units`, e.g.
+  `{"barrelLength_mm": "in"}`) and changes only that field's display; values are kept in the base unit
+  internally.
+- **created_at** is set when the rifle is added and preserved on update; **modified_at** is stamped every
+  time the rifle is saved. Entry records (`logbook.json`) carry the same two timestamps: `created_at` when
+  the entry is made and `modified_at` on every save.
+- **Save** writes the edited rifle(s) to `rifles.json`; **Close** with unsaved changes asks before
+  discarding; **−** asks before deleting (`Targets that used it keep the values already copied into
+  their entries`).
+
+**How the Load card uses it.** The Load card's top row is a **rifle dropdown**; selecting a rifle
+copies its basics into this logbook entry — `target.gun.id`/name (the link back to `rifles.json`),
+`target.caliber`, `target.bulletDiameter_mm`, and the barrel length/twist values — so the user can
+still modify the copied values afterwards; the entry and the rifle library are separate copies. The
+**gun** row shows the linked rifle's name as a **link**: clicking it opens the Rifles dialog on that
+rifle's profile (all its information, tabs and all). Deleting a rifle removes it from `rifles.json` but
+leaves the copied values in existing entries; an unlinked gun name is shown as-is.
+
+**Report tab (shoot history).** The rifle dialog's **Report** tab shows the cached per-entry shoot
+history — `date`, `location`, `shots` and a **Total shots** row — plus `shots N of M entries · updated
+<date>`.
+
+- **Update** scans `index.json` and each entry's `logbook.json` and adds only entries not yet reflected
+  (matching targets by `target.gun.id`; only **counted** holes — ignored/unmarked holes are left out —
+  and entries with no counted holes for this rifle are skipped).
+- **Count (reset)** clears the cached rows and scans every entry again.
+- Both cache their result on the rifle in `rifles.json` (`shotCount`, `shotCountUpdatedAt`,
+  `shotUsage`) — the counter only changes when one of these buttons is pressed.
+- **Print rifle report** is a dedicated print on the rifle page: it prints the rifle's information and
+  its shoot history (date · location · shots), with **Total shots · Entries** in the summary at the top
+  and the entries listed newest first, oldest last, using the configured paper and orientation.
+
 ### Group · \<target\>
 
 The group computed from the target's holes (holes ticked "counted" only):
@@ -260,11 +319,20 @@ Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity
   and velocity go; click it again to read the target's range once more.
 - **time** and **velocity** are editable. Typing one stores it on that hole (and the hole stops reading
   the session — the number is yours now).
-- **Hover a shot record** to see a small card with that shot's **energy** and **power factor** — the
-  values the chronograph file itself carries when it has them (Garmin CSV/XLSX), otherwise calculated
-  from the velocity and the target's bullet mass: `energy = ½·m·v²` (mass converted grains → kg) in the
-  chosen energy unit (J / ft·lb), and `power factor = bullet mass (gr) × velocity (fps) / 1000`. With no
-  bullet mass and no file value the card says so. The table itself keeps its compact columns.
+- **Hover a shot record** to see a small card with the shot line and **three lines** below it:
+  **energy**, **power factor** and **speed at target** — each in the unit chosen for that quantity
+  (energy in J or ft·lb, velocity in fps or m/s, …). Energy and power factor are the values the
+  chronograph file itself carries when it has them (Garmin CSV/XLSX), otherwise calculated from the
+  velocity and the target's bullet mass: `energy = ½·m·v²` (mass converted grains → kg), and
+  `power factor = bullet mass (gr) × velocity (fps) / 1000`. A value with no bullet mass and no file
+  value shows `—`. The table itself keeps its compact columns.
+- **Speed at target** is the retained velocity at the target page's distance, calculated from the
+  shot's muzzle velocity, the load's **G7** ballistic coefficient (or **G1** when there is no G7; the
+  model used is shown, e.g. `(G7)`), and the day's air density from Conditions (temperature, pressure,
+  humidity; the standard atmosphere 15 °C / 1013.25 hPa / dry is used when they are absent). It
+  integrates the standard G7/G1 Mach-CD drag function as a point-mass over the distance; the drop,
+  crosswind and inclination do not change the speed at these ranges. Without a G1/G7 BC the card shows
+  `at target — (needs G1 or G7 BC)`.
 - **Drag a row from Mapping onto a row** to make that hole read that shot. **One shot, one hole**: a shot
   already read by another hole is refused with the message *"shot 6 already belongs to hole 1 — unlink it
   in the shot table first"*.
@@ -358,13 +426,19 @@ What it prints, in order:
    its own group and its own cards.
 4. **Measurements** (on a new page) — per target: the group table (holes, ES, W/H, MR, POI, ATZ, CEP),
    the session table (shots, average, SD n−1, SD n, spread), the **chronograph file** the target reads,
-   and the shot table (#, **shot** in that file, time, velocity, **energy**, **PF**, x, y, counted).
+   and the shot table (#, **shot** in that file, time, velocity, **at target**, **energy**, **PF**, x, y,
+   counted).
 
 Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of megabytes.
 
 ---
 
 ## Preferences (Shotlog Logbook ▸ Preferences…)
+
+**Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`) and **Time format** (`24h` or
+`12h`). Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date
+format; chronograph times in the Mapping list, drag envelope, hover card, time cells and report follow
+the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
 
 **Preferences is the one place settings are edited.** Every setting in `config.json` has a field here — the
 file is only where they are stored. The screen has **six tabs** — Logbook, Units, Load files, Programs,
@@ -433,10 +507,11 @@ units never changes a number's meaning.
 └── app/                            the program — all source, and the built window
     ├── main.go · app.go · menu.go  the window: startup, platform panels, menus
     ├── wails.json · frontend/      the Wails configuration (the page itself is embedded in Go)
-    ├── cmd/logbook/                the command line: serve (deprecated), ls, new, import, check
+    ├── cmd/shotlog/                the command line: serve (deprecated), ls, new, import, check
     ├── internal/                   store · chrono readers · group maths · renderer · web page
     ├── testdata/                   fixtures for the tests (Garmin, Labradar, MagnetoSpeed)
-    └── build/bin/                  the built program: Logbook.app (Logbook.exe, Logbook)
+    ├── build/bin/                  the built program: shotlog.app (shotlog.exe, shotlog)
+    └── ../Makefile                 arm64 / linux / win / run
 ```
 
 Keeping the records in `data/` and the program in `app/` means the two never mix: `data/` is what

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   render_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   Each target's picture carries its own marks and number and no other target's.
 //

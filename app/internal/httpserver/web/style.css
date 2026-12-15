@@ -370,7 +370,144 @@ body.shot-dragging, body.shot-dragging * { user-select: none !important; cursor:
 .shot-pop[hidden] { display: none; }
 .shot-pop-head { color: var(--placeholder); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
 .shot-pop-body { font-weight: 600; font-variant-numeric: tabular-nums; }
+.shot-pop-body div { white-space: nowrap; }
 
 /* the G1 / G7 entry row in the Load card: two equal blocks around a slash */
 #card-load dd.bc-row input { flex: 1 1 0; width: 0; min-width: 0; text-align: center; }
 #card-load dd.bc-row span { flex: 0 0 auto; color: var(--placeholder); }
+
+/* the rifle library dialog: list on the left, tabbed profile form on the right */
+#rifles-dialog { width: min(920px, 94vw); height: min(790px, 94vh); max-height: 94vh; padding: 16px 18px; }
+#rifles-dialog[open] { display: flex; flex-direction: column; }
+.rifles-wrap { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; position: relative; }
+.resize-handle {
+  position: absolute; right: -10px; bottom: -10px; width: 18px; height: 18px;
+  cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg,
+    transparent 0 42%, var(--placeholder) 42% 50%,
+    transparent 50% 62%, var(--placeholder) 62% 70%,
+    transparent 70% 82%, var(--placeholder) 82% 90%, transparent 90%);
+}
+.rifles-top h2 { margin: 0; }
+.rifles-main { display: flex; gap: 12px; flex: 1; min-height: 0; }
+.rifles-side { width: 210px; flex: 0 0 210px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--mid); padding-right: 10px; min-height: 0; }
+#rifles-list { flex: 1; overflow: auto; max-height: none; margin: 0; }
+#rifles-list li { display: flex; justify-content: space-between; gap: 6px; }
+#rifles-list li .rname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rifles-list li.dirty .rname::after { content: " *"; color: var(--bad); }
+.rifles-side-actions { display: flex; gap: 6px; }
+.rifles-form { flex: 1; min-width: 0; overflow: auto; padding-right: 4px; }
+.rifle-tabs { display: flex; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--mid); padding-bottom: 6px; flex-wrap: wrap; }
+.rifle-pane { display: grid; gap: 8px; align-content: start; }
+.rifle-pane[hidden] { display: none; }
+.rifle-pane .unit-row { grid-template-columns: 165px minmax(0, 1fr); }
+.rifle-measure { display: flex; gap: 6px; align-items: center; }
+.rifle-measure input { flex: 1 1 auto; width: auto; min-width: 0; }
+.rifle-measure select { flex: 0 0 auto; width: auto; min-width: 68px; }
+.rifle-pane label.unit-row > input, .rifle-pane label.unit-row > select { width: 100%; min-width: 0; }
+.rifle-photo-row { display: flex; align-items: center; gap: 10px; }
+.rifle-photo-row img { max-height: 56px; max-width: 90px; object-fit: contain; border: 1px solid var(--mid); border-radius: 4px; }
+.rifles-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.rifles-actions #rifle-hint { flex: 1; margin-right: auto; }
+#card-load dd select.rifle-select { width: 100%; }
+#card-load a.gun-link { color: var(--link); text-decoration: underline; cursor: pointer; }
+#card-load dd .gun-unlinked { color: var(--placeholder); }
+.shot-pop { max-width: 340px; }
+
+/* the Load card: a little more air after its heading, and the rifle dropdown fills the control
+   column, with its name aligned left like the entry boxes below it */
+#card-load h3 { margin-bottom: 12px; }
+#card-load dd select.rifle-select {
+  flex: 1 1 auto; width: 100%; max-width: none;
+  text-align: left; padding: 4px 6px;
+}
+
+/* the rifle's dedicated print sheet: hidden on screen, printed instead of everything else when
+   body.printing-rifle is set just before Print */
+.rifle-print-view { display: none; }
+.rifle-print-view .rdoc { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b1f26; background: #fff; padding: 24px; font-size: 13px; }
+.rifle-print-view .rdoc h1 { font-size: 20px; margin: 0 0 2px; }
+.rifle-print-view .rdoc h2 { font-size: 15px; margin: 18px 0 6px; border-bottom: 1px solid #bbb; padding-bottom: 3px; }
+.rifle-print-view .rdoc .rdoc-sub { color: #555; font-size: 12px; margin-bottom: 4px; }
+.rifle-print-view .rdoc .rdoc-summary { font-size: 13px; margin: 0 0 10px; }
+.rifle-print-view .rdoc table { border-collapse: collapse; width: 100%; font-size: 12px; margin-bottom: 6px; }
+.rifle-print-view .rdoc th, .rifle-print-view .rdoc td { border: 1px solid #bbb; padding: 3px 6px; text-align: right; }
+.rifle-print-view .rdoc th { background: #eee; font-weight: 600; }
+.rifle-print-view .rdoc td.l, .rifle-print-view .rdoc th.l { text-align: left; }
+.rifle-print-view .rdoc .rdoc-photo { float: right; max-width: 180px; max-height: 130px; object-fit: contain; margin: 0 0 8px 12px; border: 1px solid #ccc; }
+.rifle-print-view .rdoc .rdoc-note { font-size: 11px; color: #555; margin-top: 6px; }
+@media print {
+  body.printing-rifle > *:not(#rifle-print-view) { display: none !important; }
+  body.printing-rifle #rifle-print-view { display: block !important; position: static !important; overflow: visible !important; }
+  body.printing-rifle #rifle-print-view .rdoc { padding: 0 !important; }
+}
+
+/* the Report tab in the rifle dialog: toolbar, summary and the entry/shots table */
+.rifle-report-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.rifle-report-summary { color: var(--placeholder); font-size: 12px; margin: 2px 0 8px; }
+table.rifle-usage { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.rifle-usage th, table.rifle-usage td { padding: 4px 6px; border-bottom: 1px solid var(--mid); text-align: right; }
+table.rifle-usage th { color: var(--placeholder); font-weight: 600; font-size: 12px; }
+table.rifle-usage th:first-child, table.rifle-usage td:first-child,
+table.rifle-usage th:nth-child(2), table.rifle-usage td:nth-child(2) { text-align: left; }
+table.rifle-usage tfoot td { font-weight: 700; border-top: 1px solid var(--mid); }
+
+/* a numeric field whose unit is fixed (picatinny angle is always MOA) */
+.rifle-measure span.rifle-fixed-unit { flex: 0 0 auto; color: var(--text); font-size: 12px; padding: 0 4px; }
+
+/* the Photos tab: additional rifle photos as a small gallery */
+.rifle-photo-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.rifle-photo-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1px solid var(--mid); border-radius: 4px; }
+.rifle-photo-card img { max-width: 150px; max-height: 110px; object-fit: contain; display: block; }
+
+/* clickable (i) hint beside a field label, and its popover */
+.unit-row > span.with-hint { display: inline-flex; align-items: center; gap: 6px; }
+.info-btn {
+  width: 16px; height: 16px; min-height: 0; padding: 0; flex: 0 0 16px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--placeholder); border-radius: 50%;
+  background: transparent; color: var(--text);
+  font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700;
+  font-size: 11px; line-height: 1; cursor: help;
+}
+.info-btn:hover, .info-btn.active { border-color: var(--link); color: var(--link); background: rgba(124, 192, 255, .12); }
+.hint-pop {
+  position: fixed; z-index: 10000; max-width: 360px;
+  padding: 10px 12px; border-radius: 6px;
+  background: var(--alt); color: var(--text);
+  border: 1px solid var(--mid); box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+  font-size: 12.5px; line-height: 1.45; white-space: pre-line;
+}
+.hint-pop[hidden] { display: none; }
+
+.rifle-photo-card.primary { border-color: var(--accent); }
+.rifle-photo-actions { display: flex; gap: 6px; align-items: center; }
+.photo-fav { font-size: 12px; }
+.photo-fav.active { color: var(--accent-text); background: var(--accent); border-radius: 4px; padding: 2px 6px; border: 1px solid var(--accent); }
+button.photo-fav { min-height: 22px; padding: 1px 6px; }
+.hint-pop { max-height: min(76vh, 520px); overflow: auto; }
+
+/* Photos tab: the star and the small − sit on the thumbnail itself */
+.rifle-photo-card { padding: 0; border: 1px solid var(--mid); border-radius: 4px; overflow: visible; }
+.rifle-photo-card.primary { border-color: var(--accent); }
+.photo-thumb {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  min-width: 96px; min-height: 64px; line-height: 0; background: var(--alt);
+}
+.photo-thumb img { display: block; max-width: 150px; max-height: 110px; object-fit: contain; }
+.photo-star {
+  position: absolute; top: 4px; right: 4px; z-index: 3; width: 24px; height: 24px; min-height: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, .65);
+  background: rgba(0, 0, 0, .55); color: #fff; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.photo-star.active { color: #ffd45e; border-color: #ffd45e; cursor: default; }
+.photo-star:hover:not(.active) { border-color: var(--link); color: var(--link); }
+.photo-remove {
+  position: absolute; right: 4px; bottom: 4px; z-index: 2;
+  width: 20px; height: 20px; visibility: visible; opacity: .9;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 3px; background: rgba(0, 0, 0, .55); color: #fff;
+  font-size: 15px; line-height: 1; cursor: pointer;
+}
+.photo-remove:hover { opacity: 1; color: #ff9a9a; }

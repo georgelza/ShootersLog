@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   units.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The units codec: numbers on disk in the entry's units, SI in memory, and the walk that converts only what is a
 //   measurement.

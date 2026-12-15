@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   garmin_csv.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The Garmin Xero CSV reader: one session per file, with the device's own summary.
 //

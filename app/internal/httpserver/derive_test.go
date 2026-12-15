@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   derive_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   What each hole reads from its session: slices, explicit links, and holes unlinked on purpose.
 //

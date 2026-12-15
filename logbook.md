@@ -2843,6 +2843,193 @@ Tests: `TestReadChamberSimLoadDetails` (an inline `.csrload` with every mapped f
 `TestReadRealChamberSimLoad` (the repository's `loads/300prc_1.csrload`: G1 0.878, G7 0.442, length 47.2 mm,
 case volume 6.34 ml).
 
+#### 16.4.34 Speed at target from the G1/G7 BC and the day's air
+
+Now that a load carries **G7BC/G1BC** (from a ChamberSim `.csrload` or typed in the `G1 / G7 BC` row) the hover card gains
+**speed at target**. `trajectory.go` (package httpserver):
+
+- `chosenBC(load)` picks **G7** when present and >0, else **G1**; with neither there is no calculation.
+- `conditionsFor(entry.conditions)` computes the air density relative to the ICAO standard (1.225 kg/m³) from
+  temperature, pressure and humidity — `airDensity`: moist-air `p / (R·T_v)` with Tetens vapour pressure; missing
+  conditions fall back to 15 °C, 1013.25 hPa, dry — and the speed of sound `sqrt(γ·R·T)` in ft/s.
+- `speedAtTarget(vMps, distanceM, bc, model, conditions)` integrates a point-mass over the page distance with RK4
+  (1 ms steps, clamped to the remaining distance) using the standard G1/G7 CD-vs-Mach tables (BRL, via JBM), with
+  deceleration `2.08551e-4 · densityRatio · CD(Mach)/BC · v²` in ft/s² (the coefficient is 0.08772 × standard air
+  density in slugs/ft³). The speed is the magnitude along the line of sight: drop, crosswind and inclination don't
+  change drag distance materially at small-arms ranges.
+- `targetVelocity(target, distanceM, v, conditions)` returns the retained speed and the model used. `derive` puts them
+  on each `ShotView` as `targetVelocity_mps` / `bcModel`; the report uses the same helper.
+
+The hover card's body is three lines: `energy 3105 J`, `power factor 389.4`, `at target 2593.8 fps (G7)` (or
+`at target — (needs G1 or G7 BC)` when no coefficient is present), each formatted in the chosen unit for that
+quantity; and the Measurements shot table gains an **at target [fps]** column. Checked on the real 300 PRC data (250 gr, 2649.2 fps, 50 m, 20 °C, 1008 hPa): G7 790.6 m/s /
+2593.8 fps, and the 0.878 G1 vs 0.442 G7 coefficients agree within 0.1 m/s at 50 m (790.3 m/s both).
+
+Tests in `trajectory_test.go`: standard air density 1.225 kg/m³, 50 m loss, G1/G7 agreement, thinner air retaining more
+speed, and `chosenBC` (G7 preferred, G1 fallback, nil without coefficients).
+
+#### 16.4.35 Rifle library: rifles.json, CRUD dialog, copy into the Load card
+
+A first version of the rifle library:
+
+- **Storage:** `logbook/rifles.json` beside `config.json`/`index.json` (`format: 1`, `rifles: [...]`), and rifle pictures in
+  `logbook/photos/`. `store/rifles.go` reads/writes that file directly (`LoadRifles`, `SaveRifle`, `DeleteRifle`,
+  `SaveRiflePhoto`, `RiflePhotoPath`) with unique temp files and atomic renames; `SaveRifle` assigns `created_at` on
+  insert and preserves it on update. `internal/httpserver/server.go` exposes the window page's own internal handlers
+  (`/api/rifles`, `/api/rifles/<id>` PUT/DELETE, `/api/rifle-photo`, `/api/rifle-photo-path`, `/rifle-photo/<name>`), the
+  same UI-to-program channel every screen already uses (the Go process is the only thing that writes app files).
+- **Model (`model.Rifle`):** name, make, model, caliber, bullet diameter, action make/model/serial, barrel
+  make/length/twist rate/twist direction/grooves/serial, trigger make/model/weight, scope make/model/height, suppressor
+  make/model, brake make/model, gun license number/issue date, notes, photo, created_at, and per-quantity `units`
+  overrides. Numeric measurements live in SI base units in memory; the dialog shows the config default (not the
+  entry's) and each quantity has a unit select storing a per-rifle override.
+- **Dialog:** `#rifles-dialog` opened by **File ▸ Rifles…** (`menu.go` emits `rifles`), the browser Rifles button, the Load
+  card's *Manage rifles…* option, or the gun link. Left: list sorted by name with **+ / −**; right: tabs **Rifle** (photo,
+  identity, action/barrel), **Trigger, Sights & Muzzle**, **Registration** (serials, licence, created, notes). Fields are
+  labelled `unit-row`s with `rifle-measure` number+unit controls. Save PUTs every dirty rifle (or the selected one),
+  updates `state.rifles`, and rerenders results; Close with dirty rifles opens the discard question; Delete confirms and
+  then DELETEs.
+- **Load card:** the first row is a rifle `<select>` (options sorted by name, plus *Manage rifles…*); selecting one copies
+  gun id/name, caliber, bullet diameter, `load.barrelLength_mm` and `load.twistLength_mm` into the entry's target and
+  saves. The `gun` row is a clickable `.gun-link` showing the linked profile's name (or the copied name if the profile is
+  gone) and opening the dialog focused on that rifle. Because the copy is into logbook.json, editing caliber/diameter in
+  the card afterwards changes the entry only; deleting the rifle leaves entries intact.
+- **Photo:** browser uploads POST multipart to `/api/rifle-photo`; the window uses `PickFile` + `/api/rifle-photo-path`.
+  Both store under `photos/` and return `photos/<name>`, shown from `/rifle-photo/<name>`; Remove clears the field.
+- **Tests:** `store/rifles_test.go` covers empty library, created_at preservation, update/delete, root location,
+  photo saving/path/refusals. The UI was exercised end to end (new rifle fields, save to rifles.json, photo upload,
+  unit override, pick in Load card, modified copy, gun link, delete leaving the entry snapshot).
+
+#### 16.4.36 Rifle contour/chassis/reticle, modified_at, entry timestamps, date/time formats, Load layout
+
+- **Rifles:** `barrelContour` under `barrelGrooves`; `chassisMake`/`chassisModel` under it; `scopeReticle` under
+  `scopeModel`. `SaveRifle` stamps `modified_at` on every save (new rifles get `created_at` and `modified_at`
+  equal); existing `created_at` is preserved. The Registration tab shows both timestamps via `fmtStamp`.
+- **Entry timestamps:** `model.Document` gained `created_at`/`modified_at`. `Store.Create` sets both; `Store.Save`
+  sets `modified_at` to now and keeps the on-disk `created_at` when the incoming document has none (stale page copy
+  or old entry), setting it on first save of an old entry. The PUT response updates the page's `state.doc`
+  timestamps without replacing other fields.
+- **Date/time formats:** config `dateFormat` (`dd/mm/yyyy` default, or `mm/dd/yyyy`) and `timeFormat` (`24h` default,
+  or `12h`), validated in `config.Load`, exposed in Preferences ▸ Behaviour. JS `fmtDate`/`parseDateValue`,
+  `fmtTime`/`parseClock`, `fmtStamp`; used in the entry list, entry label, Entry card date (formatted and editable
+  back), Mapping list, drag envelope, hover card, editable time cells (12h values parsed back to `HH:MM:SS`),
+  rifle created/modified, and Preferences save refreshes the entry list. Report `dateText`/`clockText` use the
+  same settings for the title, the Entry date row and the shot-table chronograph times.
+- **Load card layout:** the `select.rifle-select` override (`flex: 1 1 auto; width: 100%; max-width: none;
+  text-align: left; padding: 4px 6px`) fixes it being capped by `.card dd select { max-width:110px }` and the
+  62 px unit-picker rule: it now fills the control column (250 px, aligned with the entries' left edge) and
+  `#card-load h3 { margin-bottom: 12px }` adds space between `LOAD · TARGET n` and the rifle row.
+- **Tests:** `TestEntryTimestamps` (`store`) covers created_at preservation and modified_at on entry save;
+  `TestRifleLibraryRoundTrip` checks modified_at is set.
+
+#### 16.4.37 Rifle shot counter, Report tab and dedicated rifle print; per-field units; bootstrap; Makefile
+
+- **Rifle shoot history (cached).** `model.Rifle` carries `shotCount`, `shotCountUpdatedAt` and `shotUsage`
+  (`entryId`, `dir`, `date`, `location`, `shots`). `Store.UpdateRifleUsage(id, reset)` reads `index.json` (falling back
+  to `data/` folders if no usable index), loads each `logbook.json`, and counts **only counted (not ignored) holes** on targets whose `gun.id`
+  matches the rifle; entries with no counted holes are skipped. `reset=false` (Update) merges only entries not already in
+  `shotUsage` by entry id/dir; `reset=true` (Count (reset)) clears and rescans all. Rows are sorted by date/dir, the
+  total and updated timestamp are written directly to `rifles.json` (the profile's `modified_at` is not changed by a
+  recount). Handler: `POST /api/rifle-count/<id>` with `{reset}` returning `{rifles, rifle}`.
+- **Report tab.** `#rifles-dialog` has a fourth tab **Report**: Update / Count (reset) / **Print rifle report**
+  buttons, the summary `shots N of M entries · updated …`, a table of date / location / shots and a Total shots
+  footer. Buttons save dirty edits first where needed.
+- **Dedicated rifle print.** `#rifle-print-view > #rifle-print-pane.rdoc` holds the printable sheet (rifle fields in
+  their chosen units, dates in the chosen format, photo if present, a top summary line **Total shots · Entries**, and
+  the shoot history listed newest date first, oldest last — no bottom total row — plus the updated note). `Print rifle
+  report` fills it, sets `@page { size: <Preferences ▸ Report>; margin: 12mm }` in `#rifle-print-style`, waits for the
+  photo, adds `body.printing-rifle` and calls Wails `Print()` (or `window.print()` in a browser). The print CSS hides
+  every body child except `#rifle-print-view` and shows it; `showView()` / the entry report's Print clear the class.
+- **Per-field units.** `target.units` and `rifle.units` are now keyed by field (`neckTension`, `shoulder`,
+  `bulletLength`, `barrelLength_mm`, `twistRate_mm`, …) instead of sharing `length`: changing neck tension's unit no
+  longer changes shoulder/bullet length, and changing barrel length no longer drags twist rate/scope height. Legacy
+  `length` overrides migrate onto the fields that shared them (JS `migrateTargetUnits`/`migrateRifleUnits`, report
+  `fieldUnit` fallback), so old records keep their display and individual changes stay individual. The rifle form's
+  gun license issue date is a formatted text field using `fmtDate`/`parseDateValue` now.
+- **Dialog height + resize.** `#rifles-dialog` is taller (`min(790px, 94vh)`) and has a bottom-right
+  `.resize-handle` (`#rifles-resize`) that drags its width/height (min 640×420, clamped to the window).
+- **Bootstrap.** `Store.Ensure()` creates the root, `data/`, `photos/`, `rifles.json` (empty library) and
+  `index.json` (`[]`) when missing; called after `config.Ensure` in the window `main.go` and `cmd/shotlog serve`.
+- **Makefile and names.** `Makefile` has `arm64` (darwin/arm64), `linux` (linux/amd64), `win` (windows/amd64) and
+  `run` (build arm64 then `./run.sh`). `wails.json` name/outputfilename is `shotlog`; binaries are
+  `shotlog.app/Contents/MacOS/shotlog`, `shotlog` (Linux), `shotlog.exe` (Windows); `run.sh` is a minimal launcher
+  (no build) that execs the macOS/Linux binary and tells Windows users to run `shotlog.exe`; `cmd/logbook` is
+  `cmd/shotlog`.
+- **Tests:** `TestRifleUsageUpdateAndReset` (incremental vs reset, only matching-rifle targets, totals, timestamp) and
+  `TestEnsureBootstrap` in `store/rifles_test.go`.
+
+#### 16.4.38 Picatinny rail/angle and scope mount fields on the rifle
+
+`model.Rifle` gained `picatinnyRailMake`, `picatinnyAngle_moa` (shown under **action model** in the Rifle tab as a
+numeric entry with a fixed **MOA** label beside it — no unit picker, always MOA), and `scopeMountMake`,
+`scopeMountModel`, `scopeMountHeight_mm` (in **Trigger, Sights & Muzzle**, under scope height; the height uses the
+length unit picker with its own per-field override key `scopeMountHeight_mm`). All are included in the Report tab's
+**Print rifle report** when filled (`picatinny angle` prints as `20 MOA`, mount height in the rifle's chosen unit).
+
+#### 16.4.39 Rifle photos tab, scope/zero-range fields and small photo thumbnail
+
+- **Photos tab.** `Rifle.Photos []string` holds additional photos (`photos` in `rifles.json`); the **Photos** tab adds
+  them with the same upload path as the primary (`/api/rifle-photo` or `/api/rifle-photo-path` → root `photos/`),
+  shows a thumbnail gallery with Remove per photo, and leaves the primary photo on the **Rifle** tab (its preview was
+  reduced to max 56×90 px so it no longer eats the form's vertical height). `state.riflePhotoMode` chooses whether the
+  hidden picker sets `photo` (primary) or appends to `photos`.
+- **Zero range.** On the Rifle tab after bullet diameter: `ZeroRangeM` (stored in metres, `zeroRange_m`) with a
+  `m`/`yd` dropdown (`zeroRangeUnit`); changing the unit re-displays the same distance converted.
+- **Scope / mount fields.** Under the reticle: scope tube diam (`scopeTubeDiam_mm`, diameter unit picker), **scope
+  sight height** (renamed label of `scopeHeightMm`), scope units (`scopeUnits`: `moa` or `mrad`). Under scope mount
+  height: scope mount tube diam (`scopeMountTubeDiam_mm`) and scope mount cant (`scopeMountCant_moa`, fixed `MOA`
+  label). All appear in the Report tab's **Print rifle report** when filled (`scope mount cant` prints `20 MOA`, zero
+  range prints `100 yd` or `… m`).
+
+#### 16.4.40 Clickable (i) field hints
+
+The field helpers in the rifle dialog (`row`, `text`, `intNum`, `sel`, `num`, `numFixed`) take an optional `hintKey`;
+when that key exists in `RIFLE_HINTS`, the label gets a small circular **i** button (`.info-btn`). Clicking it opens a
+popover (`#hint-pop`, kept inside `#rifles-dialog` so it sits in the modal's top layer) next to the button with the
+hint text; clicking it again, clicking elsewhere, pressing Escape, scrolling, switching tabs or closing the dialog
+closes it. More hints are added simply by adding a `key: 'text'` entry to `RIFLE_HINTS` and passing the key when the
+field is built. First hint, on **scope sight height** (`scopeHeight_mm`):
+
+> A 39 mm (1.54 in) mount height means the centerline of your scope sits 39 mm (1.54 in) above the top of the
+> Picatinny rail. Your actual sight height above bore (center of the bore to center of the scope) depends on your
+> rifle's rail-to-bore distance:
+
+#### 16.4.41 Multiple rifle photos, favourite primary, more hints
+
+- **Multiple upload.** The Photos tab's **Add photo…** uses `App.PickFiles` (`OpenMultipleFilesDialog`) in the window and
+  the hidden `#rifle-photo-file` with `multiple` in a browser; every chosen file uploads through
+  `/api/rifle-photo` / `/api/rifle-photo-path` and is appended to `photos`. The primary photo picker stays single.
+- **Favourite as primary.** The Photos tab gallery now lists the primary (`★ primary`) plus every extra (`☆ Make primary`);
+  `setPrimaryRiflePhoto(photo)` makes that photo `r.photo`, moves the old primary into `r.photos` and re-renders, so
+  the Rifle tab (and printed report) shows the chosen favourite. `removeRiflePhoto` removes any photo and promotes the
+  first remaining extra when the primary is removed.
+- **Hints.** `RIFLE_HINTS.scopeUnits` (the MOA/MRAD explainer, bullets on separate lines) is attached to **scope units**;
+  `RIFLE_HINTS.scopeMountCant_moa` (intentional tilt vs accidental side tilt, how/why/common values/watch-out) is
+  attached to **scope mount cant**. The hint popover scrolls when long (`max-height: min(76vh, 520px)`).
+
+#### 16.4.42 Load files copied into the entry; rifle tabs split; photo overlays
+
+- **Load file local copy.** `Store.ImportLoadFile(dir, pageLabel, targetLabel, sourcePath)` copies a chosen load file into
+  the entry at `data/<entry>/loads/<target page>/<target>/<file>` (safe folder names) and returns the path relative to
+  the entry. `POST /api/load/import/<entry>` `{path, place, target}` does the copy and reads the local copy with
+  `loadfile.Read`, returning `Info` with `path` set to that relative path; files loadfile cannot parse (e.g. QuickLoad
+  `.qxx`/`.ql`) are still copied and return a minimal `{source:"quickload", path}`. `chooseLoad` uses this endpoint;
+  `t.load.path` is now the local relative path (`loads/page1 50 m/Target 1/300prc_1.csrload`), the report prints it, and
+  `/api/open` resolves a relative path with `Store.Abs(req.Dir, req.Path)` before launching ChamberSim (the page sends
+  `dir`). Copying is atomic via a temp file; re-importing the local copy itself is a no-op. Tests:
+  `TestImportLoadFile`.
+- **Rifle tabs.** Order is **Rifle · Barrel & Action · Trigger, Sights & Muzzle · Registration · Photos · Report**.
+  Action make/model, picatinny rail make/angle and the barrel fields (make, length, twist rate/direction, grooves,
+  contour) moved to **Barrel & Action**; chassis stays on the Rifle tab. Primary photo on the Rifle tab is a preview
+  only (no upload/remove buttons; clicking it opens the Photos tab). Photos sits between Registration and Report.
+- **Photos tab.** The gallery shows every photo as a thumbnail with a star overlaid top-right (`★` primary, `☆` click
+  makes it primary via `setPrimaryRiflePhoto`, swapping the old primary into extras) and a small `−` overlaid
+  bottom-right (`removeRiflePhoto`; removing the primary promotes the first extra). **Add photo…** uploads several files
+  at once; if no primary exists yet, the first upload becomes the primary. The old text buttons/labels are gone.
+- **Tests/UI:** `TestImportLoadFile` covers copy path, content isolation and idempotent re-import; the browser run verified
+  the stored relative path + local bytes + report path, new tab order, moved fields, multi-upload, star swap and minus
+  removal.
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   app.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   What the window can be asked for: open a logbook or one entry, save a copy, place a target's number.
 //
@@ -32,7 +32,9 @@
 //       func (App) Print()
 //       func (App) About()
 //       func (App) RevealRoot()
+//       func pickFilter()
 //       func (App) PickFile()
+//       func (App) PickFiles()
 //
 //   License:
 //       See <project root>/License.md
@@ -325,7 +327,7 @@ func (a *App) RevealRoot() error {
 
 // PickFile is the platform's Open panel for a photograph or a chronograph file: the path is what
 // the Go side can read, and it is what a web page could never have.
-func (a *App) PickFile(kind string) (string, error) {
+func pickFilter(kind string) wailsruntime.FileFilter {
 	// the pattern is a list of bare extensions: Wails hands each to macOS's UTType, and anything else
 	// (a file name, a "*") makes the panel throw and takes the program with it
 	filter := wailsruntime.FileFilter{DisplayName: "Photographs", Pattern: "*.jpg;*.jpeg;*.png;*.heic"}
@@ -335,9 +337,22 @@ func (a *App) PickFile(kind string) (string, error) {
 	case "load":
 		filter = wailsruntime.FileFilter{DisplayName: "Loads", Pattern: "*.csrload;*.grtload"}
 	}
+	return filter
+}
+
+func (a *App) PickFile(kind string) (string, error) {
 	return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title:            "Choose a file",
 		DefaultDirectory: a.root,
-		Filters:          []wailsruntime.FileFilter{filter},
+		Filters:          []wailsruntime.FileFilter{pickFilter(kind)},
+	})
+}
+
+// PickFiles is PickFile for several files at once (the Photos tab's multiple upload).
+func (a *App) PickFiles(kind string) ([]string, error) {
+	return wailsruntime.OpenMultipleFilesDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		Title:            "Choose files",
+		DefaultDirectory: a.root,
+		Filters:          []wailsruntime.FileFilter{pickFilter(kind)},
 	})
 }

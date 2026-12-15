@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   store.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   Entry directories under data/, the derived index.json at the root, atomic saves and the imports.
 //
@@ -16,6 +16,7 @@
 //       type Store struct
 //       func New()
 //       func (Store) entriesDir()
+//       func (Store) Ensure()
 //       type Summary struct
 //       type PageSummary struct
 //       type TargetSummary struct
@@ -31,6 +32,8 @@
 //       func (Store) ImportPhoto()
 //       func convertHEIC()
 //       func copyFile()
+//       func safeLoadFolder()
+//       func (Store) ImportLoadFile()
 //       func (Store) Abs()
 //       type FileInfo struct
 //       func (Store) Files()
@@ -90,6 +93,31 @@ func New(root string) *Store { return &Store{Root: root} }
 // (config.json), the derived index (index.json) and this folder — so a logbook stays one folder to
 // copy and its working files do not mix with the shoot records.
 func (s *Store) entriesDir() string { return filepath.Join(s.Root, "data") }
+
+// Ensure is the minimum bootstrap of a logbook root: the root, data/ and photos/ folders exist and
+// index.json and rifles.json are written with empty defaults when they are missing. config.json is
+// made by config.Ensure.
+func (s *Store) Ensure() error {
+	if err := os.MkdirAll(s.Root, 0o755); err != nil {
+		return err
+	}
+	for _, dir := range []string{s.entriesDir(), filepath.Join(s.Root, "photos")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat(s.RiflesPath()); errors.Is(err, os.ErrNotExist) {
+		if err := writeRifles(s.RiflesPath(), []model.Rifle{}); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat(filepath.Join(s.Root, "index.json")); errors.Is(err, os.ErrNotExist) {
+		if err := s.RebuildIndex(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // Summary is one line of index.json: the entry, with each of its pages as a record of its own and
 // that page's targets beneath it — the shape the record has, not three counts that have to be
@@ -212,27 +240,54 @@ func (s *Store) Save(dir string, d *model.Document) error {
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		return err
 	}
+	// created_at belongs to the record, not to the copy the page is holding: if the incoming
+	// document has none (an older entry, or a stale page copy), keep the one already on disk
+	now := time.Now().UTC().Format(time.RFC3339)
+	if d.CreatedAt == "" {
+		if b, err := os.ReadFile(filepath.Join(path, "logbook.json")); err == nil {
+			var old struct {
+				CreatedAt string `json:"created_at"`
+			}
+			if json.Unmarshal(b, &old) == nil {
+				d.CreatedAt = old.CreatedAt
+			}
+		}
+	}
+	if d.CreatedAt == "" {
+		d.CreatedAt = now
+	}
+	d.ModifiedAt = now
 	b, err := encodeJSON(d, s.Units)
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(path, ".logbook.json.tmp")
-	fh, err := os.Create(tmp)
+	// a unique temp file per write: two saves landing together must not rename the same temp away
+	// under each other
+	fh, err := os.CreateTemp(path, ".logbook.json-*.tmp")
 	if err != nil {
 		return err
 	}
+	tmp := fh.Name()
 	if _, err := fh.Write(b); err != nil {
 		fh.Close()
+		os.Remove(tmp)
 		return err
 	}
 	if err := fh.Sync(); err != nil {
 		fh.Close()
+		os.Remove(tmp)
 		return err
 	}
 	if err := fh.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		os.Remove(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, filepath.Join(path, "logbook.json")); err != nil {
+		os.Remove(tmp)
 		return err
 	}
 	return s.rebuildIndex()
@@ -274,7 +329,8 @@ func (s *Store) Create(date, location, shooter string) (string, *model.Document,
 			return "", nil, err
 		}
 	}
-	d := &model.Document{Format: 1, App: AppName}
+	now := time.Now().UTC().Format(time.RFC3339)
+	d := &model.Document{Format: 1, App: AppName, CreatedAt: now, ModifiedAt: now}
 	d.Entry = model.Entry{
 		Datasets: []model.Dataset{},
 		Places:   []model.ShotPlace{},
@@ -406,6 +462,81 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+// safeLoadFolder turns a page or target name into a folder name that is safe on disk.
+func safeLoadFolder(name string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(name) {
+		switch r {
+		case '/', '\\', ':', '*', '?', '"', '<', '>', '|':
+			b.WriteRune('_')
+		default:
+			if r < 32 {
+				b.WriteRune('_')
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	out := strings.Trim(strings.TrimSpace(b.String()), ".")
+	if out == "" {
+		return "untitled"
+	}
+	return out
+}
+
+// ImportLoadFile copies a load file (ChamberSim, GRT, QuickLoad, ...) into the entry's own folder,
+// under loads/<target page>/<target>/<file name>, and returns the path relative to the entry.
+// The source may change later; this local copy is the original that was used.
+func (s *Store) ImportLoadFile(dir, pageName, targetName, sourcePath string) (string, error) {
+	if dir == "" || sourcePath == "" {
+		return "", fmt.Errorf("no entry or source file")
+	}
+	base := filepath.Base(sourcePath)
+	if base == "" || base == "." || base == string(filepath.Separator) {
+		return "", fmt.Errorf("bad load file name")
+	}
+	relDir := filepath.Join("loads", safeLoadFolder(pageName), safeLoadFolder(targetName))
+	dstDir := filepath.Join(s.entriesDir(), dir, relDir)
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		return "", err
+	}
+	dst := filepath.Join(dstDir, base)
+	rel := filepath.ToSlash(filepath.Join(relDir, base))
+	absSrc, _ := filepath.Abs(sourcePath)
+	absDst, _ := filepath.Abs(dst)
+	if absSrc == absDst {
+		return rel, nil // already the local copy
+	}
+	src, err := os.Open(sourcePath)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	fh, err := os.CreateTemp(dstDir, ".load-*.tmp")
+	if err != nil {
+		return "", err
+	}
+	tmp := fh.Name()
+	if _, err := io.Copy(fh, src); err != nil {
+		fh.Close()
+		os.Remove(tmp)
+		return "", err
+	}
+	if err := fh.Close(); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return rel, nil
 }
 
 // Abs resolves a path stored in the document against the entry directory.

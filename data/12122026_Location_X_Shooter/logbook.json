@@ -1,5 +1,6 @@
 {
   "app": "logbook 0.4.4",
+  "created_at": "2026-12-15T17:02:51Z",
   "entry": {
     "conditions": {
       "pressure": 1008,
@@ -376,11 +377,12 @@
               "y": 1015.0233353394977
             },
             "bulletDiameter": 6.5,
-            "caliber": "6.5CM",
+            "caliber": "6.5 CreedMoor",
             "dataset": "bcf17fdf-d722-4755-b49a-f23dd4e02a73",
             "firstShot": 1,
             "gun": {
-              "name": "Tika T3X"
+              "id": "R-6eae75a0",
+              "name": "Tika"
             },
             "id": "T-a14c42ad",
             "impacts": [
@@ -417,18 +419,22 @@
             ],
             "label": "Target 1",
             "load": {
+              "barrelLength_mm": 609.6,
               "brassMake": "Lapua",
+              "bulletLength_mm": 36.449000000000005,
               "bulletMake": "Hornady",
               "bulletModel": "ELDM",
               "charge_gr": 42.5,
               "coal": 72.1,
+              "g7BC": 0.351,
               "headspace_mm": 55.8292,
               "neckTension_mm": 6.1468,
               "primerMake": "CCI",
               "primerModel": "400",
               "projectileMass_gr": 147,
               "propellant": "Vihtavuori N555",
-              "source": "manual"
+              "source": "manual",
+              "twistLength_mm": 203.2
             },
             "outputs": [
               "output_artefacts/50m_t1_6.5CM_VV_N555_42.5_overlay.png",
@@ -446,7 +452,9 @@
               "y": 0.7108426426002714
             },
             "units": {
-              "length": "in",
+              "bulletLength": "in",
+              "neckTension": "in",
+              "shoulder": "in",
               "volume": "gr"
             }
           }
@@ -479,11 +487,12 @@
               "y": 1000.6713910763738
             },
             "bulletDiameter": 6.5,
-            "caliber": "6.5CM",
+            "caliber": "6.5 CreedMoor",
             "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7",
             "firstShot": 1,
             "gun": {
-              "name": "Tika T3X"
+              "id": "R-6eae75a0",
+              "name": "Tika"
             },
             "id": "T-39ef6dda",
             "impacts": [
@@ -520,11 +529,15 @@
             ],
             "label": "Target 1",
             "load": {
+              "barrelLength_mm": 609.6,
               "brassMake": "Lapua",
+              "bulletLength_mm": 36.449000000000005,
               "bulletMake": "Hornady",
               "bulletModel": "ELDM",
               "charge_gr": 42.5,
               "coal": 72.1,
+              "g1BC": 0.697,
+              "g7BC": 0.351,
               "headspace_mm": 55.8292,
               "path": "../loads/300prc_1.csrload",
               "primerMake": "CCI",
@@ -532,7 +545,8 @@
               "projectileMass_gr": 147,
               "propellant": "Vihtavuori N555",
               "source": "manual",
-              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
+              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568",
+              "twistLength_mm": 203.2
             },
             "outputs": [
               "output_artefacts/50m_t1_6.5CM_VVN555_42.5_overlay.png",
@@ -581,11 +595,12 @@
               "x": 4420.690141831009,
               "y": 707.7051147117744
             },
-            "bulletDiameter": 7.8232,
-            "caliber": "300PRC",
+            "bulletDiameter": 7.82,
+            "caliber": "300 PRC",
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
             "firstShot": 1,
             "gun": {
+              "id": "R-fed82239",
               "name": "Emirates"
             },
             "id": "T-40a1d3bf",
@@ -627,7 +642,7 @@
               "g1BC": 0.878,
               "g7BC": 0.442,
               "neckTension_mm": 7.7978,
-              "path": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads/300prc_1.csrload",
+              "path": "loads/Matroos 25 m/Target 1/300prc_1.csrload",
               "primerMake": "CCI",
               "primerModel": "250",
               "projectileMass_gr": 250,
@@ -651,12 +666,14 @@
             },
             "panelChrono": {
               "scale": 1,
-              "x": 0.42481112939313465,
-              "y": 0.06912928850677119
+              "x": 0.4298439686694124,
+              "y": 0.06745167541467863
             },
             "units": {
+              "bulletLength": "in",
               "diameter": "in",
-              "length": "in",
+              "neckTension": "in",
+              "shoulder": "in",
               "volume": "gr"
             }
           },
@@ -666,10 +683,11 @@
               "y": 1397.392498900572
             },
             "bulletDiameter": 7.8232,
-            "caliber": "300PRC",
+            "caliber": "300 PRC",
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
             "firstShot": 4,
             "gun": {
+              "id": "R-fed82239",
               "name": "Emirates"
             },
             "id": "T-ebc1291f",
@@ -695,11 +713,15 @@
             ],
             "label": "Target 2",
             "load": {
+              "barrelLength_mm": 812.8,
               "brassMake": "Lapua",
+              "bulletLength_mm": 47.193200000000004,
               "bulletMake": "Hornady",
               "bulletModel": "A-Tip Match",
+              "caseVolume": 97.9,
               "charge_gr": 72.5000002207978,
               "coal": 93.98,
+              "g7BC": 0.442,
               "neckTension_mm": 7.7978,
               "path": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads/300prc_1.csrload",
               "primerMake": "CCI",
@@ -707,7 +729,8 @@
               "projectileMass_gr": 250,
               "propellant": "Vihtavuori N568",
               "source": "manual",
-              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
+              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568",
+              "twistLength_mm": 203.2
             },
             "number": {
               "x": 0.8204465838794917,
@@ -725,6 +748,7 @@
             },
             "units": {
               "diameter": "in",
+              "headspace": "mm",
               "length": "in"
             }
           },
@@ -734,10 +758,11 @@
               "y": 2098.9430330884716
             },
             "bulletDiameter": 7.8232,
-            "caliber": "300PRC",
+            "caliber": "300 PRC",
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
             "firstShot": 7,
             "gun": {
+              "id": "R-fed82239",
               "name": "Emirates"
             },
             "id": "T-47b8e581",
@@ -763,17 +788,21 @@
             ],
             "label": "Target 3",
             "load": {
+              "barrelLength_mm": 812.8,
               "brassMake": "Lapua",
               "bulletMake": "Hornady",
               "bulletModel": "A-Tip Match",
+              "caseVolume": 97.9,
               "charge_gr": 72.5,
               "coal": 93.98,
+              "g1BC": 0.878,
               "neckTension_mm": 7.7978,
               "primerMake": "CCI",
               "primerModel": "250",
               "projectileMass_gr": 250,
               "propellant": "Vihtavuori N568",
-              "source": "manual"
+              "source": "manual",
+              "twistLength_mm": 203.2
             },
             "number": {
               "x": 0.8271013834660728,
@@ -803,10 +832,11 @@
               "y": 2811.059275299669
             },
             "bulletDiameter": 7.8232,
-            "caliber": "300PRC",
+            "caliber": "300 PRC",
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
             "firstShot": 10,
             "gun": {
+              "id": "R-fed82239",
               "name": "Emirates"
             },
             "id": "T-7b02b6fd",
@@ -832,17 +862,23 @@
             ],
             "label": "Target 4",
             "load": {
+              "barrelLength_mm": 812.8,
               "brassMake": "Lapua",
+              "bulletLength_mm": 47.193200000000004,
               "bulletMake": "Hornady",
               "bulletModel": "A-Tip Match",
+              "caseVolume": 6.343813269655532,
               "charge_gr": 72.5,
               "coal": 93.98,
+              "g1BC": 0.878,
+              "g7BC": 0.442,
               "neckTension_mm": 7.7978,
               "primerMake": "CCI",
               "primerModel": "250",
               "projectileMass_gr": 250,
               "propellant": "Vihtavuori N568",
-              "source": "manual"
+              "source": "manual",
+              "twistLength_mm": 203.2
             },
             "number": {
               "x": 0.8298275240762368,
@@ -863,7 +899,8 @@
             },
             "units": {
               "diameter": "in",
-              "length": "in"
+              "length": "in",
+              "volume": "gr"
             }
           }
         ]
@@ -871,6 +908,7 @@
     ]
   },
   "format": 1,
+  "modified_at": "2026-12-15T19:04:11Z",
   "units": {
     "angular": "moa",
     "atz": "moa",

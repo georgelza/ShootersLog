@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
 //
@@ -88,6 +88,10 @@ type ShotView struct {
 	Shot        int      `json:"shot,omitempty"` // 1-based in the dataset, 0 = not mapped
 	EnergyJ     *float64 `json:"energy_J,omitempty"`
 	PowerFactor *float64 `json:"powerFactor,omitempty"`
+	// TargetVelocity is the retained speed at the page's distance (m/s), and BCModel is the drag
+	// model it used ("G7" or "G1"); both absent without a ballistic coefficient.
+	TargetVelocity *float64 `json:"targetVelocity_mps,omitempty"`
+	BCModel        string   `json:"bcModel,omitempty"`
 }
 
 // EntryResponse is the document plus what the app derives from it, and the units this entry uses
@@ -648,6 +652,195 @@ func (s *Server) Handler() http.Handler {
 	})
 
 	// read one load file's title and numbers
+	// The rifle library: rifles.json next to config.json and index.json, plus its photos in the
+	// root photos/ folder. These are the program's own internal file handlers for the window page.
+	mux.HandleFunc("/api/rifles", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		list, err := s.Store.LoadRifles()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, list)
+	})
+	mux.HandleFunc("/api/rifles/", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Path, "/api/rifles/")
+		switch r.Method {
+		case http.MethodPut, http.MethodPost:
+			var rifle model.Rifle
+			if err := json.NewDecoder(r.Body).Decode(&rifle); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if rifle.ID == "" {
+				rifle.ID = id
+			}
+			if rifle.ID != id {
+				http.Error(w, "rifle id does not match the path", http.StatusBadRequest)
+				return
+			}
+			list, err := s.Store.SaveRifle(rifle)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, list)
+		case http.MethodDelete:
+			list, err := s.Store.DeleteRifle(id)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, list)
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/rifle-count/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		id := strings.TrimPrefix(r.URL.Path, "/api/rifle-count/")
+		var req struct {
+			Reset bool `json:"reset"`
+		}
+		if r.Body != nil {
+			_ = json.NewDecoder(r.Body).Decode(&req)
+		}
+		list, rifle, err := s.Store.UpdateRifleUsage(id, req.Reset)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]any{"rifles": list, "rifle": rifle})
+	})
+	mux.HandleFunc("/api/rifle-photo", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		file, header, err := r.FormFile("file")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+		photo, err := s.Store.SaveRiflePhoto(file, header.Filename)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"photo": photo})
+	})
+	mux.HandleFunc("/api/rifle-photo-path", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		f, err := os.Open(req.Path)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		defer f.Close()
+		photo, err := s.Store.SaveRiflePhoto(f, filepath.Base(req.Path))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"photo": photo})
+	})
+	mux.HandleFunc("/rifle-photo/", func(w http.ResponseWriter, r *http.Request) {
+		name := strings.TrimPrefix(r.URL.Path, "/rifle-photo/")
+		path, err := s.Store.RiflePhotoPath(name)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if _, err := os.Stat(path); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFile(w, r, path)
+	})
+
+	// choosing a load file copies it into the entry's own folder (loads/<page>/<target>/) first, so
+	// the version used is kept locally even if the source file changes afterwards
+	mux.HandleFunc("/api/load/import/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/load/import/")
+		var req struct {
+			Path   string `json:"path"`
+			Place  string `json:"place"`
+			Target string `json:"target"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		doc, err := s.Store.Load(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		pageLabel, targetLabel := req.Place, req.Target
+		for _, p := range doc.Entry.Places {
+			if p.ID == req.Place {
+				if p.Label != "" {
+					pageLabel = p.Label
+				}
+				for _, t := range p.Targets {
+					if t.ID == req.Target {
+						if t.Label != "" {
+							targetLabel = t.Label
+						}
+						break
+					}
+				}
+				break
+			}
+		}
+		rel, err := s.Store.ImportLoadFile(dir, pageLabel, targetLabel, req.Path)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		abs := s.Store.Abs(dir, rel)
+		info, err := loadfile.Read(abs)
+		if err != nil {
+			ext := strings.ToLower(filepath.Ext(req.Path))
+			if ext == ".csrload" || ext == ".grtload" {
+				_ = os.Remove(abs)
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			src := "other"
+			switch ext {
+			case ".qxx", ".ql", ".qload":
+				src = "quickload"
+			}
+			title := strings.TrimSuffix(filepath.Base(req.Path), filepath.Ext(req.Path))
+			info = &loadfile.Info{Source: src, Title: title}
+		}
+		info.Path = rel
+		writeJSON(w, info)
+	})
+
 	mux.HandleFunc("/api/load/read", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Path string `json:"path"`
@@ -668,6 +861,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/open", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Path string `json:"path"`
+			Dir  string `json:"dir"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -678,12 +872,16 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, "no ChamberSim command in config.json (apps.chambersim)", http.StatusBadRequest)
 			return
 		}
-		note, err := runCommand(cmd, req.Path, s.Store.Root)
+		target := req.Path
+		if target != "" && !filepath.IsAbs(target) && req.Dir != "" {
+			target = s.Store.Abs(req.Dir, target) // the load's local copy inside the entry
+		}
+		note, err := runCommand(cmd, target, s.Store.Root)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		writeJSON(w, map[string]string{"opened": req.Path, "note": note})
+		writeJSON(w, map[string]string{"opened": target, "note": note})
 	})
 
 	// the printable report of one entry
@@ -883,6 +1081,7 @@ func energyAndPower(shot *model.ChronoShot, v *float64, massGr float64) (*float6
 
 func derive(doc *model.Document) map[string]map[string]TargetView {
 	out := map[string]map[string]TargetView{}
+	cond := conditionsFor(doc.Entry.Conditions)
 	for _, place := range doc.Entry.Places {
 		per := map[string]TargetView{}
 		for _, t := range place.Targets {
@@ -937,6 +1136,7 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 					}
 				}
 				sv.EnergyJ, sv.PowerFactor = energyAndPower(linked, sv.Velocity, massGr)
+				sv.TargetVelocity, sv.BCModel = targetVelocity(t, place.DistanceM, sv.Velocity, cond)
 				shots = append(shots, sv)
 			}
 			view := TargetView{Group: groupmath.Compute(pts, place.DistanceM), Session: groupmath.Velocities(speeds), Speeds: shots}

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   main.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The window: startup, the local page, and the platform's file panels and menu.
 //
@@ -75,14 +75,11 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		if err := s.Ensure(); err != nil {
+			log.Fatal(err)
+		}
 		s.Units = cfg
 		server.Config = cfg
-		if _, err := os.Stat(filepath.Join(*root, "index.json")); err != nil {
-			// a hand-copied or hand-renamed folder should appear in the index at once
-			if err := s.RebuildIndex(); err != nil {
-				log.Printf("index: %v", err)
-			}
-		}
 	}
 	app := &App{root: abs(*root), store: s, config: cfg, server: server, version: version}
 

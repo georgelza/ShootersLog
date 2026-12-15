@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   menu.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The menu bar: Shotlog Logbook, File, Edit, Window and Help.
 //
@@ -64,6 +64,9 @@ func (a *App) menu() *menu.Menu {
 					a.warn("Could not open that folder", err.Error())
 				}
 			}()
+		}),
+		menu.Text("Rifles…", nil, func(*menu.CallbackData) {
+			a.emit("rifles")
 		}),
 		menu.Separator(),
 		menu.Text("Save", keys.CmdOrCtrl("s"), func(*menu.CallbackData) {

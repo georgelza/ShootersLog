@@ -12,6 +12,11 @@ const state = {
   pendingShot: 0,      // a chronograph row picked for the next hole
   suppressShotClick: false, // a Mapping row just finished being dragged: its click is not a pick
   awaitingPhoto: null, // page id waiting for its photo
+  rifles: [],          // the rifle library (rifles.json next to config.json/index.json)
+  rifleId: null,       // the rifle selected in the Rifles dialog
+  rifleTab: 'rifle',
+  rifleDirty: new Set(), // rifles edited in the dialog but not yet saved
+  riflePhotoMode: 'primary', // whether the hidden photo picker is for the primary photo or an extra
 };
 
 const el = (id) => document.getElementById(id);
@@ -136,7 +141,7 @@ async function loadEntries() {
     li.classList.toggle('selected', e.dir === state.dir);
     li.dataset.dir = e.dir;
     const name = document.createElement('span');
-    name.textContent = `${e.date} · ${e.location} · ${e.shooter}`;
+    name.textContent = `${fmtDate(e.date)} · ${e.location} · ${e.shooter}`;
     name.onclick = () => loadEntry(e.dir);
     const del = document.createElement('span');
     del.className = 'row-delete';
@@ -145,7 +150,7 @@ async function loadEntries() {
     del.onclick = async (ev) => {
       ev.stopPropagation();
       const sure = await askYes('Delete the entry',
-        `${e.date} · ${e.location} · ${e.shooter}\n\nThis removes ${e.dir}/ from disk and cannot be undone.`, 'Delete');
+        `${fmtDate(e.date)} · ${e.location} · ${e.shooter}\n\nThis removes ${e.dir}/ from disk and cannot be undone.`, 'Delete');
       if (!sure) return;
       await api('/api/entry/' + encodeURIComponent(e.dir), { method: 'DELETE' });
       if (state.dir === e.dir) {
@@ -172,8 +177,7 @@ async function loadEntry(dir) {
   if (res.quantities) state.quantities = res.quantities;
   state.placeId = state.doc.entry.shotPlaces?.[0]?.id || null;
   state.targetId = state.doc.entry.shotPlaces?.[0]?.targets?.[0]?.id || null;
-  el('entry-label').textContent =
-    `${state.doc.entry.date} · ${state.doc.entry.location.name} · ${state.doc.entry.shooter}`;
+  updateEntryLabel();
   // the entry list shows which entry is open
   document.querySelectorAll('#entries li').forEach(li => li.classList.toggle('selected', li.dataset.dir === dir));
   resetDirty();
@@ -208,19 +212,39 @@ function resetDirty() {
   setDirty(false);
 }
 
+function updateEntryLabel() {
+  if (!state.doc) return;
+  const e = state.doc.entry;
+  el('entry-label').textContent = `${fmtDate(e.date)} · ${e.location.name} · ${e.shooter}`;
+}
+
 // save writes the document. `quiet` is for form fields: it must not re-render the cards, or the
 // input the user is typing in is replaced and loses focus (and Tab stops working). Every change
 // still goes to disk at once, but the red mark stays until an explicit save.
+let saveQueue = Promise.resolve();
+
 async function save(quiet = false) {
   if (!state.doc) return;
   setDirty(true);
-  try {
-    const res = await api('/api/entry/' + encodeURIComponent(state.dir), {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state.doc),
+  const dir = state.dir;
+  const body = JSON.stringify(state.doc);
+  const run = async () => {
+    const res = await api('/api/entry/' + encodeURIComponent(dir), {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body,
     });
     state.derived = res.derived || {};
+    if (res.document) {
+      // keep the server's record timestamps on the open document (created_at is never lost on a save)
+      if (res.document.created_at) state.doc.created_at = res.document.created_at;
+      if (res.document.modified_at) state.doc.modified_at = res.document.modified_at;
+    }
     if (!quiet) renderResults();
+    return res;
+  };
+  const next = saveQueue.then(run, run);
+  saveQueue = next.catch(() => {});
+  try {
+    await next;
   } catch (e) {
     setHint('could not save: ' + e.message);
     throw e;
@@ -259,6 +283,76 @@ function fmt(id, base, withLabel = true) {
   return withLabel ? `${s} ${u.id}` : s;
 }
 
+// Date and time as Preferences chooses to show them: dd/mm/yyyy or mm/dd/yyyy, and 24h or 12h.
+const pad2 = (n) => String(n).padStart(2, '0');
+const datePref = () => (state.cfg?.dateFormat === 'mm/dd/yyyy' ? 'mm/dd/yyyy' : 'dd/mm/yyyy');
+const timePref = () => (state.cfg?.timeFormat === '12h' ? '12h' : '24h');
+
+function fmtDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
+  if (!m) return v || '';
+  return datePref() === 'mm/dd/yyyy' ? `${m[2]}/${m[3]}/${m[1]}` : `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function parseDateValue(value) {
+  const s = String(value || '').trim();
+  let mt = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  let y, m, d;
+  if (mt) { y = +mt[1]; m = +mt[2]; d = +mt[3]; }
+  else {
+    mt = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/.exec(s);
+    if (!mt) return null;
+    if (datePref() === 'mm/dd/yyyy') { m = +mt[1]; d = +mt[2]; } else { d = +mt[1]; m = +mt[2]; }
+    y = +mt[3];
+  }
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+  return `${y}-${pad2(m)}-${pad2(d)}`;
+}
+
+function fmtTime(v) {
+  if (!v) return '';
+  const s = String(v).trim();
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
+  if (!m) return s;
+  const h = parseInt(m[1], 10);
+  const sec = m[3] ? ':' + m[3] : '';
+  if (timePref() === '12h') {
+    const ap = h >= 12 ? 'PM' : 'AM';
+    const h12 = (h % 12) || 12;
+    return `${h12}:${m[2]}${sec} ${ap}`;
+  }
+  return `${pad2(h)}:${m[2]}${sec}`;
+}
+
+function parseClock(value) {
+  const s = String(value || '').trim();
+  if (!s) return null;
+  let mt = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?$/i.exec(s);
+  if (!mt) return null;
+  let h = parseInt(mt[1], 10);
+  const m = parseInt(mt[2], 10);
+  const sec = mt[3] ? parseInt(mt[3], 10) : 0;
+  if (mt[4]) {
+    const ap = mt[4].toLowerCase();
+    if (h < 1 || h > 12) return null;
+    if (ap === 'am') h = h === 12 ? 0 : h;
+    else h = h === 12 ? 12 : h + 12;
+  }
+  if (h < 0 || h > 23 || m < 0 || m > 59 || sec < 0 || sec > 59) return null;
+  return `${pad2(h)}:${pad2(m)}:${pad2(sec)}`;
+}
+
+function fmtStamp(v) {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return v;
+  const iso = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const t = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  return `${fmtDate(iso)} ${fmtTime(t)}`;
+}
+
 function angleText(moa, mil) {
   const u = unitOf('angular');
   const v = u.id === 'mil' ? mil : moa;
@@ -283,6 +377,7 @@ async function bindWindow() {
   state.native = api;
   el('btn-settings').hidden = true; // Logbook ▸ Preferences…
   el('btn-report').hidden = true;   // Window ▸ Report
+  el('btn-rifles').hidden = true;   // File ▸ Rifles…
   rt.EventsOn('menu', async (action) => {
     if (action === 'new-entry') { el('btn-new-entry').click(); return; }
     if (action === 'save') {
@@ -290,6 +385,7 @@ async function bindWindow() {
       return;
     }
     if (action === 'preferences') { openPreferences(); return; }
+    if (action === 'rifles') { openRiflesDialog(); return; }
     if (action === 'report') { openReport(); return; }
     if (action === 'save-as') {
       await commitSave(); // the copy is of what is on disk, so write the record first
@@ -308,6 +404,7 @@ async function bindWindow() {
   });
   rt.EventsOn('open-entry', async (dir) => {
     try {
+      await loadRifles(); // the rifle library lives beside the logbook's config/index files
       await loadEntries(); // the folder opened may be a different logbook entirely
       if (!dir) { state.doc = null; state.dir = ''; renderLists(); setHint('opened a logbook with no entries yet'); return; }
       await loadEntry(dir);
@@ -331,6 +428,7 @@ if (typeof window !== 'undefined') {
 // The report used to open with window.open: in the window there is no browser tab to open, and the
 // request took the program down. It is a tab in the title bar now, holding the report page itself.
 function showView(name) {
+  document.body.classList.remove('printing-rifle');
   const logbook = name === 'logbook';
   document.querySelector('main').hidden = !logbook;
   el('report-view').hidden = logbook;
@@ -396,6 +494,7 @@ function closeReport() {
 
 el('tab-logbook').onclick = () => showView('logbook');
 el('btn-print').onclick = async () => {
+  document.body.classList.remove('printing-rifle');
   const api = napi();
   if (api?.Print) {
     try { await api.Print(); } catch (err) { setHint('could not print: ' + err.message); }
@@ -591,6 +690,12 @@ function openPreferences(page = 'logbook') {
   prefsChoice(behaviour, 'Group basis', cfg.groupBasis || 'centre',
     [['centre', 'the group’s centre'], ['aim', 'the point of aim']],
     (v) => { cfg.groupBasis = v; });
+  prefsChoice(behaviour, 'Date format', cfg.dateFormat === 'mm/dd/yyyy' ? 'mm/dd/yyyy' : 'dd/mm/yyyy',
+    [['dd/mm/yyyy', 'dd/mm/yyyy'], ['mm/dd/yyyy', 'mm/dd/yyyy']],
+    (v) => { cfg.dateFormat = v; });
+  prefsChoice(behaviour, 'Time format', cfg.timeFormat === '12h' ? '12h' : '24h',
+    [['24h', '24h'], ['12h', '12h']],
+    (v) => { cfg.timeFormat = v; });
 
   const reportPane = prefsPane(box, 'report');
   const report = cfg.report || (cfg.report = { pageSize: 'A4', orientation: 'portrait' });
@@ -617,6 +722,8 @@ el('btn-prefs-save').onclick = async () => {
     applyTheme();
     el('prefs-error').textContent = '';
     el('prefs').close();
+    await loadEntries();
+    updateEntryLabel();
     renderLists(); renderResults(); draw();
     if (reportTab()) loadReport(); // the paper size and the theme are the report's too
     setHint('preferences saved — config.json');
@@ -1009,15 +1116,28 @@ function showShotPop(tr, sv) {
   const head = [
     info.shot ? `shot ${info.shot}` : (info.n ? `hole ${info.n}` : ''),
     info.velocity_mps != null ? fmt('velocity', info.velocity_mps) : '',
-    info.time ? info.time : '',
+    info.time ? fmtTime(info.time) : '',
   ].filter(Boolean).join(' · ');
-  const bits = [];
-  if (info.energy_J != null) bits.push(`energy ${fmt('energy', info.energy_J)}`);
-  if (info.powerFactor != null) bits.push(`power factor ${Math.round(info.powerFactor * 10) / 10}`);
+  // three lines in the hover card: energy, power factor, speed at target. Each value is shown in
+  // the unit chosen for that quantity (energy J / ft·lb, velocity fps / m/s / ...).
+  const energyLine = info.energy_J != null ? `energy ${fmt('energy', info.energy_J)}` : 'energy —';
+  const pfLine = info.powerFactor != null ? `power factor ${Math.round(info.powerFactor * 10) / 10}` : 'power factor —';
+  let targetLine;
+  if (info.targetVelocity_mps != null) {
+    targetLine = `at target ${fmt('velocity', info.targetVelocity_mps)}${info.bcModel ? ` (${info.bcModel})` : ''}`;
+  } else if (info.velocity_mps != null) {
+    targetLine = 'at target — (needs G1 or G7 BC)';
+  } else {
+    targetLine = 'at target —';
+  }
   pop.querySelector('.shot-pop-head').textContent = head || 'no shot';
-  pop.querySelector('.shot-pop-body').textContent = bits.length
-    ? bits.join(' · ')
-    : 'no energy / power factor (this shot has no velocity or the target has no bullet mass)';
+  const body = pop.querySelector('.shot-pop-body');
+  body.innerHTML = '';
+  for (const line of [energyLine, pfLine, targetLine]) {
+    const row = document.createElement('div');
+    row.textContent = line;
+    body.appendChild(row);
+  }
   pop.hidden = false;
   const r = tr.getBoundingClientRect();
   const pw = pop.offsetWidth, ph = pop.offsetHeight;
@@ -1112,7 +1232,7 @@ function renderMapping() {
     // is on this session — a target not yet pointed at it must not look mapped to its shots
     li.classList.toggle('in-range', onSession && readSet.has(shot.n));
     li.classList.toggle('current', onSession && i === currentShotIndex);
-    li.textContent = `${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + shot.time : ''}`;
+    li.textContent = `${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}`;
     li.onclick = () => {
       if (state.suppressShotClick) return;
       if (state.mode === 'impact') {
@@ -1142,7 +1262,7 @@ function renderMapping() {
           if (Math.hypot(mv.clientX - drag.startX, mv.clientY - drag.startY) < 5) return;
           drag.active = true;
           document.body.classList.add('shot-dragging');
-          showDragEnvelope(`${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + shot.time : ''}`, mv);
+          showDragEnvelope(`${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}`, mv);
         }
         moveDragEnvelope(mv);
         clearHints();
@@ -1940,8 +2060,10 @@ async function chooseLoad(f) {
   const t = currentTarget();
   if (!t) { setHint('pick a target first'); return; }
   try {
-    const info = await api('/api/load/read', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: f.path }) });
+    // the program copies the chosen file into the entry first (loads/<page>/<target>/<file>) and
+    // reads the local copy, so the original version stays with the record
+    const info = await api('/api/load/import/' + encodeURIComponent(state.dir), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: f.path, place: currentPlace()?.id || '', target: t.id }) });
     t.load = t.load || {};
     t.load.source = info.source;
     t.load.path = info.path;
@@ -1973,7 +2095,7 @@ async function chooseLoad(f) {
     if (info.bulletDiameter_mm) t.bulletDiameter_mm = info.bulletDiameter_mm;
     await save(true); renderResults(); renderLists();
     el('loads').close();
-    setHint(`load read: ${info.title || f.name}`);
+    setHint(`load imported: ${info.path || f.name}`);
   } catch (e) { setHint('could not read: ' + e.message); }
 }
 
@@ -2095,7 +2217,18 @@ function renderEntry() {
     dl.append(dt, dd);
   };
 
-  add('date', e.date, async (v) => { e.date = v || e.date; await maybeRename(); });
+  {
+    const dt = document.createElement('dt'); dt.textContent = 'date';
+    const dd = document.createElement('dd');
+    const inp = document.createElement('input'); inp.type = 'text'; inp.style.width = '100%';
+    inp.value = fmtDate(e.date);
+    inp.onchange = async () => {
+      const iso = parseDateValue(inp.value);
+      if (!iso) { setHint(`date should look like ${datePref()}`); inp.value = fmtDate(e.date); return; }
+      e.date = iso; await maybeRename(); await save(true); inp.value = fmtDate(e.date); updateEntryLabel();
+    };
+    dd.appendChild(inp); dl.append(dt, dd);
+  }
   add('shooter', e.shooter, async (v) => { e.shooter = v || ''; await maybeRename(); });
   add('location', e.location?.name, async (v) => { e.location = e.location || {}; e.location.name = v || ''; await maybeRename(); });
   // latitude and longitude share one line; the label opens the place on a map
@@ -2247,16 +2380,28 @@ function powderParts(L) {
   return { make: full.slice(0, i), model: full.slice(i + 1).trim() };
 }
 
-// unitForTarget is the unit a target's load is shown in: the target's own choice if it has one (a
-// deviation kept in the logbook for that target), else the entry's or config.json's default. So one
-// target's calibre can be millimetres and another's inches on the same page.
-function unitForTarget(t, quantity) {
-  const own = t && t.units ? t.units[quantity] : '';
+// unitForTarget is the unit a target's load field is shown in: the target's own choice for that
+// field if it has one (a deviation kept in the logbook for that target), else the entry's or
+// config.json's default. So one field's unit does not drag another field of the same quantity with
+// it, and one target's calibre can be millimetres while another's is inches.
+function unitForTarget(t, quantity, field = quantity) {
+  const own = t && t.units ? (t.units[field] || t.units[quantity]) : '';
   if (own) {
     const choice = (quantityById(quantity).choices || []).find((c) => c.id === own);
     if (choice) return choice;
   }
   return unitOf(quantity);
+}
+
+// migrateTargetUnits moves an old shared `length` override onto each length field that used to
+// share it, so from here on changing one field's unit changes only that field.
+const LENGTH_FIELDS = ['shoulder', 'neckTension', 'bulletLength'];
+function migrateTargetUnits(t) {
+  if (!t || !t.units) return;
+  if (t.units.length) {
+    for (const f of LENGTH_FIELDS) if (!t.units[f]) t.units[f] = t.units.length;
+    delete t.units.length;
+  }
 }
 
 // what the selected target was shot with
@@ -2323,11 +2468,12 @@ function renderLoad() {
 
   // a number with its own unit picker: the value is stored in SI, shown in the chosen unit. The
   // number fills the row (left edges line up with the text fields) and every unit picker has the
-  // same width, at the right.
-  const num = (label, quantity, get, set, onEdit = null) => {
+  // same width, at the right. `field` identifies the field for its own unit override.
+  migrateTargetUnits(t);
+  const num = (label, quantity, get, set, onEdit = null, field = quantity) => {
     const dt = document.createElement('dt'); dt.textContent = label;
     const dd = document.createElement('dd');
-    const u = unitForTarget(t, quantity);
+    const u = unitForTarget(t, quantity, field);
     const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any';
     const base = get();
     inp.value = base == null ? '' : trim(base * u.factor + (u.offset || 0), u.decimals);
@@ -2348,20 +2494,63 @@ function renderLoad() {
       // as a deviation from config.json, and drop it again when it matches the default
       t.units = t.units || {};
       const isDefault = sel.value === unitOf(quantity).id;
-      if (isDefault) delete t.units[quantity];
-      else t.units[quantity] = sel.value;
+      if (isDefault) delete t.units[field];
+      else t.units[field] = sel.value;
+      if (field !== quantity) delete t.units[quantity]; // drop an old shared key
       if (!Object.keys(t.units).length) delete t.units;
       await save(true);
       renderLoad();
       setHint(isDefault
-        ? `${t.label}: ${quantity} back to the default (${sel.value})`
-        : `${t.label}: ${quantity} in ${sel.value}, for this target only`);
+        ? `${t.label}: ${label} back to the default (${sel.value})`
+        : `${t.label}: ${label} in ${sel.value}, for this target only`);
     };
     dd.append(inp, sel);
     dl.append(dt, dd);
   };
 
-  text('gun', () => t.gun?.name, (v) => { t.gun = { id: t.gun?.id || '', name: v }; });
+  // the rifle picker: choosing a profile copies its basics into this entry (the user can still
+  // edit caliber / bullet diameter below, and the entry keeps its own copied values)
+  {
+    const dt = document.createElement('dt'); dt.textContent = 'rifle';
+    const dd = document.createElement('dd');
+    const sel = document.createElement('select'); sel.className = 'rifle-select';
+    const none = document.createElement('option'); none.value = ''; none.textContent = '— choose rifle —';
+    sel.appendChild(none);
+    const rs = [...(state.rifles || [])].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    for (const r of rs) {
+      const o = document.createElement('option'); o.value = r.id;
+      o.textContent = (r.name || 'Unnamed rifle') + (r.caliber ? ' · ' + r.caliber : '');
+      if (t.gun?.id === r.id) o.selected = true;
+      sel.appendChild(o);
+    }
+    const manage = document.createElement('option'); manage.value = '__manage__'; manage.textContent = 'Manage rifles…';
+    sel.appendChild(manage);
+    sel.onchange = async () => {
+      if (sel.value === '__manage__') { openRiflesDialog(t.gun?.id || ''); return; }
+      const r = rifleBy(sel.value);
+      if (!r) { sel.value = t.gun?.id || ''; return; }
+      t.gun = { id: r.id, name: r.name || '' };
+      if (r.caliber) t.caliber = r.caliber;
+      if (r.bulletDiameter_mm != null) t.bulletDiameter_mm = r.bulletDiameter_mm;
+      t.load = t.load || { source: 'manual' };
+      if (r.barrelLength_mm != null) t.load.barrelLength_mm = r.barrelLength_mm;
+      if (r.twistRate_mm != null) t.load.twistLength_mm = r.twistRate_mm;
+      await save(true); renderResults(); draw();
+      setHint(`${t.label}: rifle ${r.name || ''} copied into the entry`);
+    };
+    dd.appendChild(sel); dl.append(dt, dd);
+  }
+  // the gun name is a link to the rifle profile (the entry keeps its copied values if it changes)
+  {
+    const dt = document.createElement('dt'); dt.textContent = 'gun';
+    const dd = document.createElement('dd');
+    const a = document.createElement('a'); a.className = 'gun-link'; a.href = '#';
+    const linked = t.gun?.id ? rifleBy(t.gun.id) : null;
+    a.textContent = linked ? (linked.name || 'Rifle') : (t.gun?.name || '—');
+    a.title = t.gun?.id ? 'Open this rifle profile' : 'Open the rifles list';
+    a.onclick = async (ev) => { ev.preventDefault(); await openRiflesDialog(t.gun?.id || ''); };
+    dd.appendChild(a); dl.append(dt, dd);
+  }
   text('caliber', () => t.caliber, (v) => { t.caliber = v; });
   num('bullet dia', 'diameter', () => t.bulletDiameter_mm, (v) => { t.bulletDiameter_mm = v ?? 0; });
   text('bullet make', () => L.bulletMake, (v) => { L.bulletMake = v; }, touch);
@@ -2391,7 +2580,7 @@ function renderLoad() {
     dd.append(g1, slash, g7);
     dl.append(dt, dd);
   }
-  num('bullet length', 'length', () => L.bulletLength_mm, (v) => { L.bulletLength_mm = v ?? undefined; }, touch);
+  num('bullet length', 'length', () => L.bulletLength_mm, (v) => { L.bulletLength_mm = v ?? undefined; }, touch, 'bulletLength');
   // powder is split into make and model like the bullet, brass and primer; an old record with
   // only `propellant` ("Vihtavuori N555") reads as its first word + the rest and is rewritten as
   // the two fields on the first edit
@@ -2406,9 +2595,9 @@ function renderLoad() {
   text('powder lot', () => L.powderLot, (v) => { L.powderLot = v; }, touch);
   num('charge', 'charge', () => L.charge_gr, (v) => { L.charge_gr = v; }, touch);
   num('COAL', 'coal', () => L.coal_mm, (v) => { L.coal_mm = v ?? undefined; }, touch);
-  num('shoulder', 'length', () => L.shoulder_mm, (v) => { L.shoulder_mm = v ?? undefined; }, touch);
+  num('shoulder', 'length', () => L.shoulder_mm, (v) => { L.shoulder_mm = v ?? undefined; }, touch, 'shoulder');
   num('headspace/o-drive', 'headspace', () => L.headspace_mm, (v) => { L.headspace_mm = v ?? undefined; }, touch);
-  num('neck tension', 'length', () => L.neckTension_mm, (v) => { L.neckTension_mm = v ?? undefined; }, touch);
+  num('neck tension', 'length', () => L.neckTension_mm, (v) => { L.neckTension_mm = v ?? undefined; }, touch, 'neckTension');
   text('brass make', () => L.brassMake, (v) => { L.brassMake = v; }, touch);
   text('brass lot', () => L.brassLot, (v) => { L.brassLot = v; }, touch);
   num('brass case volume', 'volume', () => L.caseVolume_ml, (v) => { L.caseVolume_ml = v ?? undefined; }, touch);
@@ -2428,7 +2617,7 @@ function renderLoad() {
   open.onclick = async () => {
     try {
       const res = await api('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: L.path || '' }) });
+        body: JSON.stringify({ path: L.path || '', dir: state.dir || '' }) });
       setHint(res.note || ('ChamberSim opened' + (L.path ? ' — the load stays ' + L.path : '')));
     } catch (e) { setHint('could not open: ' + e.message); }
   };
@@ -2495,7 +2684,7 @@ function renderResults() {
           title="${linked ? `this hole reads shot ${im.datasetShot} — click to unlink it`
         : unlinked ? 'unlinked: this hole reads no shot — click to read the range again'
           : 'from the target’s first shot — drag a Mapping row here to link one'} (${assoc})">${reads || '–'}</td>
-      <td><input class="cell time" value="${sv?.time || ''}" placeholder="07:50:55" title="${assoc}"></td>
+      <td><input class="cell time" value="${sv?.time ? fmtTime(sv.time) : ''}" placeholder="${timePref() === '12h' ? '7:50:55 AM' : '07:50:55'}" title="${assoc}"></td>
       <td><input class="cell velocity" value="${sv?.velocity_mps != null ? fmt('velocity', sv.velocity_mps, false) : ''}"
                  placeholder="${velUnit.id}" title="${assoc}"></td>
       <td>${fmt('length', im.x_mm, false)}</td><td>${fmt('length', im.y_mm)}</td>
@@ -2512,7 +2701,16 @@ function renderResults() {
     velCell.onclick = (ev) => ev.stopPropagation();
     timeCell.onchange = async () => {
       const value = timeCell.value.trim();
-      im.time = value || undefined;
+      let parsed;
+      if (value) {
+        parsed = parseClock(value);
+        if (!parsed) {
+          setHint(timePref() === '12h' ? 'time should look like 7:50:55 AM' : 'time should look like 07:50:55');
+          timeCell.value = sv?.time ? fmtTime(sv.time) : '';
+          return;
+        }
+      }
+      im.time = parsed;
       im.datasetShot = 0; // typed in by hand: it no longer reads the session for this hole
       await save(true); renderLists(); draw(); renderResults();
     };
@@ -2647,11 +2845,849 @@ function renderConditions() {
   box.appendChild(dl);
 }
 
+// ---------- the rifle library (rifles.json beside config.json and index.json) ----------
+
+const rifleBy = (id) => (state.rifles || []).find(r => r.id === id) || null;
+
+async function loadRifles() {
+  try { state.rifles = await api('/api/rifles'); } catch { state.rifles = []; }
+  if (!Array.isArray(state.rifles)) state.rifles = [];
+}
+
+// configUnit is the unit Preferences sets as the default for a quantity (the rifle library is not
+// tied to one entry, so it uses config.json's defaults, with each rifle's own override on top).
+function configUnit(quantity) {
+  const q = quantityById(quantity);
+  const choices = q.choices || [];
+  const chosen = state.cfg?.units?.[quantity];
+  return choices.find(c => c.id === chosen) || choices[0] || { factor: 1, offset: 0, decimals: 2, id: quantity };
+}
+
+// rifleUnit resolves one measured field's unit: the rifle's own override for that field, else the
+// settings default. An old quantity-level override ('length', 'diameter') is migrated onto the
+// fields that shared it, so changing barrel length later no longer drags twist rate with it.
+const RIFLE_UNIT_FIELDS = {
+  length: ['barrelLength_mm', 'twistRate_mm', 'scopeHeight_mm'],
+  diameter: ['bulletDiameter_mm'],
+};
+function migrateRifleUnits(r) {
+  if (!r || !r.units) return;
+  for (const [quantity, fields] of Object.entries(RIFLE_UNIT_FIELDS)) {
+    if (!r.units[quantity]) continue;
+    for (const f of fields) if (!r.units[f]) r.units[f] = r.units[quantity];
+    delete r.units[quantity];
+  }
+}
+function rifleUnit(r, quantity, field = quantity) {
+  const q = quantityById(quantity);
+  const choices = q.choices || [];
+  const own = r?.units?.[field] || (field !== quantity ? r?.units?.[quantity] : '');
+  return (own && choices.find(c => c.id === own)) || configUnit(quantity);
+}
+
+// Clickable hints: the little (i) beside a field label opens a popover next to it. Add more by
+// putting an entry in this map and passing its key to the row/num/text/sel helper.
+const RIFLE_HINTS = {
+  scopeHeight_mm: "A 39 mm (1.54 in) mount height means the centerline of your scope sits 39 mm (1.54 in) above the top of the Picatinny rail. Your actual sight height above bore (center of the bore to center of the scope) depends on your rifle's rail-to-bore distance:",
+  scopeUnits: `How MOA Works
+
+• Definition: One MOA is 1/60th of a degree (21,600 MOA in a full circle).
+• Size at distance: It is ~1.047 inches (often rounded to 1 inch for rough estimates) at 100 yards, and ~2.9 cm at 100 meters. At 500 yards, 1 MOA equals roughly 5 inches.
+• Turret clicks: Most MOA scopes click in 1/4 MOA increments (~0.26 inches at 100 yards, or ~0.7 cm at 100 meters), giving slightly finer clicks than standard MRAD turrets.
+• Best fit: Traditional hunting, imperial units (yards and inches), and shooters whose gear and notes are already set up in MOA.
+
+How MRAD Works
+
+• Definition: Short for milliradian (often called "mils"), 1 MRAD is 1/1,000th of a radian and runs on a base-10 decimal system.
+• Size at distance: It is 10 cm at 100 meters (1 meter at 1,000 meters), and ~3.6 inches at 100 yards.
+• Turret clicks: Most MRAD scopes click in 0.1 MRAD increments—which equals 1 cm at 100 meters (or ~0.36 inches at 100 yards).
+• Best fit: Metric environments, precision and long-range shooting, quick mental math, and holding over or calling corrections with a spotter.`,
+  scopeMountCant_moa: `Scope mount cant refers to either an intentional downward tilt (MOA/MIL cant) built into a base or mount for long-range elevation, or an unintentional side-to-side tilt of the rifle/scope that shifts shots left or right. 
+Intentional Cant (MOA / MRAD Mounts & Rails)
+
+• How it works: A canted mount or rail angles the front of the scope slightly downward toward the barrel.
+• Why use it: It frees up internal scope elevation travel so you can dial further for bullet drop at longer distances without bottoming out your turrets.
+• Common values: 0 MOA is flat/level, while 20 MOA (roughly ~6 MRAD) is a popular step up for medium- to long-range shooting; higher cants (30–40+ MOA) are used for extreme distances.
+• Watch-out: Make sure your scope still has enough downward adjustment left to zero comfortably at your closer ranges (like 100 m or yards). `,
+};
+
+let hintPop = null;
+let hintOwner = null;
+
+function hintEl() {
+  if (hintPop) return hintPop;
+  // kept inside the modal dialog so it sits above the dialog's top layer
+  hintPop = document.createElement('div');
+  hintPop.id = 'hint-pop';
+  hintPop.className = 'hint-pop';
+  hintPop.hidden = true;
+  (el('rifles-dialog') || document.body).appendChild(hintPop);
+  return hintPop;
+}
+
+function hideHint() {
+  if (hintPop) hintPop.hidden = true;
+  if (hintOwner) hintOwner.classList.remove('active');
+  hintOwner = null;
+}
+
+function toggleHint(btn, text) {
+  const pop = hintEl();
+  if (hintOwner === btn && !pop.hidden) { hideHint(); return; }
+  hideHint();
+  hintOwner = btn;
+  btn.classList.add('active');
+  pop.textContent = text;
+  pop.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const left = Math.min(Math.max(8, r.left - 8), window.innerWidth - pw - 8);
+  let top = r.bottom + 8;
+  if (top + ph > window.innerHeight - 8) top = r.top - ph - 8;
+  if (top < 8) top = 8;
+  pop.style.left = Math.round(left) + 'px';
+  pop.style.top = Math.round(top) + 'px';
+}
+
+document.addEventListener('click', (ev) => {
+  if (!hintPop || hintPop.hidden) return;
+  if (ev.target.closest('.info-btn') || ev.target.closest('#hint-pop')) return;
+  hideHint();
+});
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideHint(); });
+document.addEventListener('scroll', hideHint, true);
+
+const RIFLE_TABS = [['rifle', 'Rifle'], ['action', 'Barrel & Action'], ['sights', 'Trigger, Sights & Muzzle'], ['registration', 'Registration'], ['photos', 'Photos'], ['report', 'Report']];
+
+function markRifleDirty(r) {
+  state.rifleDirty.add(r.id);
+  const li = [...el('rifles-list').querySelectorAll('li')].find(x => x.dataset.id === r.id);
+  if (li) li.classList.add('dirty');
+}
+
+function renderRifleList() {
+  const box = el('rifles-list');
+  if (!box) return;
+  box.innerHTML = '';
+  const sorted = [...state.rifles].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  if (!sorted.length) { box.innerHTML = '<li class="hint">no rifles yet — use +</li>'; return; }
+  for (const r of sorted) {
+    const li = document.createElement('li');
+    li.dataset.id = r.id;
+    li.classList.toggle('selected', r.id === state.rifleId);
+    li.classList.toggle('dirty', state.rifleDirty.has(r.id));
+    const name = document.createElement('span'); name.className = 'rname';
+    name.textContent = r.name || '(unnamed rifle)';
+    name.title = [r.caliber, r.created_at ? 'created ' + fmtStamp(r.created_at) : ''].filter(Boolean).join(' · ');
+    name.onclick = () => { state.rifleId = r.id; renderRiflesDialog(); };
+    li.appendChild(name);
+    box.appendChild(li);
+  }
+}
+
+function renderRifleForm() {
+  const box = el('rifle-form');
+  if (!box) return;
+  hideHint();
+  box.innerHTML = '';
+  const r = rifleBy(state.rifleId);
+  if (!r) { box.innerHTML = '<p class="hint">no rifle selected — use + to add one</p>'; return; }
+  const mark = () => markRifleDirty(r);
+
+  const tabs = document.createElement('nav'); tabs.className = 'tabs rifle-tabs';
+  for (const [id, label] of RIFLE_TABS) {
+    const b = document.createElement('button');
+    b.className = 'tab' + (state.rifleTab === id ? ' active' : '');
+    b.textContent = label;
+    b.onclick = () => { state.rifleTab = id; renderRifleForm(); };
+    tabs.appendChild(b);
+  }
+  box.appendChild(tabs);
+
+  const panes = {};
+  for (const [id] of RIFLE_TABS) {
+    const p = document.createElement('section');
+    p.className = 'rifle-pane'; p.dataset.pane = id; p.hidden = state.rifleTab !== id;
+    box.appendChild(p); panes[id] = p;
+  }
+
+  const row = (pane, label, control, hintKey = null) => {
+    const l = document.createElement('label'); l.className = 'unit-row';
+    const s = document.createElement('span');
+    s.textContent = label;
+    if (hintKey && RIFLE_HINTS[hintKey]) {
+      s.classList.add('with-hint');
+      const info = document.createElement('button');
+      info.type = 'button'; info.className = 'info-btn'; info.textContent = 'i';
+      info.title = 'More information';
+      info.setAttribute('aria-label', `About ${label}`);
+      info.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); toggleHint(info, RIFLE_HINTS[hintKey]); };
+      s.appendChild(info);
+    }
+    l.append(s, control); pane.appendChild(l);
+    return control;
+  };
+  const text = (pane, label, key, placeholder = '', type = 'text', hintKey = null) => {
+    const inp = document.createElement('input');
+    inp.type = type; inp.value = r[key] ?? ''; inp.placeholder = placeholder;
+    if (type === 'date' && !inp.value && r[key]) inp.value = r[key];
+    inp.oninput = () => { r[key] = inp.value; mark(); };
+    row(pane, label, inp, hintKey);
+  };
+  const intNum = (pane, label, key, placeholder = '', hintKey = null) => {
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.step = '1'; inp.value = r[key] == null ? '' : String(r[key]); inp.placeholder = placeholder;
+    inp.oninput = () => {
+      const v = parseInt(inp.value, 10);
+      if (Number.isNaN(v)) delete r[key]; else r[key] = v;
+      mark();
+    };
+    row(pane, label, inp, hintKey);
+  };
+  const sel = (pane, label, key, options, def = '', hintKey = null) => {
+    const s = document.createElement('select');
+    for (const [v, textVal] of options) {
+      const o = document.createElement('option'); o.value = v; o.textContent = textVal; s.appendChild(o);
+    }
+    s.value = r[key] || def;
+    s.onchange = () => { r[key] = s.value; mark(); };
+    row(pane, label, s, hintKey);
+  };
+  // a measurement: shown in the settings' default unit, with a dropdown to override it for this rifle
+  migrateRifleUnits(r);
+  const num = (pane, label, key, quantity, step = 'any', hintKey = null) => {
+    const wrap = document.createElement('div'); wrap.className = 'rifle-measure';
+    const u = rifleUnit(r, quantity, key);
+    const inp = document.createElement('input'); inp.type = 'number'; inp.step = step;
+    const base = r[key];
+    inp.value = base == null ? '' : trim(base * u.factor + (u.offset || 0), u.decimals);
+    inp.oninput = () => {
+      const v = parseFloat(inp.value);
+      if (Number.isNaN(v)) delete r[key]; else r[key] = (v - (u.offset || 0)) / u.factor;
+      mark();
+    };
+    const unitSel = document.createElement('select');
+    for (const c of quantityById(quantity).choices) {
+      const o = document.createElement('option'); o.value = c.id; o.textContent = c.id;
+      if (c.id === u.id) o.selected = true;
+      unitSel.appendChild(o);
+    }
+    unitSel.title = 'How this value is shown for this rifle (default comes from Preferences ▸ Units)';
+    unitSel.onchange = () => {
+      r.units = r.units || {};
+      const isDefault = unitSel.value === configUnit(quantity).id;
+      if (isDefault) delete r.units[key];
+      else r.units[key] = unitSel.value;
+      if (key !== quantity) delete r.units[quantity]; // drop an old shared key
+      if (!Object.keys(r.units).length) delete r.units;
+      mark(); renderRifleForm();
+    };
+    wrap.append(inp, unitSel);
+    row(pane, label, wrap, hintKey);
+  };
+
+  const numFixed = (pane, label, key, unitText, placeholder = '', hintKey = null) => {
+    // a plain number with a fixed unit beside it (no unit picker)
+    const wrap = document.createElement('div'); wrap.className = 'rifle-measure';
+    const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.placeholder = placeholder;
+    inp.value = r[key] == null ? '' : trim(r[key], 2);
+    inp.oninput = () => {
+      const v = parseFloat(inp.value);
+      if (Number.isNaN(v)) delete r[key]; else r[key] = v;
+      mark();
+    };
+    const unit = document.createElement('span'); unit.className = 'rifle-fixed-unit'; unit.textContent = unitText;
+    wrap.append(inp, unit);
+    row(pane, label, wrap, hintKey);
+  };
+
+  // ---- Rifle tab: primary photo preview (photos are managed in the Photos tab) + identity
+  const rifle = panes.rifle;
+  {
+    const photoRow = document.createElement('div'); photoRow.className = 'rifle-photo-row';
+    photoRow.title = 'Primary photo — manage and choose the favourite in the Photos tab';
+    photoRow.style.cursor = 'pointer';
+    photoRow.onclick = () => { state.rifleTab = 'photos'; renderRifleForm(); };
+    if (r.photo) {
+      const img = document.createElement('img');
+      img.alt = 'Primary rifle photo';
+      img.src = `/rifle-photo/${encodeURIComponent(r.photo.split('/').pop())}?t=${Date.now()}`;
+      photoRow.appendChild(img);
+      const cap = document.createElement('span'); cap.className = 'hint'; cap.textContent = 'primary photo';
+      photoRow.appendChild(cap);
+    } else {
+      const hint = document.createElement('span'); hint.className = 'hint'; hint.textContent = 'no primary photo — add one in the Photos tab';
+      photoRow.appendChild(hint);
+    }
+    rifle.appendChild(photoRow);
+  }
+  text(rifle, 'name', 'name', 'e.g. Emirates 300 PRC');
+  text(rifle, 'make', 'make');
+  text(rifle, 'model', 'model');
+  text(rifle, 'caliber', 'caliber', 'e.g. 300 PRC');
+  num(rifle, 'bullet diameter', 'bulletDiameter_mm', 'diameter');
+  {
+    // zero range: a number and a m/yd picker (stored in metres, remembered in the chosen unit)
+    const wrap = document.createElement('div'); wrap.className = 'rifle-measure';
+    const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any'; inp.placeholder = 'e.g. 100';
+    const unitSel = document.createElement('select');
+    for (const [v, t] of [['m', 'm'], ['yd', 'yd']]) {
+      const o = document.createElement('option'); o.value = v; o.textContent = t; unitSel.appendChild(o);
+    }
+    let zu = r.zeroRangeUnit === 'yd' ? 'yd' : 'm';
+    const factor = () => (zu === 'yd' ? 1 / 0.9144 : 1);
+    unitSel.value = zu;
+    inp.value = r.zeroRange_m == null ? '' : trim(r.zeroRange_m * factor(), 2);
+    inp.oninput = () => {
+      const v = parseFloat(inp.value);
+      if (Number.isNaN(v)) delete r.zeroRange_m; else r.zeroRange_m = v / factor();
+      mark();
+    };
+    unitSel.onchange = () => {
+      zu = unitSel.value === 'yd' ? 'yd' : 'm';
+      r.zeroRangeUnit = zu;
+      if (r.zeroRange_m != null) inp.value = trim(r.zeroRange_m * factor(), 2);
+      mark();
+    };
+    wrap.append(inp, unitSel);
+    row(rifle, 'zero range', wrap);
+  }
+  text(rifle, 'chassis make', 'chassisMake');
+  text(rifle, 'chassis model', 'chassisModel');
+
+  // ---- Barrel & Action tab: action, picatinny rail and barrel
+  const action = panes.action;
+  text(action, 'action make', 'actionMake');
+  text(action, 'action model', 'actionModel');
+  text(action, 'picatinny rail make', 'picatinnyRailMake');
+  numFixed(action, 'picatinny angle', 'picatinnyAngle_moa', 'MOA', 'e.g. 20');
+  text(action, 'barrel make', 'barrelMake');
+  num(action, 'barrel length', 'barrelLength_mm', 'length');
+  num(action, 'barrel twist rate', 'twistRate_mm', 'length');
+  sel(action, 'barrel twist direction', 'barrelTwistDirection', [['', '—'], ['right', 'right'], ['left', 'left']]);
+  intNum(action, 'barrel grooves', 'barrelGrooves', 'e.g. 6');
+  text(action, 'barrel contour', 'barrelContour', 'e.g. heavy palma');
+
+  // ---- Photos tab: all rifle photos; the star overlays a thumbnail to make it the primary
+  const photos = panes.photos;
+  {
+    const hint = document.createElement('p'); hint.className = 'hint';
+    hint.textContent = 'All photos of this rifle. Click the star on a photo to make it the primary shown on the Rifle tab.';
+    photos.appendChild(hint);
+    const add = document.createElement('button'); add.textContent = 'Add photo…';
+    add.onclick = () => uploadRiflePhoto('extra');
+    photos.appendChild(add);
+    const grid = document.createElement('div'); grid.className = 'rifle-photo-grid';
+    const extras = Array.isArray(r.photos) ? [...r.photos] : [];
+    const all = [];
+    if (r.photo) all.push({ path: r.photo, primary: true });
+    for (const p of extras) if (p !== r.photo) all.push({ path: p, primary: false });
+    if (!all.length) {
+      const empty = document.createElement('p'); empty.className = 'hint'; empty.textContent = 'no photos yet — use Add photo…';
+      grid.appendChild(empty);
+    }
+    for (const item of all) {
+      const card = document.createElement('div'); card.className = 'rifle-photo-card' + (item.primary ? ' primary' : '');
+      const thumb = document.createElement('div'); thumb.className = 'photo-thumb';
+      const img = document.createElement('img'); img.alt = item.path;
+      img.src = `/rifle-photo/${encodeURIComponent(item.path.split('/').pop())}?t=${Date.now()}`;
+      const star = document.createElement('button'); star.type = 'button';
+      star.className = 'photo-star' + (item.primary ? ' active' : '');
+      star.textContent = item.primary ? '★' : '☆';
+      star.title = item.primary ? 'Primary photo (shown on the Rifle tab and printed report)' : 'Make this the primary photo';
+      star.setAttribute('aria-label', item.primary ? 'Primary photo' : 'Make this the primary photo');
+      star.onclick = (ev) => {
+        ev.stopPropagation();
+        if (item.primary) { setHint('this is already the primary photo'); return; }
+        setPrimaryRiflePhoto(item.path);
+      };
+      const rm = document.createElement('span'); rm.className = 'row-delete photo-remove'; rm.textContent = '−';
+      rm.title = 'Remove this photo from the rifle';
+      rm.onclick = (ev) => { ev.stopPropagation(); removeRiflePhoto(item.path); };
+      thumb.append(img, star, rm);
+      card.appendChild(thumb);
+      grid.appendChild(card);
+    }
+    photos.appendChild(grid);
+  }
+
+  // ---- Trigger, sights & muzzle tab
+  const sights = panes.sights;
+  text(sights, 'trigger make', 'triggerMake');
+  text(sights, 'trigger model', 'triggerModel');
+  text(sights, 'trigger weight', 'triggerWeight', 'e.g. 2.5 lb');
+  text(sights, 'scope make', 'scopeMake');
+  text(sights, 'scope model', 'scopeModel');
+  text(sights, 'scope reticle', 'scopeReticle');
+  num(sights, 'scope tube diam', 'scopeTubeDiam_mm', 'diameter');
+  num(sights, 'scope sight height', 'scopeHeight_mm', 'length', 'any', 'scopeHeight_mm');
+  sel(sights, 'scope units', 'scopeUnits', [['moa', 'moa'], ['mrad', 'mrad']], 'moa', 'scopeUnits');
+  text(sights, 'scope mount make', 'scopeMountMake');
+  text(sights, 'scope mount model', 'scopeMountModel');
+  num(sights, 'scope mount height', 'scopeMountHeight_mm', 'length');
+  num(sights, 'scope mount tube diam', 'scopeMountTubeDiam_mm', 'diameter');
+  numFixed(sights, 'scope mount cant', 'scopeMountCant_moa', 'MOA', 'e.g. 20', 'scopeMountCant_moa');
+  text(sights, 'suppressor make', 'suppressorMake');
+  text(sights, 'suppressor model', 'suppressorModel');
+  text(sights, 'brake make', 'brakeMake');
+  text(sights, 'brake model', 'brakeModel');
+
+  // ---- Registration & notes tab
+  const reg = panes.registration;
+  text(reg, 'barrel serial number', 'barrelSerialNumber');
+  text(reg, 'action serial number', 'actionSerialNumber');
+  text(reg, 'gun license number', 'gunLicenseNumber');
+  {
+    // a date field: shown in the chosen date format and accepted back in it (or ISO)
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = datePref();
+    inp.value = r.gunLicenseIssueDate ? fmtDate(r.gunLicenseIssueDate) : '';
+    inp.onchange = () => {
+      const v = inp.value.trim();
+      if (!v) { delete r.gunLicenseIssueDate; mark(); return; }
+      const iso = parseDateValue(v);
+      if (!iso) {
+        setHint(`date should look like ${datePref()}`);
+        inp.value = r.gunLicenseIssueDate ? fmtDate(r.gunLicenseIssueDate) : '';
+        return;
+      }
+      r.gunLicenseIssueDate = iso;
+      mark();
+      inp.value = fmtDate(iso);
+    };
+    row(reg, 'gun license issue date', inp);
+  }
+  {
+    const l = document.createElement('label'); l.className = 'unit-row';
+    const s = document.createElement('span'); s.textContent = 'created';
+    const ro = document.createElement('input'); ro.type = 'text'; ro.readOnly = true;
+    ro.value = r.created_at ? fmtStamp(r.created_at) : '—';
+    ro.title = r.created_at || '';
+    l.append(s, ro); reg.appendChild(l);
+    const l2 = document.createElement('label'); l2.className = 'unit-row';
+    const s2 = document.createElement('span'); s2.textContent = 'modified';
+    const ro2 = document.createElement('input'); ro2.type = 'text'; ro2.readOnly = true;
+    ro2.value = r.modified_at ? fmtStamp(r.modified_at) : '—';
+    ro2.title = r.modified_at || '';
+    l2.append(s2, ro2); reg.appendChild(l2);
+  }
+  text(reg, 'notes', 'notes', '');
+
+  // ---- Report tab: the cached shoot history for this rifle, and dedicated print
+  const rp = panes.report;
+  {
+    const actions = document.createElement('div'); actions.className = 'rifle-report-actions';
+    const upd = document.createElement('button'); upd.textContent = 'Update';
+    upd.title = 'Scan index.json and each logbook.json, adding entries not yet reflected here';
+    upd.onclick = () => recountRifle(false);
+    const rst = document.createElement('button'); rst.textContent = 'Count (reset)';
+    rst.title = 'Clear the cached rows and scan every entry again';
+    rst.onclick = () => recountRifle(true);
+    const prn = document.createElement('button'); prn.textContent = 'Print rifle report'; prn.className = 'primary';
+    prn.title = 'Print this rifle\'s information and its shoot history';
+    prn.onclick = () => printRifleReport(r);
+    actions.append(upd, rst, prn);
+    rp.appendChild(actions);
+
+    const summary = document.createElement('div'); summary.className = 'rifle-report-summary';
+    const rows = Array.isArray(r.shotUsage) ? r.shotUsage : [];
+    const total = rows.reduce((n, u) => n + (u.shots || 0), 0);
+    summary.textContent = `shots ${r.shotCount != null ? r.shotCount : total} of ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`
+      + (r.shotCountUpdatedAt ? ` · updated ${fmtStamp(r.shotCountUpdatedAt)}` : ' · not counted yet');
+    rp.appendChild(summary);
+
+    const table = document.createElement('table'); table.className = 'rifle-usage';
+    table.innerHTML = '<thead><tr><th>date</th><th>location</th><th>shots</th></tr></thead>';
+    const tbody = document.createElement('tbody');
+    if (!rows.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td'); td.colSpan = 3; td.className = 'hint';
+      td.style.textAlign = 'left'; td.textContent = 'no entries counted yet — press Update';
+      tr.appendChild(td); tbody.appendChild(tr);
+    } else {
+      for (const u of [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.dir || '').localeCompare(a.dir || ''))) {
+        const tr = document.createElement('tr');
+        tr.title = u.dir || '';
+        const d = document.createElement('td'); d.textContent = fmtDate(u.date);
+        const l = document.createElement('td'); l.textContent = u.location || '';
+        const sh = document.createElement('td'); sh.textContent = String(u.shots || 0);
+        tr.append(d, l, sh); tbody.appendChild(tr);
+      }
+    }
+    table.appendChild(tbody);
+    const tfoot = document.createElement('tfoot');
+    const tot = document.createElement('tr');
+    const totL = document.createElement('td'); totL.colSpan = 2; totL.textContent = 'Total shots';
+    const totV = document.createElement('td'); totV.textContent = String(total);
+    tot.append(totL, totV); tfoot.appendChild(tot); table.appendChild(tfoot);
+    rp.appendChild(table);
+  }
+}
+
+async function recountRifle(reset) {
+  const r = rifleBy(state.rifleId);
+  if (!r) return;
+  if (reset) {
+    const sure = await askYes('Reset and recount all entries',
+      'The cached entries for this rifle are cleared and every entry in the logbook is scanned again.', 'Count');
+    if (!sure) return;
+  }
+  if (state.rifleDirty.size > 0) await saveRiflesDialog();
+  try {
+    const res = await api('/api/rifle-count/' + encodeURIComponent(r.id), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reset: !!reset }),
+    });
+    state.rifles = res.rifles || res;
+    state.rifleTab = 'report';
+    renderRiflesDialog();
+    setHint(reset ? 'rifle shot count reset and recounted' : 'rifle shot count updated');
+  } catch (err) { setHint('could not count shots: ' + err.message); }
+}
+
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function rifleValueText(r, key, quantity) {
+  const base = r[key];
+  if (base == null) return '';
+  const u = rifleUnit(r, quantity, key);
+  return `${trim(base * u.factor + (u.offset || 0), u.decimals)} ${u.id}`;
+}
+
+// printRifleReport renders the rifle's information and its cached shoot history into the dedicated
+// print sheet and prints that sheet (native Wails print in the window, window.print in a browser).
+async function printRifleReport(r) {
+  const pane = el('rifle-print-pane');
+  if (!pane) return;
+  const num = (key, quantity) => rifleValueText(r, key, quantity);
+  const addRows = [];
+  const add = (label, v) => { if (v !== undefined && v !== null && String(v).trim() !== '') addRows.push([label, String(v)]); };
+  add('name', r.name);
+  add('make', r.make);
+  add('model', r.model);
+  add('caliber', r.caliber);
+  add('bullet diameter', num('bulletDiameter_mm', 'diameter'));
+  if (r.zeroRange_m != null) {
+    const zu = r.zeroRangeUnit === 'yd' ? 'yd' : 'm';
+    const zf = zu === 'yd' ? 1 / 0.9144 : 1;
+    add('zero range', `${trim(r.zeroRange_m * zf, 2)} ${zu}`);
+  }
+  add('action make', r.actionMake);
+  add('action model', r.actionModel);
+  add('picatinny rail make', r.picatinnyRailMake);
+  add('picatinny angle', r.picatinnyAngle_moa != null ? `${trim(r.picatinnyAngle_moa, 2)} MOA` : '');
+  add('action serial number', r.actionSerialNumber);
+  add('barrel make', r.barrelMake);
+  add('barrel length', num('barrelLength_mm', 'length'));
+  add('barrel twist rate', num('twistRate_mm', 'length'));
+  add('barrel twist direction', r.barrelTwistDirection);
+  add('barrel grooves', r.barrelGrooves != null ? r.barrelGrooves : '');
+  add('barrel contour', r.barrelContour);
+  add('barrel serial number', r.barrelSerialNumber);
+  add('chassis make', r.chassisMake);
+  add('chassis model', r.chassisModel);
+  add('trigger make', r.triggerMake);
+  add('trigger model', r.triggerModel);
+  add('trigger weight', r.triggerWeight);
+  add('scope make', r.scopeMake);
+  add('scope model', r.scopeModel);
+  add('scope reticle', r.scopeReticle);
+  add('scope tube diam', num('scopeTubeDiam_mm', 'diameter'));
+  add('scope sight height', num('scopeHeight_mm', 'length'));
+  add('scope units', r.scopeUnits);
+  add('scope mount make', r.scopeMountMake);
+  add('scope mount model', r.scopeMountModel);
+  add('scope mount height', num('scopeMountHeight_mm', 'length'));
+  add('scope mount tube diam', num('scopeMountTubeDiam_mm', 'diameter'));
+  add('scope mount cant', r.scopeMountCant_moa != null ? `${trim(r.scopeMountCant_moa, 2)} MOA` : '');
+  add('suppressor make', r.suppressorMake);
+  add('suppressor model', r.suppressorModel);
+  add('brake make', r.brakeMake);
+  add('brake model', r.brakeModel);
+  add('gun license number', r.gunLicenseNumber);
+  add('gun license issue date', r.gunLicenseIssueDate ? fmtDate(r.gunLicenseIssueDate) : '');
+  add('created', r.created_at ? fmtStamp(r.created_at) : '');
+  add('modified', r.modified_at ? fmtStamp(r.modified_at) : '');
+  add('notes', r.notes);
+
+  const rows = Array.isArray(r.shotUsage) ? [...r.shotUsage] : [];
+  // newest entry at the top, oldest at the bottom
+  rows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.dir || '').localeCompare(a.dir || ''));
+  const total = rows.reduce((n, u) => n + (u.shots || 0), 0);
+  const photo = r.photo
+    ? `<img class="rdoc-photo" alt="rifle photo" src="/rifle-photo/${encodeURIComponent(r.photo.split('/').pop())}?t=${Date.now()}">`
+    : '';
+  const infoHtml = addRows.map(([k, v]) => `<tr><td class="l">${escHtml(k)}</td><td class="l">${escHtml(v)}</td></tr>`).join('');
+  const usageHtml = rows.length
+    ? rows.map((u) => `<tr><td class="l">${escHtml(fmtDate(u.date))}</td><td class="l">${escHtml(u.location || '')}</td><td>${u.shots || 0}</td></tr>`).join('')
+    : '<tr><td class="l" colspan="3">no entries counted yet</td></tr>';
+  pane.innerHTML = `<h1>Shotlog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
+    + `<div class="rdoc-summary"><b>Total shots: ${total}</b> · <b>Entries: ${rows.length}</b></div>`
+    + photo
+    + `<h2>Rifle</h2><table>${infoHtml}</table>`
+    + `<h2>Shoot history</h2><table><thead><tr><th class="l">date</th><th class="l">location</th><th>shots</th></tr></thead>`
+    + `<tbody>${usageHtml}</tbody></table>`
+    + `<div class="rdoc-note">${r.shotCountUpdatedAt ? 'counts updated ' + escHtml(fmtStamp(r.shotCountUpdatedAt)) : 'counts not counted yet'}</div>`;
+
+  // the paper and orientation follow Preferences ▸ Report
+  let st = document.getElementById('rifle-print-style');
+  if (!st) { st = document.createElement('style'); st.id = 'rifle-print-style'; document.head.appendChild(st); }
+  const rep = state.cfg?.report || {};
+  const pageSize = rep.pageSize || 'A4';
+  const orientation = rep.orientation === 'landscape' ? 'landscape' : 'portrait';
+  st.textContent = `@page { size: ${pageSize} ${orientation}; margin: 12mm; }`;
+
+  // wait for the photo so it is in the printed page
+  if (r.photo) {
+    const url = `/rifle-photo/${encodeURIComponent(r.photo.split('/').pop())}`;
+    await new Promise((resolve) => {
+      const img = new Image(); img.onload = resolve; img.onerror = resolve; img.src = url;
+      setTimeout(resolve, 800);
+    });
+  }
+  document.body.classList.add('printing-rifle');
+  const native = napi();
+  try {
+    if (native?.Print) await native.Print();
+    else window.print();
+  } catch (err) { setHint('could not print: ' + err.message); }
+}
+
+function renderRiflesDialog() {
+  renderRifleList();
+  renderRifleForm();
+}
+
+async function openRiflesDialog(selectId = '') {
+  const dlg = el('rifles-dialog');
+  if (!dlg) return;
+  if (!dlg.open) {
+    await loadRifles();
+    state.rifleDirty = new Set();
+    if (selectId && rifleBy(selectId)) state.rifleId = selectId;
+    else if (!rifleBy(state.rifleId)) state.rifleId = (state.rifles[0] || {}).id || null;
+    state.rifleTab = 'rifle';
+    dlg.showModal();
+  } else if (selectId && rifleBy(selectId)) {
+    state.rifleId = selectId;
+  }
+  renderRiflesDialog();
+}
+
+async function requestCloseRifles() {
+  if (state.rifleDirty.size > 0) {
+    const ok = await askYes('Discard unsaved rifle changes',
+      `${state.rifleDirty.size} rifle(s) have changes that were not saved.`, 'Discard');
+    if (!ok) return;
+  }
+  el('rifles-dialog').close();
+}
+
+async function saveRiflesDialog() {
+  const hint = el('rifle-hint');
+  const ids = state.rifleDirty.size ? [...state.rifleDirty] : (state.rifleId ? [state.rifleId] : []);
+  if (!ids.length) { hint.textContent = 'no rifle selected'; return; }
+  try {
+    let list = null;
+    for (const id of ids) {
+      const r = rifleBy(id);
+      if (!r) continue;
+      list = await api('/api/rifles/' + encodeURIComponent(r.id), {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r),
+      });
+    }
+    if (list) state.rifles = list;
+    state.rifleDirty.clear();
+    hint.textContent = 'saved';
+    renderRiflesDialog();
+    renderResults();
+    setHint('rifle saved');
+  } catch (err) {
+    hint.textContent = 'could not save: ' + err.message;
+  }
+}
+
+async function deleteSelectedRifle() {
+  const r = rifleBy(state.rifleId);
+  if (!r) { el('rifle-hint').textContent = 'no rifle selected'; return; }
+  const sure = await askYes('Delete the rifle',
+    `"${r.name || 'This rifle'}" leaves rifles.json. Targets that used it keep the values already copied into their entries.`, 'Delete');
+  if (!sure) return;
+  try {
+    const list = await api('/api/rifles/' + encodeURIComponent(r.id), { method: 'DELETE' });
+    state.rifles = list;
+    state.rifleDirty.delete(r.id);
+    if (state.rifleId === r.id) state.rifleId = (state.rifles[0] || {}).id || null;
+    renderRiflesDialog();
+    renderResults();
+    el('rifle-hint').textContent = 'deleted';
+    setHint('rifle deleted');
+  } catch (err) { el('rifle-hint').textContent = 'could not delete: ' + err.message; }
+}
+
+el('rifle-new').onclick = () => {
+  const now = new Date().toISOString();
+  const r = { id: newId('R'), name: 'New rifle', created_at: now, modified_at: now };
+  state.rifles.push(r);
+  state.rifleDirty.add(r.id);
+  state.rifleId = r.id;
+  state.rifleTab = 'rifle';
+  el('rifle-hint').textContent = '';
+  renderRiflesDialog();
+};
+el('rifle-del').onclick = () => deleteSelectedRifle();
+el('rifle-save').onclick = () => saveRiflesDialog();
+el('rifle-close').onclick = () => requestCloseRifles();
+// the little tab in the bottom-right corner resizes the dialog
+{
+  const dlg = el('rifles-dialog');
+  const handle = el('rifles-resize');
+  let rz = null;
+  const onMove = (ev) => {
+    if (!rz) return;
+    const r = dlg.getBoundingClientRect();
+    const maxW = Math.max(640, window.innerWidth - r.left - 12);
+    const maxH = Math.max(420, window.innerHeight - r.top - 12);
+    const w = Math.max(640, Math.min(maxW, rz.w + ev.clientX - rz.sx));
+    const h = Math.max(420, Math.min(maxH, rz.h + ev.clientY - rz.sy));
+    dlg.style.width = Math.round(w) + 'px';
+    dlg.style.height = Math.round(h) + 'px';
+    dlg.style.maxHeight = 'none';
+    dlg.style.maxWidth = 'none';
+  };
+  const onUp = () => {
+    rz = null;
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+  };
+  handle.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const r = dlg.getBoundingClientRect();
+    rz = { sx: ev.clientX, sy: ev.clientY, w: r.width, h: r.height };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+}
+el('btn-rifles').onclick = () => openRiflesDialog();
+el('rifles-dialog').addEventListener('cancel', (ev) => { ev.preventDefault(); requestCloseRifles(); });
+el('rifles-dialog').addEventListener('close', async () => {
+  hideHint();
+  state.rifleDirty = new Set();
+  await loadRifles();
+  renderResults();
+});
+async function uploadRiflePhoto(mode) {
+  const r = rifleBy(state.rifleId);
+  if (!r) return;
+  const native = napi();
+  if (native) {
+    try {
+      let paths = [];
+      if (mode === 'extra' && typeof native.PickFiles === 'function') {
+        paths = await native.PickFiles('photo') || [];
+      } else {
+        const path = await native.PickFile('photo');
+        if (path) paths = [path];
+      }
+      if (mode !== 'extra') paths = paths.slice(0, 1);
+      if (!paths.length) return;
+      const photos = [];
+      for (const path of paths) {
+        const res = await api('/api/rifle-photo-path', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) });
+        photos.push(res.photo);
+      }
+      applyRiflePhotos(mode, photos);
+    } catch (err) { setHint('could not upload rifle photo: ' + err.message); }
+  } else {
+    state.riflePhotoMode = mode;
+    el('rifle-photo-file').multiple = mode === 'extra';
+    el('rifle-photo-file').click();
+  }
+}
+
+function applyRiflePhotos(mode, photos) {
+  const r = rifleBy(state.rifleId);
+  if (!r || !photos || !photos.length) return;
+  if (mode === 'extra') {
+    const added = [...photos];
+    // with no primary photo yet, the first uploaded one becomes the primary; the rest are extras
+    if (!r.photo && added.length) r.photo = added.shift();
+    if (added.length) {
+      r.photos = Array.isArray(r.photos) ? r.photos : [];
+      r.photos.push(...added);
+    }
+    setHint(photos.length === 1 ? 'rifle photo: ' + photos[0] : `rifle photos: added ${photos.length}`);
+  } else {
+    r.photo = photos[0];
+    setHint('rifle photo: ' + r.photo);
+  }
+  markRifleDirty(r);
+  renderRifleForm();
+}
+
+function setPrimaryRiflePhoto(photo) {
+  const r = rifleBy(state.rifleId);
+  if (!r || r.photo === photo) return;
+  const list = Array.isArray(r.photos) ? [...r.photos] : [];
+  const idx = list.indexOf(photo);
+  if (idx >= 0) list.splice(idx, 1);
+  if (r.photo) list.unshift(r.photo);
+  r.photo = photo;
+  if (list.length) r.photos = list; else delete r.photos;
+  markRifleDirty(r);
+  renderRifleForm();
+  setHint('primary photo set: ' + photo);
+}
+
+function removeRiflePhoto(photo) {
+  const r = rifleBy(state.rifleId);
+  if (!r) return;
+  const list = Array.isArray(r.photos) ? [...r.photos] : [];
+  if (r.photo === photo) {
+    // removing the primary promotes the first remaining photo, if there is one
+    if (list.length) {
+      r.photo = list.shift();
+      if (list.length) r.photos = list; else delete r.photos;
+    } else {
+      delete r.photo;
+    }
+  } else {
+    const idx = list.indexOf(photo);
+    if (idx >= 0) list.splice(idx, 1);
+    if (list.length) r.photos = list; else delete r.photos;
+  }
+  markRifleDirty(r);
+  renderRifleForm();
+}
+
+el('rifle-photo-file').onchange = async (ev) => {
+  const files = [...(ev.target.files || [])];
+  if (!files.length) return;
+  const mode = state.riflePhotoMode || 'primary';
+  const use = mode === 'extra' ? files : files.slice(0, 1);
+  try {
+    const photos = [];
+    for (const file of use) {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api('/api/rifle-photo', { method: 'POST', body: fd });
+      photos.push(res.photo);
+    }
+    applyRiflePhotos(mode, photos);
+  } catch (err) { setHint('could not upload rifle photo: ' + err.message); }
+  ev.target.value = '';
+  state.riflePhotoMode = 'primary';
+};
+
 // ---------- start ----------
 document.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggle', () => requestAnimationFrame(fitSidebar)));
 
 (async () => {
   await loadConfig();
+  await loadRifles();
   await loadEntries();
   setModeCursor();
 })().catch(err => { setHint('error: ' + err.message); console.error(err); });

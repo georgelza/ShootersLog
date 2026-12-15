@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   magnetospeed.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   The MagnetoSpeed CSV reader: one series per string in the file.
 //

@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   config.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 14:04
+//   Revised               :   15 Dec 2026 @ 21:01
 //
 //   config.json: the logbook root, the chosen units, the load folders and the programs to launch.
 //
@@ -107,7 +107,10 @@ type Config struct {
 	ZoomStep             float64 `json:"zoomStep"` // one wheel notch multiplies the view by this
 	StatisticsConvention string  `json:"statisticsConvention"`
 	GroupBasis           string  `json:"groupBasis"`
-	Listen               string  `json:"listen"`
+	// DateFormat is how dates are shown: "dd/mm/yyyy" or "mm/dd/yyyy". TimeFormat is "24h" or "12h".
+	DateFormat string `json:"dateFormat"`
+	TimeFormat string `json:"timeFormat"`
+	Listen     string `json:"listen"`
 }
 
 // catalytic: the unit tables, in the order the UI shows them.
@@ -199,6 +202,8 @@ func Default() *Config {
 		ZoomStep:             1.15,
 		StatisticsConvention: "sample",
 		GroupBasis:           "centre",
+		DateFormat:           "dd/mm/yyyy",
+		TimeFormat:           "24h",
 		Listen:               "127.0.0.1:0",
 	}
 	for _, q := range quantities {
@@ -255,6 +260,12 @@ func Load(root string) (*Config, error) {
 	}
 	if c.ZoomStep < 1.01 || c.ZoomStep > 3 {
 		c.ZoomStep = 1.15 // a wheel notch that doubles the view is not a zoom, it is a jump
+	}
+	if c.DateFormat != "mm/dd/yyyy" {
+		c.DateFormat = "dd/mm/yyyy"
+	}
+	if c.TimeFormat != "12h" {
+		c.TimeFormat = "24h"
 	}
 	return c, nil
 }

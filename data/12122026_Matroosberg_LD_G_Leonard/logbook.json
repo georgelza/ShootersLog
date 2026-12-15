@@ -1,0 +1,677 @@
+{
+  "app": "logbook 0.4.4",
+  "entry": {
+    "conditions": {
+      "pressure": 1008,
+      "temperature": 68,
+      "wind": 20,
+      "windDirection_deg": 90
+    },
+    "datasets": [
+      {
+        "file": "chrono/Rifle_session_started_at_07-44_2026-12-12_07-44-14.csv",
+        "files": [
+          "chrono/Rifle_session_started_at_07-44_2026-12-12_07-44-14.csv",
+          "chrono/Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx",
+          "chrono/Rifle_session_started_at_07-44-12-12-2026_07-44-14.fit"
+        ],
+        "format": "garmin-xero/csv",
+        "id": "48898c14-1318-4b53-b953-ac87868d8094",
+        "importedAt": "2026-12-14T12:47:48.246564+02:00",
+        "name": "Rifle session started at 07:44",
+        "shots": [
+          {
+            "deltaAvg": 8.400000000000002,
+            "energy": 5926.280252156551,
+            "n": 1,
+            "powerFactor": 701.6,
+            "time": "07:50:55",
+            "velocity": 2806.3
+          },
+          {
+            "deltaAvg": -16.9,
+            "energy": 5819.98412500737,
+            "n": 2,
+            "powerFactor": 695.3,
+            "time": "07:59:18",
+            "velocity": 2781.0000000000005
+          },
+          {
+            "deltaAvg": -21,
+            "energy": 5802.900818858394,
+            "n": 3,
+            "powerFactor": 694.2,
+            "time": "08:04:24",
+            "velocity": 2777.0000000000005
+          },
+          {
+            "deltaAvg": -7.6,
+            "energy": 5859.031681919313,
+            "n": 4,
+            "powerFactor": 697.6,
+            "time": "08:10:43",
+            "velocity": 2790.4000000000005
+          },
+          {
+            "deltaAvg": 5.3,
+            "energy": 5913.264399852569,
+            "n": 5,
+            "powerFactor": 700.8,
+            "time": "08:11:30",
+            "velocity": 2803.3
+          },
+          {
+            "deltaAvg": 36.1,
+            "energy": 6044.100831866549,
+            "n": 6,
+            "powerFactor": 708.5,
+            "time": "08:12:03",
+            "velocity": 2834.1000000000004
+          },
+          {
+            "deltaAvg": -27.200000000000003,
+            "energy": 5777.140277840097,
+            "n": 7,
+            "powerFactor": 692.7,
+            "time": "08:30:24",
+            "velocity": 2770.8000000000006
+          },
+          {
+            "deltaAvg": 2.6000000000000005,
+            "energy": 5902.146692676251,
+            "n": 8,
+            "powerFactor": 700.2,
+            "time": "08:30:56",
+            "velocity": 2800.6
+          },
+          {
+            "deltaAvg": 29.1,
+            "energy": 6014.137255208426,
+            "n": 9,
+            "powerFactor": 706.8,
+            "time": "08:31:30",
+            "velocity": 2827.1000000000004
+          },
+          {
+            "deltaAvg": -37.800000000000004,
+            "energy": 5732.940612724493,
+            "n": 10,
+            "powerFactor": 690,
+            "time": "08:50:35",
+            "velocity": 2760.2
+          },
+          {
+            "deltaAvg": 11.2,
+            "energy": 5938.4826136915335,
+            "n": 11,
+            "powerFactor": 702.3,
+            "time": "08:50:58",
+            "velocity": 2809.2
+          },
+          {
+            "deltaAvg": 3.5,
+            "energy": 5905.9429829315795,
+            "n": 12,
+            "powerFactor": 700.4,
+            "time": "08:51:20",
+            "velocity": 2801.5
+          },
+          {
+            "deltaAvg": 8.1,
+            "energy": 5925.331179592719,
+            "n": 13,
+            "powerFactor": 701.5,
+            "time": "09:02:14",
+            "velocity": 2806.1000000000004
+          },
+          {
+            "deltaAvg": -13.200000000000001,
+            "energy": 5835.57603141318,
+            "n": 14,
+            "powerFactor": 696.2,
+            "time": "09:02:51",
+            "velocity": 2784.8000000000006
+          },
+          {
+            "deltaAvg": -9.8,
+            "energy": 5849.81211987066,
+            "n": 15,
+            "powerFactor": 697,
+            "time": "09:03:20",
+            "velocity": 2788.1000000000004
+          },
+          {
+            "deltaAvg": 11.000000000000002,
+            "energy": 5937.262377538036,
+            "n": 16,
+            "powerFactor": 702.2,
+            "time": "09:07:16",
+            "velocity": 2808.9
+          },
+          {
+            "deltaAvg": 9.700000000000001,
+            "energy": 5931.83910574471,
+            "n": 17,
+            "powerFactor": 701.9,
+            "time": "09:08:47",
+            "velocity": 2807.6
+          },
+          {
+            "deltaAvg": -2.2,
+            "energy": 5881.809423451281,
+            "n": 18,
+            "powerFactor": 698.9,
+            "time": "09:11:45",
+            "velocity": 2795.8000000000006
+          },
+          {
+            "deltaAvg": 6.7,
+            "energy": 5919.229998825228,
+            "n": 19,
+            "powerFactor": 701.2,
+            "time": "09:12:59",
+            "velocity": 2804.7000000000003
+          },
+          {
+            "deltaAvg": 4,
+            "energy": 5907.976709854077,
+            "n": 20,
+            "powerFactor": 700.5,
+            "time": "09:14:35",
+            "velocity": 2802.0000000000005
+          }
+        ],
+        "summary": {
+          "average": 2798.0000000000005,
+          "averageEnergy": 5891.3001490896,
+          "averagePowerFactor": 699.5,
+          "count": 20,
+          "projectileWeight_gr": 250,
+          "sd": 17.300000000000004,
+          "sdConvention": "population",
+          "spread": 73.9,
+          "units": {
+            "average": "fps",
+            "averageEnergy": "J",
+            "projectileWeight": "gr",
+            "sd": "fps",
+            "spread": "fps"
+          }
+        }
+      }
+    ],
+    "date": "2026-12-12",
+    "folder": "12122026_Matroosberg_LD_G_Leonard",
+    "id": "12122026_Matroosberg_GLeonard",
+    "location": {
+      "latitude": -33.442405,
+      "longitude": 19.833824,
+      "name": "Matroosberg LD"
+    },
+    "shooter": "G Leonard",
+    "shotPlaces": [
+      {
+        "distance": 50,
+        "id": "P-9db244d7",
+        "label": "page1 50 m",
+        "photo": "source_artefacts/P-9db244d7.jpg",
+        "photoOriginalName": "logbook-3474732318.jpg",
+        "photoSource": "source_artefacts/P-9db244d7.jpg",
+        "pxPerMm": 8.326239280492647,
+        "reference": {
+          "from": {
+            "x": 110.85637970507862,
+            "y": 386.9654735235469
+          },
+          "length": 20,
+          "preset": "custom",
+          "to": {
+            "x": 277.36262031953913,
+            "y": 389.450641293912
+          }
+        },
+        "targets": [
+          {
+            "aim": {
+              "x": 748.7149969907534,
+              "y": 1015.0233353394977
+            },
+            "bulletDiameter": 6.5,
+            "caliber": "6.5CM",
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "firstShot": 1,
+            "gun": {
+              "name": "Tika T3X"
+            },
+            "id": "T-a14c42ad",
+            "impacts": [
+              {
+                "n": 1,
+                "x": -11.646466406024825,
+                "y": -31.424037749780343
+              },
+              {
+                "n": 2,
+                "x": -13.829378884926015,
+                "y": -35.78986270758275
+              },
+              {
+                "n": 3,
+                "x": -10.555010166574224,
+                "y": -34.69840646813214
+              },
+              {
+                "n": 4,
+                "x": -12.331066956907543,
+                "y": -32.801885915557506
+              },
+              {
+                "n": 5,
+                "x": -11.667079553637768,
+                "y": -34.793848125366814
+              }
+            ],
+            "label": "Target 1",
+            "load": {
+              "brassMake": "Lapua",
+              "bulletMake": "Hornady",
+              "bulletModel": "ELDM",
+              "charge_gr": 42.5,
+              "coal": 72.1,
+              "headspace_mm": 55.8292,
+              "primerMake": "CCI",
+              "primerModel": "400",
+              "projectileMass_gr": 147,
+              "propellant": "Vihtavuori N555",
+              "source": "manual"
+            },
+            "outputs": [
+              "output_artefacts/50m_t1_6.5CM_VV_N555_42.5_overlay.png"
+            ],
+            "panel": {
+              "scale": 1,
+              "x": 0.6398666383812767,
+              "y": 0.7074104236246362
+            },
+            "panelChrono": {
+              "scale": 1,
+              "x": 0.05496141708708226,
+              "y": 0.7108426426002714
+            }
+          }
+        ]
+      },
+      {
+        "distance": 50,
+        "id": "P-eea79792",
+        "label": "page2 50 m",
+        "photo": "source_artefacts/P-eea79792.jpg",
+        "photoOriginalName": "logbook-999241294.jpg",
+        "photoSource": "source_artefacts/P-eea79792.jpg",
+        "pxPerMm": 8.279695025713261,
+        "reference": {
+          "from": {
+            "x": 98.8466529782478,
+            "y": 388.6309701982197
+          },
+          "length": 20,
+          "preset": "custom",
+          "to": {
+            "x": 264.3287548458998,
+            "y": 394.7148710021775
+          }
+        },
+        "targets": [
+          {
+            "aim": {
+              "x": 747.3904786801487,
+              "y": 1000.6713910763738
+            },
+            "bulletDiameter": 6.5,
+            "caliber": "6.5CM",
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "firstShot": 1,
+            "gun": {
+              "name": "Tika T3X"
+            },
+            "id": "T-39ef6dda",
+            "impacts": [
+              {
+                "n": 1,
+                "x": -9.25845093228715,
+                "y": -51.72975758992183
+              },
+              {
+                "n": 2,
+                "x": -8.376693700640763,
+                "y": -57.902058211446594
+              },
+              {
+                "n": 3,
+                "x": -17.04730647849697,
+                "y": -54.66894836207649
+              },
+              {
+                "n": 4,
+                "x": -20.28041632786709,
+                "y": -57.902058211446594
+              },
+              {
+                "n": 5,
+                "x": -18.5169018645743,
+                "y": -59.51861313613166
+              }
+            ],
+            "label": "Target 1",
+            "load": {
+              "brassMake": "Lapua",
+              "bulletMake": "Hornady",
+              "bulletModel": "ELDM",
+              "charge_gr": 42.5,
+              "coal": 72.1,
+              "headspace_mm": 0.050800000000000005,
+              "path": "../loads/300prc_1.csrload",
+              "primerMake": "CCI",
+              "primerModel": "400",
+              "projectileMass_gr": 147,
+              "propellant": "Vihtavuori N555",
+              "source": "chambersim",
+              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
+            },
+            "outputs": [
+              "output_artefacts/50m_t1_6.5CM_VVN555_42.5_overlay.png"
+            ],
+            "panel": {
+              "scale": 1,
+              "x": 0.6457488587836041,
+              "y": 0.7053217730140017
+            },
+            "panelChrono": {
+              "scale": 1,
+              "x": 0.03927804954683442,
+              "y": 0.716150304132795
+            }
+          }
+        ]
+      },
+      {
+        "distance": 25,
+        "id": "P-d4044647",
+        "label": "Matroos 25 m",
+        "photo": "source_artefacts/P-d4044647.jpg",
+        "photoOriginalName": "IMG_0539.HEIC",
+        "photoSource": "source_artefacts/P-d4044647.heic",
+        "pxPerMm": 13.031458326774052,
+        "reference": {
+          "from": {
+            "x": 4090.285714285714,
+            "y": 396.85714285714283
+          },
+          "length": 50,
+          "preset": "custom",
+          "to": {
+            "x": 4741.714285714285,
+            "y": 383.1428571428571
+          }
+        },
+        "targets": [
+          {
+            "aim": {
+              "x": 4420.690141831009,
+              "y": 707.7051147117744
+            },
+            "bulletDiameter": 7.8232,
+            "caliber": "300PRC",
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "firstShot": 1,
+            "gun": {
+              "name": "Emirates"
+            },
+            "id": "T-40a1d3bf",
+            "impacts": [
+              {
+                "n": 1,
+                "x": -9.351114880309897,
+                "y": -5.603053549287705
+              },
+              {
+                "n": 2,
+                "x": -10.83845539634118,
+                "y": -6.831726149487479
+              },
+              {
+                "n": 3,
+                "x": -11.144697720301725,
+                "y": -7.727956334326299
+              }
+            ],
+            "label": "Target 1",
+            "load": {
+              "brassMake": "Lapua",
+              "bulletMake": "Hornady",
+              "bulletModel": "A-Tip Match 3092",
+              "charge_gr": 72.5000002207978,
+              "coal": 93.98,
+              "path": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads/300prc_1.csrload",
+              "primerMake": "CCI",
+              "primerModel": "250",
+              "projectileMass_gr": 250,
+              "propellant": "Vihtavuori N568",
+              "source": "chambersim",
+              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
+            },
+            "number": {
+              "x": 0.8163265306122449,
+              "y": 0.1094437775110044
+            },
+            "panel": {
+              "scale": 1,
+              "x": 0.12552152779594117,
+              "y": 0.06934237329400382
+            },
+            "panelChrono": {
+              "scale": 1,
+              "x": 0.42481112939313465,
+              "y": 0.06912928850677119
+            }
+          },
+          {
+            "aim": {
+              "x": 4437.51178534781,
+              "y": 1397.392498900572
+            },
+            "bulletDiameter": 7.8232,
+            "caliber": "300PRC",
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "firstShot": 4,
+            "gun": {
+              "name": "Emirates"
+            },
+            "id": "T-ebc1291f",
+            "impacts": [
+              {
+                "n": 1,
+                "x": -9.60965284812193,
+                "y": -5.019967905735322
+              },
+              {
+                "n": 2,
+                "x": -10.900501738168137,
+                "y": -6.167389141331974
+              },
+              {
+                "n": 3,
+                "x": -13.912482481609398,
+                "y": -7.458238031378197
+              }
+            ],
+            "label": "Target 2",
+            "load": {
+              "brassMake": "Lapua",
+              "bulletMake": "Hornady",
+              "bulletModel": "A-Tip Match",
+              "charge_gr": 72.5000002207978,
+              "coal": 93.98,
+              "path": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads/300prc_1.csrload",
+              "primerMake": "CCI",
+              "primerModel": "250",
+              "projectileMass_gr": 250,
+              "propellant": "Vihtavuori N568",
+              "source": "manual",
+              "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
+            },
+            "number": {
+              "x": 0.8204465838794917,
+              "y": 0.26675243563199896
+            },
+            "panel": {
+              "scale": 1,
+              "x": 0.11951571639265303,
+              "y": 0.18678935184719458
+            },
+            "panelChrono": {
+              "scale": 1,
+              "x": 0.4178043494226318,
+              "y": 0.1866537524371374
+            }
+          },
+          {
+            "aim": {
+              "x": 4467.260245215351,
+              "y": 2098.9430330884716
+            },
+            "bulletDiameter": 7.8232,
+            "caliber": "300PRC",
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "firstShot": 7,
+            "gun": {
+              "name": "Emirates"
+            },
+            "id": "T-47b8e581",
+            "impacts": [
+              {
+                "n": 1,
+                "x": -12.047922973764772,
+                "y": -5.019967905735322
+              },
+              {
+                "n": 2,
+                "x": -11.474212355966419,
+                "y": -6.023961486882386
+              },
+              {
+                "n": 3,
+                "x": -8.462231612525226,
+                "y": -9.179369884773148
+              }
+            ],
+            "label": "Target 3",
+            "load": {
+              "brassMake": "Lapua",
+              "bulletMake": "Hornady",
+              "bulletModel": "A-Tip Match",
+              "charge_gr": 72.5,
+              "coal": 93.98,
+              "primerMake": "CCI",
+              "primerModel": "250",
+              "projectileMass_gr": 250,
+              "propellant": "Vihtavuori N568",
+              "source": "manual"
+            },
+            "number": {
+              "x": 0.8271013834660728,
+              "y": 0.4315259847812225
+            },
+            "panel": {
+              "scale": 1,
+              "x": 0.12752346493037056,
+              "y": 0.2535205896615075
+            },
+            "panelChrono": {
+              "scale": 1,
+              "x": 0.42681306652756407,
+              "y": 0.25471961500773654
+            }
+          },
+          {
+            "aim": {
+              "x": 4489.689103237751,
+              "y": 2811.059275299669
+            },
+            "bulletDiameter": 7.8232,
+            "caliber": "300PRC",
+            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "firstShot": 10,
+            "gun": {
+              "name": "Emirates"
+            },
+            "id": "T-7b02b6fd",
+            "impacts": [
+              {
+                "n": 1,
+                "x": -11.187357047067277,
+                "y": -6.597672104680703
+              },
+              {
+                "n": 2,
+                "x": -11.76106766486563,
+                "y": -12.908488900462265
+              },
+              {
+                "n": 3,
+                "x": -13.051916554911836,
+                "y": -12.191350628214376
+              }
+            ],
+            "label": "Target 4",
+            "load": {
+              "brassMake": "Lapua",
+              "bulletMake": "Hornady",
+              "bulletModel": "A-Tip Match",
+              "charge_gr": 72.5,
+              "coal": 93.98,
+              "primerMake": "CCI",
+              "primerModel": "250",
+              "projectileMass_gr": 250,
+              "propellant": "Vihtavuori N568",
+              "source": "manual"
+            },
+            "number": {
+              "x": 0.8298275240762368,
+              "y": 0.5961522918199842
+            },
+            "panel": {
+              "scale": 1,
+              "x": 0.11951571639265303,
+              "y": 0.519110916162473
+            },
+            "panelChrono": {
+              "scale": 1,
+              "x": 0.42381016082591993,
+              "y": 0.520309941508702
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "format": 1,
+  "units": {
+    "angular": "moa",
+    "atz": "moa",
+    "charge": "gr",
+    "coal": "mm",
+    "diameter": "mm",
+    "direction": "deg",
+    "distance": "m",
+    "energy": "J",
+    "headspace": "in",
+    "length": "mm",
+    "mass": "gr",
+    "pressure": "hPa",
+    "temperature": "F",
+    "velocity": "fps",
+    "volume": "ml",
+    "wind": "km/h"
+  }
+}

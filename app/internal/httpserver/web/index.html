@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logbook</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="titlebar">
+  <span class="brand">Logbook</span>
+  <nav id="tabs" class="tabs" aria-label="Views">
+    <button id="tab-logbook" class="tab active" data-tab="logbook" title="The entry, its pages and its targets">Logbook</button>
+  </nav>
+  <button id="btn-print" class="mini" title="Print the report" hidden>Print</button>
+  <span id="entry-label" class="entry-label">no entry</span>
+  <span class="spacer"></span>
+  <input type="file" id="photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
+  <input type="file" id="chrono-file" accept=".fit,.csv,.xlsx,.CSV,.FIT,.XLSX" hidden>
+  <input type="file" id="page-photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
+  <button id="btn-report" title="The report of this entry">Report</button>
+  <button id="btn-settings" title="Preferences">Preferences…</button>
+</header>
+
+<main>
+  <aside class="panel">
+    <details class="fold" open>
+      <summary>Entry <button id="btn-new-entry" class="mini" title="New entry">+</button></summary>
+      <ul id="entries" class="list"></ul>
+    </details>
+
+    <details class="fold" open>
+      <summary>Target Page <button id="btn-add-place" class="mini" title="New target page">+</button></summary>
+      <ul id="places" class="list"></ul>
+    </details>
+
+    <details class="fold" open>
+      <summary>Targets <span id="targets-page" class="fold-note"></span><button id="btn-add-target" class="mini" title="Add a target to this page">+</button></summary>
+      <ul id="targets" class="list"></ul>
+    </details>
+
+    <details class="fold" open>
+      <summary>Photos <button id="btn-add-photo" class="mini" title="Import a photo into photos/">+</button></summary>
+      <ul id="photos" class="list small"></ul>
+    </details>
+
+    <details class="fold" open>
+      <summary>Chronograph <button id="btn-add-chrono" class="mini" title="Import a chronograph file">+</button></summary>
+      <ul id="chrono-files" class="list small"></ul>
+    </details>
+
+    <details class="fold" open>
+      <summary>Mapping</summary>
+      <ol id="shots" class="list small shots"></ol>
+    </details>
+  </aside>
+
+  <section class="stage">
+    <div class="toolbar">
+      <button data-mode="none" class="mode active">Look</button>
+      <button data-mode="reference" class="mode">Set reference</button>
+      <button data-mode="aim" class="mode">Point of aim</button>
+      <button data-mode="impact" class="mode">Mark impact</button>
+      <span class="sep"></span>
+      <button id="zoom-out" title="Zoom out">−</button>
+      <span id="zoom-level" class="hint">100 %</span>
+      <button id="zoom-in" title="Zoom in">+</button>
+      <button id="zoom-fit">Fit</button>
+      <label class="check" title="Enable the mouse wheel for zoom"><input type="checkbox" id="zoom-enable" checked> wheel</label>
+      <span class="sep"></span>
+      <button id="btn-overlay" title="Show the group card on the page">Overlay</button>
+      <button id="btn-export" class="primary" title="Write the overlay to output_artefacts/">Export</button>
+      <span class="spacer"></span>
+    </div>
+    <div class="canvas-wrap" id="stage">
+      <canvas id="canvas"></canvas>
+      <p id="empty" class="empty">No page yet — add a page, then upload a photo.</p>
+    </div>
+  </section>
+
+  <section class="results">
+    <div class="cards">
+      <div class="card" id="card-entry"></div>
+      <div class="card" id="card-conditions"></div>
+      <div class="card" id="card-page"></div>
+      <div class="card" id="card-load"></div>
+      <div class="card" id="card-group"></div>
+      <div class="card" id="card-chrono"></div>
+    </div>
+    <table id="impacts">
+      <thead><tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Mapping list">velocity</th><th>x</th><th>y</th><th>ign</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+
+<section id="report-view" class="report-view" hidden>
+  <iframe id="report-frame" title="Report"></iframe>
+</section>
+
+<dialog id="photo-view">
+  <form method="dialog">
+    <h2 id="photo-view-title">Photo</h2>
+    <img id="photo-view-img" alt="" style="max-width:80vw;max-height:70vh;display:block;margin:0 auto 10px">
+    <div class="dialog-actions"><button value="close" class="primary">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="loads">
+  <form method="dialog">
+    <h2>Open a load</h2>
+    <p class="hint" id="loads-path">…</p>
+    <ul id="loads-list" class="list small"></ul>
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="rename-entry">
+  <form method="dialog">
+    <h2>Rename the entry</h2>
+    <div class="settings">
+      <label class="rename-row"><span>Date</span><input id="rename-date" type="date"></label>
+      <label class="rename-row"><span>Location</span><input id="rename-location" type="text"></label>
+      <label class="rename-row"><span>Shooter</span><input id="rename-shooter" type="text"></label>
+    </div>
+    <p class="hint" id="rename-preview"></p>
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+      <button id="btn-rename" value="save" class="primary">Rename</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2 id="ask-title">Question</h2>
+    <p id="ask-text" class="hint"></p>
+    <input id="ask-input" type="text" autocomplete="off">
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+      <button id="ask-ok" value="ok" class="primary">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="new-entry">
+  <form method="dialog">
+    <h2>New entry</h2>
+    <div class="settings">
+      <label class="rename-row"><span>Date</span><input id="new-entry-date" type="date"></label>
+      <label class="rename-row"><span>Location</span><input id="new-entry-location" type="text" placeholder="Range or place"></label>
+      <label class="rename-row"><span>Shooter</span><input id="new-entry-shooter" type="text"></label>
+    </div>
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+      <button id="new-entry-create" value="create" class="primary">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="prefs">
+  <h2>Preferences</h2>
+  <div id="prefs-body" class="settings prefs-body"></div>
+  <p class="prefs-error" id="prefs-error"></p>
+  <div class="dialog-actions">
+    <button id="btn-prefs-close">Close</button>
+    <button id="btn-prefs-save" class="primary">Save</button>
+  </div>
+</dialog>
+
+<footer id="status" class="statusbar"><span id="hint"></span></footer>
+
+<script src="app.js"></script>
+</body>
+</html>

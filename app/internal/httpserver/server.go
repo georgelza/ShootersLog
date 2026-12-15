@@ -1,0 +1,879 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+//   Project               :   Shotlog Logbook
+//   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
+//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//
+//   Package               :   httpserver
+//   Version               :   0.21.0
+//   File                  :   server.go
+//   Created               :   14 Dec 2026
+//   Revised               :   15 Dec 2026 @ 08:55
+//
+//   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
+//
+//   Functions/Types:
+//       type TargetView struct
+//       type ShotView struct
+//       type EntryResponse struct
+//       func (Server) entryResponse()
+//       type Server struct
+//       func (Server) Handler()
+//       func (Server) export()
+//       func stats()
+//       func writeJSON()
+//       func derive()
+//       func datasetByID()
+//       func tempFile()
+//       func datasetFiles()
+//       func containsString()
+//
+//   License:
+//       See <project root>/License.md
+//
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Package httpserver is the v0.1 interface: the document as JSON, the photo as a file, one page.
+package httpserver
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"image"
+	_ "image/jpeg"
+	"image/png"
+	"io"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"logbook/internal/config"
+	"logbook/internal/groupmath"
+	"logbook/internal/loadfile"
+	"logbook/internal/model"
+	"logbook/internal/render"
+	"logbook/internal/store"
+)
+
+const (
+	Author    = "George Leonard"
+	Email     = "georgelza@gmail.com"
+	Version   = "0.21.0"
+	Copyright = "Copyright 2026, - G Leonard"
+)
+
+//go:embed web
+var webFS embed.FS
+
+// TargetView is one target's derived numbers.
+type TargetView struct {
+	Group   groupmath.Stats   `json:"group"`
+	Session groupmath.Session `json:"session"`
+	Speeds  []ShotView        `json:"speeds"`
+}
+
+// ShotView is what an impact's partner in the dataset says.
+type ShotView struct {
+	N        int      `json:"n"`
+	Velocity *float64 `json:"velocity_mps,omitempty"`
+	Time     *string  `json:"time,omitempty"`
+	Shot     int      `json:"shot,omitempty"` // 1-based in the dataset, 0 = not mapped
+}
+
+// EntryResponse is the document plus what the app derives from it, and the units this entry uses
+// (config.json overlaid by the entry's own choices).
+type EntryResponse struct {
+	Entry      model.Document                   `json:"document"`
+	Derived    map[string]map[string]TargetView `json:"derived"`
+	Units      map[string]string                `json:"units"`
+	Quantities []config.Quantity                `json:"quantities"`
+}
+
+// entryResponse builds the reply, resolving the units for this entry.
+func (s *Server) entryResponse(doc *model.Document) EntryResponse {
+	merged := config.Default()
+	merged.Units = map[string]string{}
+	for k, v := range s.Config.Units {
+		merged.Units[k] = v
+	}
+	for k, v := range doc.Units {
+		if v != "" {
+			merged.Units[k] = v
+		}
+	}
+	return EntryResponse{Entry: *doc, Derived: derive(doc), Units: merged.Units, Quantities: merged.Quantities()}
+}
+
+// Build is set by main, so the page can say which binary it is talking to (the const Version is the
+// project's own, written into the document).
+var Build = "dev"
+
+// Server serves the logbook.
+type Server struct {
+	Store  *store.Store
+	Config *config.Config
+}
+
+// Handler returns the mux.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	sub, _ := fs.Sub(webFS, "web")
+	static := http.FileServer(http.FS(sub))
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		static.ServeHTTP(w, r)
+	}))
+
+	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			writeJSON(w, map[string]any{"config": s.Config, "quantities": s.Config.Quantities(), "version": Build})
+		case http.MethodPut:
+			var c config.Config
+			if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if err := c.Save(s.Store.Root); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			s.Config = &c
+			writeJSON(w, map[string]any{"config": s.Config, "quantities": s.Config.Quantities()})
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
+	mux.HandleFunc("/api/entry", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Date     string `json:"date"`
+			Location string `json:"location"`
+			Shooter  string `json:"shooter"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if req.Location == "" || req.Shooter == "" {
+			http.Error(w, "location and shooter are required", http.StatusBadRequest)
+			return
+		}
+		if req.Date == "" {
+			req.Date = time.Now().Format("2006-01-02")
+		}
+		dir, doc, err := s.Store.Create(req.Date, req.Location, req.Shooter)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"dir": dir, "document": doc})
+	})
+
+	mux.HandleFunc("/api/entries", func(w http.ResponseWriter, r *http.Request) {
+		list, err := s.Store.Entries()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, list)
+	})
+
+	// rename an entry: date, location, shooter, and the directory follows
+	mux.HandleFunc("/api/entry-rename/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/entry-rename/")
+		var req struct {
+			Date     string `json:"date"`
+			Location string `json:"location"`
+			Shooter  string `json:"shooter"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if r.URL.Query().Get("preview") == "1" {
+			// the directory the rename would produce, for the question the page asks
+			writeJSON(w, map[string]string{"dir": s.Store.FolderFor(dir, req.Date, req.Location, req.Shooter)})
+			return
+		}
+		newDir, err := s.Store.RenameEntry(dir, req.Date, req.Location, req.Shooter)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"dir": newDir})
+	})
+
+	// the chronograph files on disk, and the ability to remove one
+	mux.HandleFunc("/api/chrono-files/", func(w http.ResponseWriter, r *http.Request) {
+		dir := strings.TrimPrefix(r.URL.Path, "/api/chrono-files/")
+		files, err := s.Store.Files(dir, "chrono")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		doc, _ := s.Store.Load(dir)
+		if doc != nil {
+			for i := range files {
+				for _, d := range doc.Entry.Datasets {
+					for _, f := range datasetFiles(d) {
+						if filepath.Base(f) == files[i].Name {
+							files[i].Used++
+							break
+						}
+					}
+				}
+			}
+		}
+		writeJSON(w, files)
+	})
+
+	mux.HandleFunc("/api/chrono-file/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/chrono-file/")
+		name := r.URL.Query().Get("name")
+		doc, err := s.Store.Load(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		if err := s.Store.DeleteFile(dir, "chrono", name); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		// the session loses that file, and goes only when no file is left
+		kept := doc.Entry.Datasets[:0]
+		for _, d := range doc.Entry.Datasets {
+			files := make([]string, 0, len(datasetFiles(d)))
+			for _, f := range datasetFiles(d) {
+				if filepath.Base(f) != name {
+					files = append(files, f)
+				}
+			}
+			if len(files) == 0 {
+				continue
+			}
+			d.Files = files
+			d.File = files[0]
+			kept = append(kept, d)
+		}
+		doc.Entry.Datasets = kept
+		if err := s.Store.Save(dir, doc); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"document": doc, "derived": derive(doc)})
+	})
+
+	// which file of one session the entry reads: the same Garmin session comes as CSV, XLSX and
+	// FIT, and picking one re-reads it, so the figures belong to the file that is named
+	mux.HandleFunc("/api/chrono-primary/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/chrono-primary/")
+		var req struct {
+			Dataset string `json:"dataset"`
+			File    string `json:"file"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		name := filepath.Base(req.File)
+		doc, err := s.Store.Load(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		idx := -1
+		for i := range doc.Entry.Datasets {
+			if doc.Entry.Datasets[i].ID == req.Dataset {
+				idx = i
+			}
+		}
+		if idx < 0 {
+			http.Error(w, "no such dataset", http.StatusBadRequest)
+			return
+		}
+		parsed, err := s.Store.ReadChrono(dir, name)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if len(parsed) == 0 {
+			http.Error(w, "nothing read from "+name, http.StatusBadRequest)
+			return
+		}
+		// the reading that belongs to this session (a workbook can hold several)
+		pick := parsed[0]
+		key := store.SessionKey(doc.Entry.Datasets[idx])
+		for _, d := range parsed {
+			if key != "" && store.SessionKey(d) == key {
+				pick = d
+				break
+			}
+		}
+		ds := &doc.Entry.Datasets[idx]
+		ds.File = pick.File
+		ds.Format = pick.Format
+		ds.Name = pick.Name
+		ds.Series = pick.Series
+		ds.Shots = pick.Shots
+		ds.Summary = pick.Summary
+		ds.Files = append([]string{}, datasetFiles(*ds)...)
+		if !containsString(ds.Files, pick.File) {
+			ds.Files = append(ds.Files, pick.File)
+		}
+		if err := s.Store.Save(dir, doc); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"document": doc, "derived": derive(doc)})
+	})
+
+	// The same three imports, from a path instead of an upload: the window's panels hand back a
+	// path, and a page cannot read a file the user chose. They are never reachable from a browser
+	// that cannot name a path, and they never write outside the entry's own folders.
+	mux.HandleFunc("/api/photo-path/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/photo-path/")
+		placeID := r.URL.Query().Get("place")
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		photo, source, original, err := s.Store.ImportPhoto(dir, placeID, req.Path)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"photo": photo, "source": source, "originalName": original})
+	})
+
+	mux.HandleFunc("/api/photos-path/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/photos-path/")
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		rel, err := s.Store.ImportFile(dir, "photos", req.Path, filepath.Base(req.Path))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"path": rel})
+	})
+
+	mux.HandleFunc("/api/chrono-path/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/chrono-path/")
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		doc, err := s.Store.Load(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		datasets, err := s.Store.ImportChrono(dir, req.Path, filepath.Base(req.Path))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		doc.Entry.Datasets = append(doc.Entry.Datasets, datasets...)
+		merged, renamed := store.FoldSessions(doc.Entry.Datasets)
+		doc.Entry.Datasets = merged
+		store.RepointTargets(doc, renamed)
+		if err := s.Store.Save(dir, doc); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, s.entryResponse(doc))
+	})
+
+	// a plain photo library for the entry: not a target page, just pictures
+	mux.HandleFunc("/api/photos/", func(w http.ResponseWriter, r *http.Request) {
+		dir := strings.TrimPrefix(r.URL.Path, "/api/photos/")
+		switch r.Method {
+		case http.MethodGet:
+			files, err := s.Store.Files(dir, "photos")
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			writeJSON(w, files)
+		case http.MethodDelete:
+			name := r.URL.Query().Get("name")
+			if err := s.Store.DeleteFile(dir, "photos", name); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, map[string]string{"deleted": name})
+		case http.MethodPost:
+			file, header, err := r.FormFile("file")
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			defer file.Close()
+			tmp, err := tempFile(file, header.Filename)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			defer os.Remove(tmp)
+			rel, err := s.Store.ImportFile(dir, "photos", tmp, header.Filename)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, map[string]string{"path": rel})
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
+	mux.HandleFunc("/api/entry/", func(w http.ResponseWriter, r *http.Request) {
+		dir := strings.TrimPrefix(r.URL.Path, "/api/entry/")
+		switch r.Method {
+		case http.MethodGet:
+			doc, err := s.Store.Load(dir)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusNotFound)
+				return
+			}
+			writeJSON(w, s.entryResponse(doc))
+		case http.MethodDelete:
+			if err := s.Store.DeleteEntry(dir); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, map[string]string{"deleted": dir})
+		case http.MethodPut:
+			var doc model.Document
+			if err := json.NewDecoder(r.Body).Decode(&doc); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if err := s.Store.Save(dir, &doc); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			writeJSON(w, s.entryResponse(&doc))
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+
+	mux.HandleFunc("/api/chrono/", func(w http.ResponseWriter, r *http.Request) {
+		dir := strings.TrimPrefix(r.URL.Path, "/api/chrono/")
+		doc, err := s.Store.Load(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		file, header, err := r.FormFile("file")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+		tmp, err := tempFile(file, header.Filename)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		defer os.Remove(tmp)
+		datasets, err := s.Store.ImportChrono(dir, tmp, header.Filename)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		doc.Entry.Datasets = append(doc.Entry.Datasets, datasets...)
+		merged, renamed := store.FoldSessions(doc.Entry.Datasets)
+		doc.Entry.Datasets = merged
+		store.RepointTargets(doc, renamed)
+		if err := s.Store.Save(dir, doc); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, s.entryResponse(doc))
+	})
+
+	mux.HandleFunc("/api/photo/", func(w http.ResponseWriter, r *http.Request) {
+		dir := strings.TrimPrefix(r.URL.Path, "/api/photo/")
+		placeID := r.URL.Query().Get("place")
+		file, header, err := r.FormFile("file")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+		tmp, err := tempFile(file, header.Filename)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		defer os.Remove(tmp)
+		photo, source, original, err := s.Store.ImportPhoto(dir, placeID, tmp)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"photo": photo, "source": source, "originalName": original})
+	})
+
+	// the loads the user pointed us at, for the picker
+	mux.HandleFunc("/api/browse", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, s.browse(r.URL.Query().Get("path")))
+	})
+
+	mux.HandleFunc("/api/loads", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, s.listLoads())
+	})
+
+	// read one load file's title and numbers
+	mux.HandleFunc("/api/load/read", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		info, err := loadfile.Read(req.Path)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, info)
+	})
+
+	// hand a load to ChamberSim (or GRT) using the command in config.json
+	mux.HandleFunc("/api/open", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		cmd := s.Config.Apps.ChamberSim
+		if cmd == "" {
+			http.Error(w, "no ChamberSim command in config.json (apps.chambersim)", http.StatusBadRequest)
+			return
+		}
+		note, err := runCommand(cmd, req.Path, s.Store.Root)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"opened": req.Path, "note": note})
+	})
+
+	// the printable report of one entry
+	mux.HandleFunc("/report/", s.handleReport)
+
+	mux.HandleFunc("/api/export/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/export/")
+		doc, err := s.Store.Load(dir)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		var req struct {
+			Place  string `json:"place"`
+			Target string `json:"target"`
+			Card   bool   `json:"card"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		written, err := s.export(dir, doc, req.Place, req.Target, req.Card)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := s.Store.Save(dir, doc); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"files": written, "document": doc, "derived": derive(doc)})
+	})
+
+	mux.HandleFunc("/media/", func(w http.ResponseWriter, r *http.Request) {
+		rest := strings.TrimPrefix(r.URL.Path, "/media/")
+		parts := strings.SplitN(rest, "/", 2)
+		if len(parts) != 2 {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeFile(w, r, s.Store.Abs(parts[0], parts[1]))
+	})
+
+	return mux
+}
+
+// export renders one target (or every target of a page when target is empty) into
+// output_artefacts/ and records the paths on the target.
+func (s *Server) export(dir string, doc *model.Document, placeID, targetID string, card bool) ([]string, error) {
+	var written []string
+	for pi := range doc.Entry.Places {
+		place := &doc.Entry.Places[pi]
+		if place.ID != placeID {
+			continue
+		}
+		if place.PxPerMm <= 0 {
+			return nil, fmt.Errorf("page %q has no scale yet", place.Label)
+		}
+		photoPath := s.Store.Abs(dir, place.Photo)
+		fh, err := os.Open(photoPath)
+		if err != nil {
+			return nil, fmt.Errorf("photo %q: %w", place.Photo, err)
+		}
+		img, _, err := image.Decode(fh)
+		fh.Close()
+		if err != nil {
+			return nil, fmt.Errorf("photo %q: %w", place.Photo, err)
+		}
+		for ti := range place.Targets {
+			t := &place.Targets[ti]
+			if targetID != "" && t.ID != targetID {
+				continue
+			}
+			group, session := stats(doc, *place, *t)
+			out := render.Target(img, *place, *t, doc.Entry, group, session, s.Config,
+				render.Options{Card: card, Numbers: true, Footer: false})
+			name := render.FileName(*place, *t, ti)
+			rel := filepath.ToSlash(filepath.Join("output_artefacts", name))
+			abs := s.Store.Abs(dir, rel)
+			if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+				return written, err
+			}
+			f, err := os.Create(abs)
+			if err != nil {
+				return written, err
+			}
+			if err := png.Encode(f, out); err != nil {
+				f.Close()
+				return written, err
+			}
+			if err := f.Close(); err != nil {
+				return written, err
+			}
+			// record it once
+			found := false
+			for _, o := range t.Outputs {
+				if o == rel {
+					found = true
+				}
+			}
+			if !found {
+				t.Outputs = append(t.Outputs, rel)
+			}
+			written = append(written, rel)
+		}
+	}
+	if len(written) == 0 {
+		return nil, fmt.Errorf("nothing to export")
+	}
+	return written, nil
+}
+
+// stats computes one target's geometry and session, as the page shows them.
+func stats(doc *model.Document, place model.ShotPlace, t model.Target) (groupmath.Stats, groupmath.Session) {
+	var pts []groupmath.Point
+	var speeds []float64
+	var ds *model.Dataset
+	for i := range doc.Entry.Datasets {
+		if doc.Entry.Datasets[i].ID == t.Dataset {
+			ds = &doc.Entry.Datasets[i]
+		}
+	}
+	for _, im := range t.Impacts {
+		if im.Ignored {
+			continue
+		}
+		pts = append(pts, groupmath.Point{X: im.Xmm, Y: im.Ymm})
+	}
+	for _, im := range t.Impacts {
+		if im.Ignored {
+			continue
+		}
+		if im.Velocity != nil {
+			speeds = append(speeds, *im.Velocity)
+			continue
+		}
+		if ds == nil {
+			continue
+		}
+		idx := 0
+		if im.DatasetShot > 0 {
+			idx = im.DatasetShot - 1
+		} else if t.First > 0 {
+			idx = t.First + im.N - 2
+		} else {
+			continue
+		}
+		if idx >= 0 && idx < len(ds.Shots) {
+			speeds = append(speeds, ds.Shots[idx].Velocity)
+		}
+	}
+	return groupmath.Compute(pts, place.DistanceM), groupmath.Velocities(speeds)
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(v)
+}
+
+func derive(doc *model.Document) map[string]map[string]TargetView {
+	out := map[string]map[string]TargetView{}
+	for _, place := range doc.Entry.Places {
+		per := map[string]TargetView{}
+		for _, t := range place.Targets {
+			pts := make([]groupmath.Point, 0, len(t.Impacts))
+			var speeds []float64
+			shots := make([]ShotView, 0, len(t.Impacts))
+			ds := datasetByID(doc, t.Dataset)
+			for _, im := range t.Impacts {
+				if im.Ignored {
+					continue
+				}
+				pts = append(pts, groupmath.Point{X: im.Xmm, Y: im.Ymm})
+			}
+			for _, im := range t.Impacts {
+				sv := ShotView{N: im.N}
+				if im.Velocity != nil {
+					v := *im.Velocity
+					sv.Velocity = &v
+					if !im.Ignored {
+						speeds = append(speeds, v)
+					}
+				}
+				if im.Time != nil {
+					tstr := string(*im.Time)
+					sv.Time = &tstr
+				}
+				if ds != nil && im.DatasetShot != -1 && (t.First > 0 || im.DatasetShot > 0) {
+					idx := 0
+					if im.DatasetShot > 0 {
+						idx = im.DatasetShot - 1 // this hole's own shot, chosen in the mapping list
+					} else {
+						idx = t.First + im.N - 2
+					}
+					if idx >= 0 && idx < len(ds.Shots) {
+						sh := ds.Shots[idx]
+						v := sh.Velocity
+						sv.Shot = sh.N
+						sv.Velocity = &v
+						if sh.Time != nil {
+							tstr := string(*sh.Time)
+							sv.Time = &tstr
+						}
+						if !im.Ignored {
+							speeds = append(speeds, v)
+						}
+					}
+				}
+				shots = append(shots, sv)
+			}
+			view := TargetView{Group: groupmath.Compute(pts, place.DistanceM), Session: groupmath.Velocities(speeds), Speeds: shots}
+			per[t.ID] = view
+		}
+		out[place.ID] = per
+	}
+	return out
+}
+
+func datasetByID(doc *model.Document, id string) *model.Dataset {
+	if id == "" {
+		return nil
+	}
+	for i := range doc.Entry.Datasets {
+		if doc.Entry.Datasets[i].ID == id {
+			return &doc.Entry.Datasets[i]
+		}
+	}
+	return nil
+}
+
+// tempFile writes an uploaded file to a temporary path with its original extension, so the sniffer
+// sees the real suffix.
+func tempFile(r io.Reader, name string) (string, error) {
+	f, err := osCreateTemp(filepath.Ext(name))
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if _, err := io.Copy(f, r); err != nil {
+		return "", err
+	}
+	return f.Name(), nil
+}
+
+// datasetFiles is every file the session was read from, in a stable order.
+func datasetFiles(d model.Dataset) []string {
+	if len(d.Files) > 0 {
+		return d.Files
+	}
+	if d.File != "" {
+		return []string{d.File}
+	}
+	return nil
+}
+
+// containsString says whether the list already holds the value.
+func containsString(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}

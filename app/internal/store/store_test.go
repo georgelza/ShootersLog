@@ -1,0 +1,348 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+//   Project               :   Shotlog Logbook
+//   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
+//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//
+//   Package               :   store
+//   Version               :   0.21.0
+//   File                  :   store_test.go
+//   Created               :   14 Dec 2026
+//   Revised               :   15 Dec 2026 @ 08:55
+//
+//   The document round-trip, the units, the index, the sessions and the entry directories.
+//
+//   Functions/Types:
+//       func TestFolderName()
+//       func TestImportChronoInPlace()
+//       func TestImportHEIC()
+//       func TestUnitsRoundTrip()
+//       func near()
+//       func ptr()
+//       func TestFoldSessions()
+//       func keptWith()
+//       func TestFolderForIsTheNameThatWillBeUsed()
+//       func TestIndexListsPagesAndTheirTargets()
+//
+//   License:
+//       See <project root>/License.md
+//
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+package store
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"logbook/internal/config"
+	"logbook/internal/model"
+)
+
+func TestFolderName(t *testing.T) {
+	cases := []struct{ date, loc, shooter, want string }{
+		{"2026-12-12", "Matroosberg", "GLeonard", "12122026_Matroosberg_GLeonard"},
+		{"2026-12-09", "Bisley Range", "G. Smit", "09122026_Bisley_Range_G._Smit"},
+		{"2026-01-02", "Krokodilspruit/Range", "A B", "02012026_Krokodilspruit_Range_A_B"},
+	}
+	for _, c := range cases {
+		if got := FolderName(c.date, c.loc, c.shooter); got != c.want {
+			t.Errorf("FolderName(%q,%q,%q) = %q, want %q", c.date, c.loc, c.shooter, got, c.want)
+		}
+	}
+}
+
+// Importing a file that already lives in chrono/ must not truncate it.
+func TestImportChronoInPlace(t *testing.T) {
+	root := t.TempDir()
+	s := New(root)
+	dir, _, err := s.Create("2026-12-12", "Matroosberg", "GLeonard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := "../../testdata/garmin-20.csv"
+	data, err := os.ReadFile(src)
+	if err != nil {
+		t.Skip("no fixture")
+	}
+	dst := filepath.Join(root, "data", dir, "chrono", "garmin-20.csv")
+	if err := os.WriteFile(dst, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ImportChrono(dir, dst, ""); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(data) {
+		t.Fatalf("file truncated: %d bytes, was %d", len(after), len(data))
+	}
+}
+
+// A HEIC photo is kept as uploaded and a JPEG working copy is made beside it.
+func TestImportHEIC(t *testing.T) {
+	if _, err := exec.LookPath("sips"); err != nil {
+		if _, err := exec.LookPath("heif-convert"); err != nil {
+			t.Skip("no HEIC converter on this machine")
+		}
+	}
+	src := "../../12122026_Matroosberg_GLeonard/source_artefacts/IMG_0539.HEIC"
+	if _, err := os.Stat(src); err != nil {
+		t.Skip("no HEIC sample")
+	}
+	root := t.TempDir()
+	s := New(root)
+	dir, _, err := s.Create("2026-12-12", "Matroosberg", "GLeonard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo, source, name, err := s.ImportPhoto(dir, "P1", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Ext(photo) != ".jpg" {
+		t.Errorf("working photo = %q, want a .jpg", photo)
+	}
+	if filepath.Ext(source) != ".heic" {
+		t.Errorf("original = %q, want the .heic", source)
+	}
+	if name != "IMG_0539.HEIC" {
+		t.Errorf("original name = %q", name)
+	}
+	if _, err := os.Stat(s.Abs(dir, photo)); err != nil {
+		t.Errorf("working copy missing: %v", err)
+	}
+}
+
+// The document's own units are used on write and honoured on read, and the pixel coordinates are
+// never touched by the conversion.
+func TestUnitsRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	cfg, err := config.Ensure(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Units["velocity"] = "fps"
+	cfg.Units["length"] = "in"
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	s := New(root)
+	s.Units = cfg
+
+	dir, doc, err := s.Create("2026-01-02", "Range", "AB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Entry.Places = []model.ShotPlace{{
+		ID: "P1", DistanceM: 100, PxPerMm: 6.7,
+		Reference: model.Reference{From: model.Point{X: 123, Y: 456}, To: model.Point{X: 789, Y: 321}, LengthMm: 25.4},
+		Targets: []model.Target{{
+			ID: "T1", BulletMm: 7.82, Panel: model.Placement{X: 0.62, Y: 0.06, Scale: 1},
+			Load:    &model.LoadRef{Source: "manual", ShoulderMm: ptr(38.1), CaseVolumeMl: ptr(60.0)},
+			Impacts: []model.Impact{{N: 1, Xmm: -25.4, Ymm: 12.7}},
+		}},
+	}}
+	if err := s.Save(dir, doc); err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := os.ReadFile(filepath.Join(root, "data", dir, "logbook.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen map[string]any
+	if err := json.Unmarshal(raw, &seen); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := seen["units"]; !ok {
+		t.Error("the document does not record its units")
+	}
+	if !strings.Contains(string(raw), `"velocity"`) && !strings.Contains(string(raw), `"distance"`) {
+		t.Error("expected unit-neutral keys in the file")
+	}
+
+	back, err := s.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := back.Entry.Places[0]
+	if !near(p.DistanceM, 100, 1e-9) || !near(p.Reference.LengthMm, 25.4, 1e-9) {
+		t.Errorf("length round-trip: distance %v, reference %v", p.DistanceM, p.Reference.LengthMm)
+	}
+	if p.Reference.From.X != 123 || p.Reference.From.Y != 456 || p.Reference.To.X != 789 {
+		t.Errorf("pixel coordinates were converted: %+v", p.Reference)
+	}
+	tg := p.Targets[0]
+	if tg.Panel.X != 0.62 || tg.Panel.Y != 0.06 {
+		t.Errorf("panel placement was converted: %+v", tg.Panel)
+	}
+	if !near(tg.Impacts[0].Xmm, -25.4, 1e-9) || !near(tg.BulletMm, 7.82, 1e-9) {
+		t.Errorf("impact round-trip: %+v", tg.Impacts[0])
+	}
+	// the load's shoulder travels as a length (written in inches, read back in millimetres) and the
+	// case volume as millilitres or grains of water
+	if tg.Load == nil || tg.Load.ShoulderMm == nil || !near(*tg.Load.ShoulderMm, 38.1, 1e-9) {
+		t.Errorf("shoulder round-trip: %+v", tg.Load)
+	}
+	if tg.Load.CaseVolumeMl == nil || !near(*tg.Load.CaseVolumeMl, 60.0, 1e-9) {
+		t.Errorf("case volume round-trip: %+v", tg.Load)
+	}
+	if !strings.Contains(string(raw), `"shoulder": 1.5`) {
+		t.Errorf("the shoulder should be written in inches: %s", raw)
+	}
+}
+
+func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
+
+func ptr(v float64) *float64 { return &v }
+
+// The same chronograph session saved as a CSV, an XLSX and a FIT file is one session. Importing the
+// three must leave one dataset (with three files), and every page must point at it.
+func TestFoldSessions(t *testing.T) {
+	shots := func(times bool) []model.ChronoShot {
+		out := make([]model.ChronoShot, 0, 3)
+		for i, v := range []float64{806.3, 801.0, 799.4} {
+			s := model.ChronoShot{N: i + 1, Velocity: v}
+			if times {
+				c := model.Clock(fmt.Sprintf("07:50:%02d", 55+i))
+				s.Time = &c
+			}
+			out = append(out, s)
+		}
+		return out
+	}
+	csv := model.Dataset{ID: "csv", File: "chrono/s.csv", Format: "garmin-xero/csv", Shots: shots(true)}
+	xlsx := model.Dataset{ID: "xlsx", File: "chrono/s.xlsx", Format: "garmin-xero/xlsx", Shots: shots(true)}
+	fit := model.Dataset{ID: "fit", File: "chrono/s.fit", Format: "garmin-xero/fit", Shots: shots(false)}
+	other := model.Dataset{ID: "other", File: "chrono/o.csv", Format: "garmin-xero/csv",
+		Shots: []model.ChronoShot{{N: 1, Velocity: 900}}}
+
+	merged, renamed := FoldSessions([]model.Dataset{csv, xlsx, fit, other})
+	if len(merged) != 2 {
+		t.Fatalf("expected 2 sessions, got %d: %+v", len(merged), merged)
+	}
+	keep := merged[0]
+	if keep.ID != "csv" {
+		t.Errorf("the session that carries the times should survive, got %q", keep.ID)
+	}
+	if len(keep.Files) != 3 {
+		t.Errorf("the session should list its three files, got %v", keep.Files)
+	}
+	if renamed["xlsx"] != "csv" || renamed["fit"] != "csv" {
+		t.Errorf("folded ids should point at the survivor: %v", renamed)
+	}
+
+	doc := &model.Document{}
+	doc.Entry.Places = []model.ShotPlace{{Targets: []model.Target{{Dataset: "fit"}, {Dataset: "other"}}}}
+	RepointTargets(doc, renamed)
+	if got := doc.Entry.Places[0].Targets[0].Dataset; got != "csv" {
+		t.Errorf("a page on a folded dataset should follow it, got %q", got)
+	}
+	if got := doc.Entry.Places[0].Targets[1].Dataset; got != "other" {
+		t.Errorf("an unrelated dataset must not move, got %q", got)
+	}
+
+	// one file of the session can go without losing the session
+	left := []model.Dataset{keptWith(keep, "chrono/s.xlsx", "chrono/s.fit")}
+	if got := left[0].Files; len(got) != 2 || got[0] != "chrono/s.xlsx" {
+		t.Errorf("the remaining files should stay, got %v", got)
+	}
+}
+
+func keptWith(d model.Dataset, files ...string) model.Dataset {
+	d.Files = files
+	d.File = files[0]
+	return d
+}
+
+// The directory a rename would produce is the same name RenameEntry makes, and a name already in
+// use gains _2 rather than overwriting the entry that has it.
+func TestFolderForIsTheNameThatWillBeUsed(t *testing.T) {
+	root := t.TempDir()
+	s := New(root)
+	s.Units = config.Default()
+	dir, _, err := s.Create("2026-12-12", "Vlakplaas", "G Leonard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "12122026_Vlakplaas_G_Leonard"
+	if dir != want {
+		t.Fatalf("Create made %q, want %q", dir, want)
+	}
+	// an entry keeps its own directory
+	if got := s.FolderFor(dir, "2026-12-12", "Vlakplaas", "G Leonard"); got != dir {
+		t.Errorf("FolderFor on its own entry = %q, want %q", got, dir)
+	}
+	// a name already in use gains _2 rather than overwriting that entry
+	if got := s.FolderFor("another-entry", "2026-12-12", "Vlakplaas", "G Leonard"); got != want+"_2" {
+		t.Errorf("a taken name should gain _2, got %q", got)
+	}
+	if _, _, err := s.Create("2026-12-12", "Vlakplaas", "G Leonard"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.FolderFor("another-entry", "2026-12-12", "Vlakplaas", "G Leonard"); got != want+"_3" {
+		t.Errorf("the next free name should be _3, got %q", got)
+	}
+}
+
+// index.json lists each page of an entry with its targets beneath it, not two counts.
+func TestIndexListsPagesAndTheirTargets(t *testing.T) {
+	root := t.TempDir()
+	s := New(root)
+	s.Units = config.Default()
+	dir, doc, err := s.Create("2026-12-12", "Vlakplaas", "G Leonard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Entry.Places = []model.ShotPlace{
+		{ID: "P-1", Label: "page1 50 m", DistanceM: 50, Photo: "source_artefacts/P-1.jpg",
+			Targets: []model.Target{
+				{ID: "T-1", Label: "Target 1", Caliber: "6.5CM", Dataset: "ds1",
+					Impacts: []model.Impact{{N: 1}, {N: 2}}},
+				{ID: "T-2", Label: "Target 2"},
+			}},
+		{ID: "P-2", Label: "page2 100 m", DistanceM: 100,
+			Targets: []model.Target{{ID: "T-3", Label: "Target 1"}}},
+	}
+	if err := s.Save(dir, doc); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "index.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idx []Summary
+	if err := json.Unmarshal(raw, &idx); err != nil {
+		t.Fatal(err)
+	}
+	if len(idx) != 1 {
+		t.Fatalf("expected one entry, got %d", len(idx))
+	}
+	e := idx[0]
+	if len(e.Pages) != 2 {
+		t.Fatalf("pages should be a list, got %+v", e.Pages)
+	}
+	p := e.Pages[0]
+	if p.Label != "page1 50 m" || p.DistanceM != 50 || p.Photo != "source_artefacts/P-1.jpg" {
+		t.Errorf("page summary is wrong: %+v", p)
+	}
+	if len(p.Targets) != 2 || p.Targets[0].ID != "T-1" || p.Targets[0].Holes != 2 ||
+		p.Targets[0].Caliber != "6.5CM" || p.Targets[0].Dataset != "ds1" {
+		t.Errorf("targets should sit under their page: %+v", p.Targets)
+	}
+	if e.Targets != 3 || e.Holes != 2 {
+		t.Errorf("totals: targets %d holes %d, want 3 and 2", e.Targets, e.Holes)
+	}
+	if len(e.Pages[1].Targets) != 1 || e.Pages[1].DistanceM != 100 {
+		t.Errorf("second page: %+v", e.Pages[1])
+	}
+}

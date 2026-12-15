@@ -1,4 +1,4 @@
-# Logbook
+# Shotlog Logbook
 
 A shooter's record: one **entry** per day (date · location · shooter), each holding **target pages**
 (one photograph at one distance), each page holding its **targets** (a point of aim and the holes),
@@ -12,19 +12,36 @@ words.
 
 - Design and the decisions behind it: [logbook.md](logbook.md)
 
+The logbook folder is two things side by side, so the root stays small and readable:
+
+```
+logbook/          the logbook folder
+├── data/         the shoot records: one folder per entry (your data)
+├── app/          the program: every source file, and the built window in app/build/bin
+├── config.json   the settings (Preferences)
+├── index.json    the derived list of entries (written on save)
+├── run.sh        starts the window
+└── README.md · logbook.md
+```
+
+Nothing in `app/` is your data and nothing in `data/` is code: copy `data/` (with `config.json`) and
+you have the logbook; replace `app/` and you have another version of the program.
+
 ---
 
 ## Starting it
 
 | | |
 |:---|:---|
-| **`./run.sh`** | starts the window (builds it on first use if needed) |
+| **`./run.sh`** (in the logbook folder) | starts the window against this folder; builds it on first use if `app/build/bin` is missing |
 | `./run.sh -root ~/shoots` | starts it against another logbook folder |
-| `./logbook serve` | **deprecated**, development and tests only: the same page in a browser (no menus, no platform panels) |
+| `cd app && go run ./cmd/logbook serve` | **deprecated**, development and tests only: the same page in a browser (no menus, no platform panels). The command line also has `ls`, `new`, `import` and `check` |
 
 Build requirements: Go, and the Wails CLI once
 (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`); macOS (Xcode command-line tools),
-Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.1-dev`). Each platform builds on itself.
+Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.1-dev`). Each platform builds on itself; the
+Wails build runs in `app/` and writes `app/build/bin/Logbook.app` (`Logbook.exe` on Windows, `Logbook`
+on Linux).
 
 ---
 
@@ -55,11 +72,11 @@ state, and *File ▸ Save* (⌘S) only makes certain of it.
 
 ### Entry
 
-The entries in the logbook folder, newest first. The open one is highlighted; `+` creates one; `−`
-deletes the entry and **everything in its folder** (with a confirmation that says so).
+The entries in the logbook's `data/` folder, newest first. The open one is highlighted; `+` creates
+one; `−` deletes the entry and **everything in its folder** (with a confirmation that says so).
 
 Required to make a new entry: **date**, **location**, **shooter** — the three that also name its
-folder (`ddmmyyyy_location_shooter`).
+folder under `data/` (`ddmmyyyy_location_shooter`).
 
 ### Target Page
 
@@ -98,6 +115,10 @@ The shots of the session the selected target reads, as a table: shot number, vel
 - **Drag a row onto the shot table (right)** to bind one hole to one shot.
 - Click a row to highlight the hole it belongs to (or, in *Mark impact* mode, to choose the shot the
   next hole will be bound to).
+- The list **starts at the target's first shot**: choosing a target (or changing its first shot) puts
+  that shot at the top, so shots 3, 4 and 6 are visible together instead of only the last one. Within the
+  same slice, marking holes only scrolls far enough to keep the shot being read in sight; that row carries
+  a blue edge.
 
 ---
 
@@ -170,6 +191,18 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 A load file is a **pointer**: the record keeps the path and the few numbers read from it, not a copy of
 the load.
 
+A load read from a file keeps its **load source** (`chambersim`, `grt`, `quickload`). The moment any
+load field is edited — powder, charge, a lot number, COAL, case volume — the source becomes `manual`
+and the field says so, because the numbers are no longer the file's. Editing the rifle's own rows
+(gun, calibre, bullet diameter) does not touch it: those are the target's, not the load's.
+
+**Typing the rifle once.** On every target after the first, the card's heading carries **copy #…**:
+pick another target of the same page and its rifle and load are copied — gun, calibre, bullet diameter
+and every load field, lots and case volume included. Everything that is this target's own stays: its
+point of aim, its holes, its session slice and its card placements. So target 1 can be typed in full,
+target 3 made a copy of it, and target 4 a copy of target 2 — each edited afterwards without touching
+the others.
+
 ### Group · \<target\>
 
 The group computed from the target's holes (holes ticked "counted" only):
@@ -186,9 +219,14 @@ The group computed from the target's holes (holes ticked "counted" only):
 
 Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity`, `x`, `y`, `ign`, `−`.
 
+- **shot** — the session shot this hole reads: `3` (from the target's first shot) or a linked one
+  (highlighted). **Click a linked number to unlink it**: the hole stays, but reads no shot, so its time
+  and velocity go; click it again to read the target's range once more.
 - **time** and **velocity** are editable. Typing one stores it on that hole (and the hole stops reading
   the session — the number is yours now).
-- **Drag a row from Mapping onto a row** to make that hole read that shot of the session instead.
+- **Drag a row from Mapping onto a row** to make that hole read that shot. **One shot, one hole**: a shot
+  already read by another hole is refused with the message *"shot 6 already belongs to hole 1 — unlink it
+  in the shot table first"*.
 - Click the tick (`ign` column) to leave a hole out of the group: the hole turns grey on the page and
   stops being counted.
 - `−` deletes the hole; the remaining holes are renumbered.
@@ -215,20 +253,27 @@ The session's own numbers, read from the file and summarised for the shots this 
 `Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group
 circle; the selected target's cards are drawn when *Overlay* is on.
 
+**Every target also carries its number** — the same number the *Targets* list shows beside it — in a
+small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows
+the pointer; **click again (or press Enter) to place it**, or **Escape** to put it back where it was. The
+placement is stored as a fraction of the picture, so it is the same in the page, the exported overlay and
+the printed report. That is what tells a Benchrest sheet's four groups apart.
+
 ---
 
 ## Menus
 
 | Menu | Items |
 |:---|:---|
-| **Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Logbook* (⌘Q) |
+| **Shotlog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Shotlog Logbook* (⌘Q) |
 | **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
 | **Edit** | the platform's usual items |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
-| **Help** | *About Logbook* · *Open Logbook Folder* |
+| **Help** | *About Shotlog Logbook* · *Open Logbook Folder* |
 
-*Open…* takes a folder: a folder with `logbook.json` in it is one entry; a folder whose children are
-entries is the logbook itself (its newest entry is shown). Anything else is refused with the reason.
+*Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
+that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is
+shown. Anything else is refused with the reason.
 
 ---
 
@@ -253,13 +298,13 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ---
 
-## Preferences (Logbook ▸ Preferences…)
+## Preferences (Shotlog Logbook ▸ Preferences…)
 
 One screen for `config.json`, in sections. *Save* writes the file and the window uses it immediately.
 
 | Section | Fields |
 |:---|:---|
-| **Logbook** | *Root* — the folder the entries live in · *Shooter* — the name new entries start with |
+| **Shotlog Logbook** | *Root* — the folder the entries live in · *Shooter* — the name new entries start with |
 | **Units** | the chosen unit of every quantity (see below) |
 | **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work) · *Extensions* · *Depth* |
 | **Programs** | the commands used by *Open in ChamberSim*, the original GRT, QuickLoad |
@@ -272,7 +317,7 @@ that entry only. Values are stored in the entry's units in the file and in SI in
 units never changes a number's meaning.
 
 | Quantity | Choices | Base |
-|:---|:---|;---|
+|:---|:---|:---|
 | Length | mm, cm, in, m | mm |
 | Distance | m, yd, ft | m |
 | Velocity | m/s, fps, km/h, mph | m/s |
@@ -295,18 +340,32 @@ units never changes a number's meaning.
 ## What is on disk
 
 ```
-<root>/
-├── config.json          the settings (Preferences)
-├── index.json           every entry: date, location, shooter, its pages, each page's targets
-└── 12122026_Vlakplaas_GLeonard/          ddmmyyyy_<location>_<shooter>
-    ├── logbook.json     the entry: pages, targets, holes, sessions
-    ├── source_artefacts/  the photos as uploaded, never rewritten
-    ├── output_artefacts/  exported overlays
-    ├── photos/            the entry's picture library
-    └── chrono/            chronograph files (CSV, XLSX, FIT)
+<logbook>/                          the logbook folder (where run.sh and config.json are)
+├── run.sh                          starts the window
+├── config.json                     the settings (Preferences)
+├── index.json                      every entry: date, location, shooter, its pages, each page's targets
+├── data/                           the shoot records — one folder per entry
+│   └── 12122026_Vlakplaas_GLeonard/        ddmmyyyy_<location>_<shooter>
+│       ├── logbook.json           the entry: pages, targets, holes, sessions
+│       ├── source_artefacts/      the photos as uploaded, never rewritten
+│       ├── output_artefacts/      exported overlays
+│       ├── photos/                the entry's picture library
+│       └── chrono/                chronograph files (CSV, XLSX, FIT)
+└── app/                            the program — all source, and the built window
+    ├── main.go · app.go · menu.go  the window: startup, platform panels, menus
+    ├── wails.json · frontend/      the Wails configuration (the page itself is embedded in Go)
+    ├── cmd/logbook/                the command line: serve (deprecated), ls, new, import, check
+    ├── internal/                   store · chrono readers · group maths · renderer · web page
+    ├── testdata/                   fixtures for the tests (Garmin, Labradar, MagnetoSpeed)
+    └── build/bin/                  the built program: Logbook.app (Logbook.exe, Logbook)
 ```
 
-**`index.json`** is derived: written on every save, never edited by hand, rebuilt when missing.
+Keeping the records in `data/` and the program in `app/` means the two never mix: `data/` is what
+you back up or move to another machine, `app/` is what you replace when there is a new version. The
+root itself holds only the settings, the derived index, the launcher and the two documents.
+
+**`index.json`** stays in the root (not in `data/`) and is derived: written on every save, never
+edited by hand, rebuilt when missing.
 
 **`logbook.json`** holds the entry in the units it was measured in:
 
@@ -332,7 +391,8 @@ units never changes a number's meaning.
                   "shoulder": 1.5, "caseVolume": 60, "bulletLot": "…", "powderLot": "…", "brassLot": "…" },
         "impacts": [ { "n": 1, "x": -0.5, "y": 0.25, "time": "07:50:55" } ],
         "dataset": "…", "firstShot": 1,
-        "panel": { "x": 0.64, "y": 0.71 }, "panelChrono": { "x": 0.05, "y": 0.71 }
+        "panel": { "x": 0.64, "y": 0.71 }, "panelChrono": { "x": 0.05, "y": 0.71 },
+        "number": { "x": 0.13, "y": 0.13 }
       } ]
     } ]
   }
@@ -379,7 +439,7 @@ page starts where the previous ones ended.
 ## Tests
 
 ```bash
-cd logbook
+cd app
 go test ./...
 go vet ./...
 ```

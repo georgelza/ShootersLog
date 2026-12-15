@@ -1,0 +1,105 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+//   Project               :   Shotlog Logbook
+//   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
+//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//
+//   Package               :   httpserver
+//   Version               :   0.21.0
+//   File                  :   derive_test.go
+//   Created               :   14 Dec 2026
+//   Revised               :   15 Dec 2026 @ 08:55
+//
+//   What each hole reads from its session: slices, explicit links, and holes unlinked on purpose.
+//
+//   Functions/Types:
+//       func TestTargetsReadTheirOwnSliceOfOneSession()
+//       func TestUnlinkedHoleReadsNoShot()
+//
+//   License:
+//       See <project root>/License.md
+//
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+package httpserver
+
+import (
+	"testing"
+
+	"logbook/internal/model"
+)
+
+// One chronograph session can hold several strings of shots: the five holes of target 1 on a page
+// are the first five records, the five of target 2 the next five. Each target names its first shot,
+// and the holes follow from there.
+func TestTargetsReadTheirOwnSliceOfOneSession(t *testing.T) {
+	shots := make([]model.ChronoShot, 0, 10)
+	for i := 0; i < 10; i++ {
+		shots = append(shots, model.ChronoShot{N: i + 1, Velocity: float64(800 + i)})
+	}
+	target := func(id string, first int) model.Target {
+		impacts := make([]model.Impact, 0, 5)
+		for n := 1; n <= 5; n++ {
+			impacts = append(impacts, model.Impact{N: n})
+		}
+		return model.Target{ID: id, Label: id, Dataset: "ds", First: first, Impacts: impacts}
+	}
+	doc := &model.Document{}
+	doc.Entry.Datasets = []model.Dataset{{ID: "ds", Shots: shots}}
+	doc.Entry.Places = []model.ShotPlace{{
+		ID:      "P-1",
+		Targets: []model.Target{target("T-1", 1), target("T-2", 6)},
+	}}
+
+	got := derive(doc)["P-1"]
+	for _, c := range []struct {
+		target int
+		hole   int
+		shot   int
+		speed  float64
+	}{
+		{0, 1, 1, 800}, {0, 5, 5, 804}, // target 1: records 1–5
+		{1, 1, 6, 805}, {1, 5, 10, 809}, // target 2: records 6–10
+	} {
+		view, ok := got[doc.Entry.Places[0].Targets[c.target].ID]
+		if !ok {
+			t.Fatalf("no view for target %d", c.target)
+		}
+		sv := view.Speeds[c.hole-1]
+		if sv.Shot != c.shot {
+			t.Errorf("target %d hole %d reads shot %d, want %d", c.target, c.hole, sv.Shot, c.shot)
+		}
+		if sv.Velocity == nil || *sv.Velocity != c.speed {
+			t.Errorf("target %d hole %d speed = %v, want %v", c.target, c.hole, sv.Velocity, c.speed)
+		}
+	}
+}
+
+// A hole can be unlinked from the session on purpose: it then has no shot, no time and no speed, and
+// must not fall back to the target's firstShot range.
+func TestUnlinkedHoleReadsNoShot(t *testing.T) {
+	shots := []model.ChronoShot{{N: 1, Velocity: 800}, {N: 2, Velocity: 801}, {N: 3, Velocity: 802}}
+	doc := &model.Document{}
+	doc.Entry.Datasets = []model.Dataset{{ID: "ds", Shots: shots}}
+	doc.Entry.Places = []model.ShotPlace{{
+		ID: "P-1",
+		Targets: []model.Target{{
+			ID: "T-1", Dataset: "ds", First: 1,
+			Impacts: []model.Impact{{N: 1}, {N: 2, DatasetShot: -1}, {N: 3, DatasetShot: 3}},
+		}},
+	}}
+
+	view := derive(doc)["P-1"]["T-1"]
+	if view.Speeds[0].Shot != 1 {
+		t.Errorf("hole 1 should follow the range: %+v", view.Speeds[0])
+	}
+	if view.Speeds[1].Shot != 0 || view.Speeds[1].Velocity != nil || view.Speeds[1].Time != nil {
+		t.Errorf("hole 2 was unlinked and must read nothing: %+v", view.Speeds[1])
+	}
+	if view.Speeds[2].Shot != 3 {
+		t.Errorf("hole 3 was linked to shot 3: %+v", view.Speeds[2])
+	}
+	if view.Session.Count != 2 {
+		t.Errorf("an unlinked hole must not count in the session: %d", view.Session.Count)
+	}
+}

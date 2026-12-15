@@ -1,0 +1,292 @@
+/* The same clothes as ChamberSim: window/base/alt/text/link/highlight, 4px radius on the primary
+   action, a 3px radius on everything else, and the platform's own font. */
+:root {
+  --window: #3a424e; --base: #2f3743; --alt: #454e5c;
+  --text: #e6ebf2; --link: #7cc0ff; --accent: #4a80bd; --accent-text: #ffffff;
+  --placeholder: #9aa4b1; --disabled: #78828f;
+  --mid: #5c6673; --midlight: #4a5461;
+  --good: #2ea043; --bad: #d1242f; --warning: #c0392b;
+  --ring: #2ea043; --es: #d1242f; --aim: #2f6fd0;
+  --radius: 3px;
+}
+:root[data-theme="light"] {
+  --window: #efefef; --base: #ffffff; --alt: #f7f7f7;
+  --text: #000000; --link: #0000ff; --accent: #308cc6; --accent-text: #ffffff;
+  --placeholder: #808080; --disabled: #bebebe; --mid: #b8b8b8; --midlight: #dcdcdc;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --window:#efefef; --base:#fff; --alt:#f7f7f7; --text:#000;
+    --link:#00f; --accent:#308cc6; --accent-text:#fff; --placeholder:#808080; --disabled:#bebebe;
+    --mid:#b8b8b8; --midlight:#dcdcdc; }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--window); color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Cantarell, Ubuntu, sans-serif;
+  font-size: 14px; display: flex; flex-direction: column;
+}
+button, input, select {
+  font: inherit; color: var(--text); background: var(--window);
+  border: 1px solid var(--mid); border-radius: var(--radius);
+  padding: 4px 10px; min-height: 28px; cursor: pointer;
+}
+button:hover { background: var(--midlight); }
+button.primary {
+  background: var(--accent); border-color: var(--accent); color: var(--accent-text);
+  font-weight: 600; border-radius: 4px; padding: 4px 14px; min-height: 30px;
+}
+button.primary:hover { background: var(--link); border-color: var(--link); }
+button.mode.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.file { position: relative; overflow: hidden; display: inline-block; }
+.file::after {
+  content: ""; position: absolute; inset: 0; cursor: pointer;
+}
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.file {
+  display: inline-flex; align-items: center; padding: 4px 10px; min-height: 28px;
+  border: 1px solid var(--mid); border-radius: var(--radius); cursor: pointer;
+}
+label.file:hover { background: var(--midlight); }
+
+.titlebar {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+  background: var(--window); border-bottom: 1px solid var(--mid);
+}
+.brand { font-weight: 700; letter-spacing: .3px; }
+.entry-label { color: var(--placeholder); }
+.spacer { flex: 1; }
+
+main { flex: 1; display: grid; grid-template-columns: 260px 1fr 320px; min-height: 0; }
+
+.panel { border-right: 1px solid var(--mid); padding: 10px; overflow: auto; }
+.panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--placeholder); margin: 14px 0 6px; }
+.panel h2:first-child { margin-top: 0; }
+.list { list-style: none; margin: 0 0 6px; padding: 0; }
+.list li {
+  padding: 5px 8px; border: 1px solid transparent; border-radius: var(--radius);
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.list li:hover { background: var(--alt); }
+.list li.selected { background: var(--accent); color: var(--accent-text); }
+.list.small li { font-size: 12px; color: var(--placeholder); cursor: default; }
+
+.stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.toolbar { display: flex; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid var(--mid); }
+.hint { color: var(--placeholder); font-size: 12px; }
+.canvas-wrap { flex: 1; position: relative; overflow: auto; background: var(--base); }
+#canvas { display: block; margin: 0 auto; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--placeholder); }
+
+.results { border-left: 1px solid var(--mid); padding: 10px; overflow: auto; }
+.cards { display: grid; gap: 8px; margin-bottom: 10px; }
+.card {
+  border: 1px solid var(--mid); border-radius: var(--radius); padding: 8px 10px;
+  background: var(--window); font-variant-numeric: tabular-nums;
+}
+.card h3 { margin: 0 0 6px; font-size: 12px; color: var(--placeholder); text-transform: uppercase; letter-spacing: .06em; }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+.card dt { color: var(--placeholder); }
+.card dd { margin: 0; text-align: right; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--mid); }
+th { color: var(--placeholder); font-weight: 600; font-size: 12px; }
+tbody tr:nth-child(even) { background: var(--alt); }
+tbody tr.sel { background: var(--accent); color: var(--accent-text); }
+
+/* settings dialog */
+dialog { border: 1px solid var(--mid); border-radius: 4px; background: var(--window); color: var(--text);
+  padding: 14px 16px; min-width: 420px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--placeholder); }
+.settings { display: grid; gap: 6px; }
+.unit-row { display: grid; grid-template-columns: 1fr 240px; align-items: center; gap: 10px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.card input { width: 90px; }
+
+/* the window frame: ChamberSim's title bar proportions */
+.titlebar { min-height: 46px; padding: 8px 12px; }
+.brand { font-size: 15px; }
+
+/* v0.2: the page fills the stage, rows can be deleted, shots can be dragged */
+.canvas-wrap { flex: 1; position: relative; overflow: hidden; }
+#canvas { display: block; width: 100%; height: 100%; }
+.list li { display: flex; align-items: center; gap: 6px; }
+.list li > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.row-delete {
+  width: 18px; height: 18px; line-height: 16px; text-align: center; border-radius: 3px;
+  color: var(--placeholder); font-size: 15px; visibility: hidden;
+}
+.list li:hover .row-delete { visibility: visible; }
+.row-delete:hover { background: var(--bad); color: #fff; }
+.note { font-size: 10px; text-transform: none; letter-spacing: 0; color: var(--placeholder); }
+.sep { width: 1px; height: 20px; background: var(--mid); margin: 0 4px; }
+.shots { max-height: 220px; overflow: auto; }
+.shots li { cursor: grab; font-variant-numeric: tabular-nums; }
+.shots li.drag-over { outline: 1px dashed var(--link); }
+#dataset-select { width: 100%; margin-bottom: 6px; }
+.shots li.selected { background: rgba(240,160,32,.18); color: var(--text); }
+
+/* the unit pickers sit beside the number they belong to */
+.card dd { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+.card dd input[type="number"], .card dd input[type="text"] { flex: 1; min-width: 0; }
+.card dd select { flex: 0 0 auto; }
+tr.excluded td { color: var(--placeholder); }
+td.incl { text-align: center; }
+
+/* the entry row: a dropdown and its delete */
+.row { display: flex; gap: 6px; align-items: center; }
+.row select { flex: 1; min-width: 0; }
+.row .row-delete { visibility: visible; }
+button.mini { min-height: 20px; padding: 0 6px; line-height: 1; font-weight: 700; }
+label.check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--placeholder); }
+
+/* a fold in the sidebar */
+details.fold { margin: 0 0 6px; }
+details.fold > summary {
+  list-style: none; cursor: pointer; font-size: 12px; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--placeholder); display: flex; align-items: center; gap: 6px;
+  margin: 14px 0 6px;
+}
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "▸"; font-size: 10px; }
+details.fold[open] > summary::before { content: "▾"; }
+
+/* the status bar */
+body { display: flex; flex-direction: column; height: 100%; }
+main { flex: 1; min-height: 0; }
+.statusbar {
+  border-top: 1px solid var(--mid); padding: 4px 10px; font-size: 12px; color: var(--placeholder);
+  min-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* the delete marks are part of the row, not a hover secret */
+#entries .row-delete, #places .row-delete, #targets .row-delete,
+#photos .row-delete, #chrono-files .row-delete { visibility: visible; opacity: .6; }
+#entries li:hover .row-delete, #places li:hover .row-delete, #targets li:hover .row-delete,
+#photos li:hover .row-delete, #chrono-files li:hover .row-delete { opacity: 1; }
+.card dd button { white-space: nowrap; }
+
+/* the right column: room for labels and values, labels never wrap */
+main { grid-template-columns: 260px 1fr 390px; }
+.card dt { white-space: nowrap; font-size: 12px; }
+.card dl { grid-template-columns: 92px 1fr; }
+.card dd input[type="number"], .card dd input[type="text"] { width: 100%; }
+.card dd select { max-width: 110px; }
+#card-conditions select { max-width: none; min-width: 104px; }
+
+/* labels fit, and the Entry card is compact */
+.card dl { grid-template-columns: 104px 1fr; }
+#card-entry dl { grid-template-columns: 76px 1fr; }
+#card-entry input, #card-entry textarea { min-height: 22px; padding: 2px 6px; font-size: 12.5px; }
+.card dd input, .card dd select { min-height: 24px; padding: 2px 6px; }
+
+/* the sidebar: each section keeps its own height and scrolls; the mapping list is given whatever
+   is left down to the status bar by fitSidebar() in app.js */
+#entries, #places, #targets, #photos, #chrono-files { max-height: 168px; overflow: auto; }
+#shots { overflow: auto; }
+
+/* latitude and longitude on one line; the label is the map link */
+.card dd.pair { display: flex; gap: 4px; }
+.card dd.pair input { min-width: 0; width: 50%; }
+.card dt a { color: var(--link); text-decoration: none; }
+.card dt a:hover { text-decoration: underline; }
+
+/* a second file of the same session: dimmed, because it is not the one being read */
+#chrono-files li.alt > span:first-child { opacity: .55; }
+
+/* the entry name in the title bar is the rename trigger; a stored file name opens its picture */
+.entry-label { cursor: pointer; border-bottom: 1px dotted var(--mid); }
+.entry-label:hover { color: var(--text); border-bottom-color: var(--link); }
+.card dd .filelink { cursor: pointer; color: var(--link); }
+.card dd .filelink:hover { text-decoration: underline; }
+.rename-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; }
+.rename-row input { width: 100%; }
+#rename-preview { margin: 10px 0 0; }
+.list li .badge {
+  font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--placeholder); border: 1px solid var(--mid); border-radius: 3px; padding: 0 4px; flex: 0 0 auto;
+}
+
+/* the photo row: the name opens it, the button changes it, a missing file says so */
+.card dd.photo-row { display: flex; align-items: center; gap: 6px; }
+.card dd.photo-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card dd.photo-row .missing { color: var(--danger, #d1242f); }
+.card dd.photo-row button { flex: 0 0 auto; }
+
+/* which page the target list belongs to, in the fold's heading */
+.fold-note { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--mid); flex: 0 0 auto; }
+
+/* the mapping row: "Target 1 reads shots [1] –5 of 20" */
+.map-control { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.map-control input { width: 54px; min-height: 22px; padding: 0 4px; font-size: 12px; }
+
+/* the shots this target reads are tinted in the mapping list */
+#shots li.in-range { background: rgba(47, 111, 208, .14); }
+#shots li.in-range.selected { background: var(--accent); }
+
+/* the preferences screen: config.json, edited where it lives */
+#prefs { width: min(880px, 92vw); }
+#prefs-text {
+  width: 100%; height: min(58vh, 520px); padding: 8px; resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px; line-height: 1.45;
+  color: var(--text); background: var(--window);
+  border: 1px solid var(--mid); border-radius: var(--radius);
+}
+.prefs-error { min-height: 16px; margin: 6px 0 0; font-size: 12px; color: var(--danger, #d1242f); }
+
+/* the tabs in the title bar: the logbook, and the report beside it */
+.tabs { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+.tab {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 10px;
+  font-size: 12.5px; color: var(--placeholder); background: transparent;
+  border: 1px solid transparent; border-radius: 4px 4px 0 0; cursor: pointer;
+}
+.tab:hover { color: var(--text); background: var(--alt); }
+.tab.active { color: var(--text); background: var(--window); border-color: var(--mid); }
+.tab .tab-close { opacity: .6; }
+.tab .tab-close:hover { opacity: 1; }
+main[hidden] { display: none !important; }
+.report-view { flex: 1; min-height: 0; display: flex; }
+.report-view[hidden] { display: none; }
+.report-view iframe { flex: 1; border: 0; background: #fff; }
+
+/* what a question keeps: line breaks, and a field to answer in */
+#ask-text { white-space: pre-line; }
+#ask input { width: 100%; margin-top: 4px; }
+
+/* printing from the window: only the report goes on the paper */
+@media print {
+  .titlebar, .statusbar, aside, .stage, .results, main, dialog { display: none !important; }
+  .report-view { display: block !important; }
+  .report-view iframe { width: 100%; height: 100vh; border: 0; }
+}
+
+/* the shot table: time and speed can be typed in, or a Mapping row dragged onto the hole */
+#impacts input.cell {
+  width: 100%; min-width: 64px; min-height: 22px; padding: 1px 4px;
+  font: inherit; font-size: 12px; text-align: right;
+  color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 3px;
+}
+#impacts input.cell:hover { border-color: var(--mid); }
+#impacts input.cell:focus { border-color: var(--accent); background: var(--window); outline: none; }
+#impacts tr.drag-over { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* the Load heading: the target's name, and a way to copy another target's rifle and load */
+#card-load h3 { display: flex; align-items: center; gap: 6px; }
+#card-load h3 select.copy-load {
+  margin-left: auto; min-width: 0; max-width: 132px; min-height: 22px; padding: 1px 6px;
+  font-size: 11px; color: var(--placeholder);
+}
+
+/* the shot the target is at: a blue edge, so the list can be followed while holes are marked */
+#shots li.current { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* the shot a hole reads: linked (click to unlink), from the range, or none */
+#impacts td.shotCell { text-align: center; color: var(--placeholder); cursor: default; }
+#impacts td.shotCell.linked { color: var(--accent-text); background: var(--accent); cursor: pointer; border-radius: 3px; }
+#impacts td.shotCell.unlinked { opacity: .5; cursor: pointer; }

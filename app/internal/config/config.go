@@ -1,0 +1,295 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+//   Project               :   Shotlog Logbook
+//   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
+//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//
+//   Package               :   config
+//   Version               :   0.21.0
+//   File                  :   config.go
+//   Created               :   14 Dec 2026
+//   Revised               :   15 Dec 2026 @ 08:55
+//
+//   config.json: the logbook root, the chosen units, the load folders and the programs to launch.
+//
+//   Functions/Types:
+//       type Unit struct
+//       type Quantity struct
+//       type Config struct
+//       func (Config) Quantities()
+//       func (Config) UnitFor()
+//       func Default()
+//       func Path()
+//       func Load()
+//       func (Config) Save()
+//       func Ensure()
+//       func Convert()
+//       func ToBase()
+//       func SaveText()
+//
+//   License:
+//       See <project root>/License.md
+//
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Package config is the logbook's settings file: where the entries live, which units are shown,
+// where loads and the other programs are.
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+const (
+	Author    = "George Leonard"
+	Email     = "georgelza@gmail.com"
+	Version   = "0.21.0"
+	Copyright = "Copyright 2026, - G Leonard"
+)
+
+// Unit is one choice for a quantity. Display = Base*Factor + Offset, so temperature (°F) and
+// pressure (inHg) fit the same arithmetic as length and velocity.
+type Unit struct {
+	ID       string  `json:"id"`
+	Label    string  `json:"label"`
+	Factor   float64 `json:"factor"`
+	Offset   float64 `json:"offset,omitempty"`
+	Decimals int     `json:"decimals"`
+}
+
+// Quantity is a group of units and the one chosen.
+type Quantity struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Choices []Unit `json:"choices"`
+	Chosen  string `json:"chosen"`
+}
+
+// Config is config.json.
+type Config struct {
+	Root    string `json:"root"`
+	Shooter string `json:"shooter"`
+
+	// Units are chosen by quantity id: length, velocity, energy, angular, atz, temperature,
+	// pressure, wind, direction.
+	Units map[string]string `json:"units"`
+
+	Loads struct {
+		Roots      []string `json:"roots"`
+		Extensions []string `json:"extensions"`
+		MaxDepth   int      `json:"maxDepth"`
+	} `json:"loads"`
+
+	Apps struct {
+		ChamberSim string `json:"chambersim"`
+		GRT        string `json:"grt"`
+		QuickLoad  string `json:"quickload"`
+	} `json:"apps"`
+
+	ReferenceLengthMm    float64 `json:"referenceLength_mm"`
+	ZoomStep             float64 `json:"zoomStep"` // one wheel notch multiplies the view by this
+	StatisticsConvention string  `json:"statisticsConvention"`
+	GroupBasis           string  `json:"groupBasis"`
+	Listen               string  `json:"listen"`
+}
+
+// catalytic: the unit tables, in the order the UI shows them.
+var quantities = []Quantity{
+	{ID: "length", Label: "Length", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 2}, {"cm", "centimetres", 0.1, 0, 3},
+		{"in", "inches", 1.0 / 25.4, 0, 3}, {"m", "metres", 0.001, 0, 4}}},
+	{ID: "distance", Label: "Distance", Chosen: "m", Choices: []Unit{
+		{"m", "metres", 1, 0, 1}, {"yd", "yards", 1.0936133, 0, 0}, {"ft", "feet", 3.2808399, 0, 0}}},
+	{ID: "velocity", Label: "Velocity", Chosen: "m/s", Choices: []Unit{
+		{"m/s", "metres per second", 1, 0, 1}, {"fps", "feet per second", 1 / 0.3048, 0, 1},
+		{"km/h", "kilometres per hour", 3.6, 0, 1}, {"mph", "miles per hour", 2.236936, 0, 1}}},
+	{ID: "energy", Label: "Energy", Chosen: "J", Choices: []Unit{
+		{"J", "joules", 1, 0, 0}, {"ft·lb", "foot-pounds", 0.737562149, 0, 0}}},
+	{ID: "angular", Label: "Group and offsets in", Chosen: "moa", Choices: []Unit{
+		{"moa", "minutes of angle", 1, 0, 3}, {"mil", "milliradians", 1, 0, 3}}},
+	{ID: "atz", Label: "Adjustment to zero in", Chosen: "moa", Choices: []Unit{
+		{"moa", "minutes of angle", 1, 0, 2}, {"mil", "milliradians", 1, 0, 2},
+		{"in", "inches", 1, 0, 2}, {"cm", "centimetres", 1, 0, 2}}},
+	{ID: "diameter", Label: "Bullet diameter", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 2}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
+	{ID: "mass", Label: "Bullet mass", Chosen: "gr", Choices: []Unit{
+		{"gr", "grains", 1, 0, 1}, {"g", "grams", 1.0 / 15.4323584, 0, 3}}},
+	{ID: "charge", Label: "Charge", Chosen: "gr", Choices: []Unit{
+		{"gr", "grains", 1, 0, 2}, {"g", "grams", 1.0 / 15.4323584, 0, 4}}},
+	{ID: "coal", Label: "Cartridge length (COAL)", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 2}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
+	{ID: "headspace", Label: "Headspace", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 3}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
+	{ID: "volume", Label: "Case volume", Chosen: "ml", Choices: []Unit{
+		{"ml", "millilitres", 1, 0, 2}, {"cm³", "cubic centimetres", 1, 0, 2},
+		{"gr", "grains of water", 15.4323584, 0, 1}}},
+	{ID: "temperature", Label: "Temperature", Chosen: "C", Choices: []Unit{
+		{"C", "degrees Celsius", 1, 0, 1}, {"F", "degrees Fahrenheit", 1.8, 32, 1}}},
+	{ID: "pressure", Label: "Air pressure", Chosen: "hPa", Choices: []Unit{
+		{"hPa", "hectopascals", 1, 0, 1}, {"inHg", "inches of mercury", 0.02952998, 0, 2},
+		{"psi", "pounds per square inch", 0.01450377, 0, 1}, {"bar", "bar", 0.001, 0, 3}}},
+	{ID: "wind", Label: "Wind speed", Chosen: "m/s", Choices: []Unit{
+		{"m/s", "metres per second", 1, 0, 1}, {"fps", "feet per second", 1 / 0.3048, 0, 1},
+		{"km/h", "kilometres per hour", 3.6, 0, 1}, {"mph", "miles per hour", 2.236936, 0, 1},
+		{"kn", "knots", 1.943844, 0, 1}}},
+	{ID: "direction", Label: "Wind direction", Chosen: "deg", Choices: []Unit{
+		{"deg", "degrees from the firing point", 1, 0, 0},
+		{"compass", "compass point", 1, 0, 0}}},
+}
+
+// Quantities returns the tables with the configured choice applied.
+func (c *Config) Quantities() []Quantity {
+	out := make([]Quantity, len(quantities))
+	for i, q := range quantities {
+		out[i] = q
+		out[i].Choices = append([]Unit(nil), q.Choices...)
+		if id, ok := c.Units[q.ID]; ok && id != "" {
+			out[i].Chosen = id
+		}
+	}
+	return out
+}
+
+// UnitFor returns the chosen unit for a quantity, and the unit itself.
+func (c *Config) UnitFor(quantity string) Unit {
+	for _, q := range quantities {
+		if q.ID != quantity {
+			continue
+		}
+		id := q.Chosen
+		if v, ok := c.Units[quantity]; ok && v != "" {
+			id = v
+		}
+		for _, u := range q.Choices {
+			if u.ID == id {
+				return u
+			}
+		}
+		return q.Choices[0]
+	}
+	return Unit{ID: "", Factor: 1}
+}
+
+// Default is the file written on first run.
+func Default() *Config {
+	c := &Config{
+		Root:                 ".",
+		Shooter:              "",
+		Units:                map[string]string{},
+		ReferenceLengthMm:    20,
+		ZoomStep:             1.15,
+		StatisticsConvention: "sample",
+		GroupBasis:           "centre",
+		Listen:               "127.0.0.1:0",
+	}
+	for _, q := range quantities {
+		c.Units[q.ID] = q.Chosen
+	}
+	c.Loads.Extensions = []string{".csrload", ".grtload"}
+	c.Loads.MaxDepth = 4
+	return c
+}
+
+// Path is the settings file inside a root.
+func Path(root string) string { return filepath.Join(root, "config.json") }
+
+// Load reads the file, filling anything absent from the defaults.
+func Load(root string) (*Config, error) {
+	c := Default()
+	b, err := os.ReadFile(Path(root))
+	if errors.Is(err, os.ErrNotExist) {
+		return c, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	// A damaged file must not stop the program: fall back to the defaults, keep the file.
+	if err := json.Unmarshal(b, c); err != nil {
+		return Default(), nil
+	}
+	if c.Units == nil {
+		c.Units = map[string]string{}
+	}
+	for _, q := range quantities {
+		if _, ok := c.Units[q.ID]; !ok {
+			c.Units[q.ID] = q.Chosen
+		}
+	}
+	if c.ReferenceLengthMm <= 0 {
+		c.ReferenceLengthMm = 20
+	}
+	if c.ZoomStep < 1.01 || c.ZoomStep > 3 {
+		c.ZoomStep = 1.15 // a wheel notch that doubles the view is not a zoom, it is a jump
+	}
+	return c, nil
+}
+
+// Save writes the file atomically, creating it on first run.
+func (c *Config) Save(root string) error {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := Path(root) + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, Path(root))
+}
+
+// Ensure writes a default config.json when there is none, and returns the loaded one.
+func Ensure(root string) (*Config, error) {
+	c, err := Load(root)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(Path(root)); errors.Is(err, os.ErrNotExist) {
+		if err := c.Save(root); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+}
+
+// Convert turns a base (SI) value into the chosen unit.
+func Convert(base float64, u Unit) float64 { return base*u.Factor + u.Offset }
+
+// ToBase turns a value in the chosen unit back into SI.
+func ToBase(v float64, u Unit) float64 {
+	if u.Factor == 0 {
+		return v
+	}
+	return (v - u.Offset) / u.Factor
+}
+
+// SaveText writes config.json from the text of an editor: an object of this shape, or nothing at all.
+// A bad save must never replace settings that work.
+func SaveText(root string, text []byte) error {
+	trimmed := bytes.TrimSpace(text)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return errors.New("config.json must be a JSON object: { ... }")
+	}
+	var probe Config
+	if err := json.Unmarshal(trimmed, &probe); err != nil {
+		return fmt.Errorf("config.json: %w", err)
+	}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	if trimmed[len(trimmed)-1] != '\n' {
+		text = append(trimmed, '\n')
+	}
+	tmp := Path(root) + ".tmp"
+	if err := os.WriteFile(tmp, text, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, Path(root))
+}

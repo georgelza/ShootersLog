@@ -1,0 +1,344 @@
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+//   Project               :   Shotlog Logbook
+//   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
+//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//
+//   Package               :   main
+//   Version               :   0.21.0
+//   File                  :   app.go
+//   Created               :   14 Dec 2026
+//   Revised               :   15 Dec 2026 @ 08:55
+//
+//   What the window can be asked for: open a logbook or one entry, save a copy, place a target's number.
+//
+//   Functions/Types:
+//       type App struct
+//       func (App) startup()
+//       func (App) documentOpened()
+//       func (App) Version()
+//       func (App) Root()
+//       func (App) Open()
+//       type KindOpen type
+//       func classifyFolder()
+//       func hasEntryChild()
+//       func logbookRootForEntry()
+//       func (App) openFolder()
+//       func (App) openPath()
+//       func (App) SaveEntryAs()
+//       func (App) ReloadConfiguration()
+//       func (App) applyConfig()
+//       func isFile()
+//       func (App) Print()
+//       func (App) About()
+//       func (App) RevealRoot()
+//       func (App) PickFile()
+//
+//   License:
+//       See <project root>/License.md
+//
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"logbook/internal/config"
+	"logbook/internal/httpserver"
+	"logbook/internal/store"
+)
+
+// App is what the window and the page can ask for: the few things a web page cannot do for itself —
+// the platform's file panels, the menu's actions, and where the record lives.
+type App struct {
+	ctx     context.Context
+	pending string // a file the Finder opened before the window was ready
+	root    string
+	store   *store.Store
+	config  *config.Config
+	server  *httpserver.Server
+	version string
+}
+
+// startup is called when the window exists; the dialogs need a context.
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	log.Printf("logbook %s — window — root %s", a.version, a.root)
+	if pending := a.pending; pending != "" {
+		a.pending = ""
+		go func() { _, _ = a.openPath(pending) }()
+	}
+}
+
+// documentOpened is a logbook.json opened from the Finder (double-click, drag onto the icon). It can
+// arrive before the window: the path waits in `pending` and startup opens it.
+func (a *App) documentOpened(path string) {
+	if a.ctx == nil {
+		a.pending = path
+		return
+	}
+	_, _ = a.openPath(path)
+}
+
+// Version is the running build, for the About box and the page's status bar.
+func (a *App) Version() string { return a.version }
+
+// Root is the folder the entries live in.
+func (a *App) Root() string { return a.root }
+
+// Open asks for a folder with the platform's own panel: either the logbook (a folder whose children
+// are entries) or one entry's folder, and opens it.
+//
+// It is a folder panel on purpose. Wails hands a filter pattern to macOS's UTType, and a file name
+// there ("logbook.json") is not a type: the panel raised NSInvalidArgumentException and took the
+// program with it. A folder needs no filter, and an entry is a folder.
+func (a *App) Open() (string, error) {
+	dir, err := wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		Title:            "Open a logbook folder, or one entry",
+		DefaultDirectory: a.root,
+	})
+	if err != nil || dir == "" {
+		return "", err
+	}
+	return a.openFolder(dir)
+}
+
+// KindOpen says what a chosen folder is.
+type KindOpen string
+
+const (
+	// KindEntry is a folder with logbook.json in it: one entry.
+	KindEntry KindOpen = "entry"
+	// KindLogbook is a folder whose children are entries: the logbook itself.
+	KindLogbook KindOpen = "logbook"
+)
+
+// classifyFolder says what a chosen folder is, or why it is neither. A logbook keeps its entries in
+// a data folder (so <logbook> itself holds config.json, index.json and data/); a folder whose own
+// children are entries is accepted too, since a logbook copied from elsewhere may not have the data
+// folder.
+func classifyFolder(dir string) (KindOpen, error) {
+	if isFile(filepath.Join(dir, "logbook.json")) {
+		return KindEntry, nil
+	}
+	if hasEntryChild(filepath.Join(dir, "data")) || hasEntryChild(dir) {
+		return KindLogbook, nil
+	}
+	return "", fmt.Errorf("%s is neither an entry (it has no logbook.json) nor a logbook "+
+		"(no data folder with an entry in it)", dir)
+}
+
+// hasEntryChild reports whether dir holds at least one entry folder.
+func hasEntryChild(dir string) bool {
+	children, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, child := range children {
+		if !child.IsDir() || strings.HasPrefix(child.Name(), ".") {
+			continue
+		}
+		if isFile(filepath.Join(dir, child.Name(), "logbook.json")) {
+			return true
+		}
+	}
+	return false
+}
+
+// logbookRootForEntry is the logbook an entry folder belongs to: the parent of its data folder. An
+// entry sitting directly under a folder (no data folder) takes that folder as its logbook only when
+// the logbook's data folder would hold it.
+func logbookRootForEntry(entryDir string) (string, error) {
+	parent := filepath.Dir(entryDir)
+	if filepath.Base(parent) == "data" {
+		return filepath.Dir(parent), nil
+	}
+	if isFile(filepath.Join(parent, "data", filepath.Base(entryDir), "logbook.json")) {
+		return parent, nil
+	}
+	return "", fmt.Errorf("%s is not inside a logbook — an entry sits in <logbook>/data/<entry>", entryDir)
+}
+
+// openFolder opens what the user chose: one entry, or a logbook and its newest entry.
+func (a *App) openFolder(dir string) (string, error) {
+	kind, err := classifyFolder(dir)
+	if err != nil {
+		return "", err
+	}
+	if kind == KindEntry {
+		return a.openPath(filepath.Join(dir, "logbook.json"))
+	}
+	root := abs(dir)
+	if root != a.root {
+		cfg, err := config.Ensure(root) // a logbook's settings live with it
+		if err != nil {
+			return "", err
+		}
+		a.root = root
+		a.applyConfig(cfg)
+		a.store.Root = root
+		if _, err := os.Stat(filepath.Join(root, "index.json")); err != nil {
+			_ = a.store.RebuildIndex()
+		}
+	}
+	entries, err := a.store.Entries()
+	if err != nil {
+		return "", err
+	}
+	newest := ""
+	if len(entries) > 0 {
+		newest = entries[0].Dir
+	}
+	// the page reloads the entry list and shows the newest entry of the folder just opened
+	wailsruntime.EventsEmit(a.ctx, "open-entry", newest)
+	return newest, nil
+}
+
+// openPath switches to the entry a logbook.json belongs to: the entry's logbook becomes the open one
+// when it lies elsewhere, and the page is told to show it.
+func (a *App) openPath(path string) (string, error) {
+	if !isFile(path) {
+		return "", fmt.Errorf("%s is not a logbook.json", path)
+	}
+	dir := filepath.Dir(path)
+	if !isFile(filepath.Join(dir, "logbook.json")) {
+		return "", fmt.Errorf("%s is not an entry (no logbook.json beside it)", path)
+	}
+	root, err := logbookRootForEntry(abs(dir))
+	if err != nil {
+		return "", err
+	}
+	if root != a.root {
+		cfg, err := config.Ensure(root)
+		if err != nil {
+			return "", err
+		}
+		a.root = root
+		a.applyConfig(cfg)
+		a.store.Root = root
+	}
+	name := filepath.Base(dir)
+	wailsruntime.EventsEmit(a.ctx, "open-entry", name)
+	return name, nil
+}
+
+// SaveEntryAs writes a copy of the entry's document where the user chooses: the record can leave
+// the logbook without being moved out of it.
+func (a *App) SaveEntryAs(dir string) (string, error) {
+	if dir == "" {
+		return "", fmt.Errorf("no entry is open")
+	}
+	source := filepath.Join(a.root, dir, "logbook.json")
+	if _, err := os.Stat(source); err != nil {
+		return "", err
+	}
+	target, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+		Title:            "Save a copy of the entry",
+		DefaultFilename:  dir + ".json",
+		DefaultDirectory: a.root,
+		Filters:          []wailsruntime.FileFilter{{DisplayName: "Logbook entry", Pattern: "*.json"}},
+	})
+	if err != nil || target == "" {
+		return "", err
+	}
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(target, data, 0o644); err != nil {
+		return "", err
+	}
+	return target, nil
+}
+
+// ReloadConfiguration reads config.json again — after Preferences has been edited — and tells the
+// page, so the units and the folders it shows are the ones on disk.
+func (a *App) ReloadConfiguration() {
+	cfg, err := config.Load(a.root)
+	if err != nil {
+		a.warn("Could not read config.json", err.Error())
+		return
+	}
+	a.applyConfig(cfg)
+	if a.ctx != nil {
+		wailsruntime.EventsEmit(a.ctx, "config")
+	}
+}
+
+// applyConfig keeps the three readers of the settings on the same file.
+func (a *App) applyConfig(cfg *config.Config) {
+	a.config = cfg
+	a.store.Units = cfg
+	a.server.Config = cfg
+}
+
+// isFile says whether the path is a file that exists.
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+// Print hands the report to the platform's print dialog. The report is shown in a tab, and the
+// print stylesheet leaves only that tab on the paper.
+func (a *App) Print() {
+	if a.ctx == nil {
+		return
+	}
+	wailsruntime.WindowPrint(a.ctx)
+}
+
+// About says which build is running, where the entries are, and what the format is.
+func (a *App) About() string {
+	entries, _ := a.store.Entries()
+	message := fmt.Sprintf("Shotlog Logbook %s\n\nOne record per entry: entry, target pages, targets, "+
+		"chronograph sessions.\n\n%s\n%d entr(y/ies).", a.version, a.root, len(entries))
+	_, _ = wailsruntime.MessageDialog(a.ctx, wailsruntime.MessageDialogOptions{
+		Type:    wailsruntime.InfoDialog,
+		Title:   "About Shotlog Logbook",
+		Message: message,
+	})
+	return message
+}
+
+// RevealRoot opens the logbook folder in the platform's file manager.
+func (a *App) RevealRoot() error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", a.root)
+	case "windows":
+		cmd = exec.Command("explorer", a.root)
+	default:
+		cmd = exec.Command("xdg-open", a.root)
+	}
+	return cmd.Start()
+}
+
+// PickFile is the platform's Open panel for a photograph or a chronograph file: the path is what
+// the Go side can read, and it is what a web page could never have.
+func (a *App) PickFile(kind string) (string, error) {
+	// the pattern is a list of bare extensions: Wails hands each to macOS's UTType, and anything else
+	// (a file name, a "*") makes the panel throw and takes the program with it
+	filter := wailsruntime.FileFilter{DisplayName: "Photographs", Pattern: "*.jpg;*.jpeg;*.png;*.heic"}
+	switch kind {
+	case "chrono":
+		filter = wailsruntime.FileFilter{DisplayName: "Chronograph files", Pattern: "*.csv;*.xlsx;*.fit"}
+	case "load":
+		filter = wailsruntime.FileFilter{DisplayName: "Loads", Pattern: "*.csrload;*.grtload"}
+	}
+	return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		Title:            "Choose a file",
+		DefaultDirectory: a.root,
+		Filters:          []wailsruntime.FileFilter{filter},
+	})
+}

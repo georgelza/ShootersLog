@@ -45,35 +45,35 @@
             "id": "T-40a1d3bf",
             "label": "Target 1",
             "caliber": "300PRC",
-            "holes": 2,
+            "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           },
           {
-            "id": "T-492b5983",
+            "id": "T-ebc1291f",
             "label": "Target 2",
             "caliber": "300PRC",
-            "holes": 2,
+            "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           },
           {
-            "id": "T-bff3202f",
+            "id": "T-47b8e581",
             "label": "Target 3",
             "caliber": "300PRC",
-            "holes": 2,
+            "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           },
           {
-            "id": "T-76dab760",
+            "id": "T-7b02b6fd",
             "label": "Target 4",
             "caliber": "300PRC",
-            "holes": 2,
+            "holes": 3,
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
           }
         ]
       }
     ],
     "targets": 6,
-    "holes": 18
+    "holes": 22
   },
   {
     "dir": "11022023_xxx_GLeonard",

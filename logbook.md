@@ -1,9 +1,9 @@
-# Logbook
+# Shotlog Logbook
 
 ChamberSim Reloaded computes what a load should do before it is fired. The logbook records **what it did** once the trigger
 was pulled: the day, the gun, the load, the paper, and the chronograph.
 
-It is built to stand on its own. The Logbook is **its own application**, written in Go and shipped as one static binary
+It is built to stand on its own. Shotlog Logbook is **its own application**, written in Go and shipped as one static binary
 (§14), so a shooter who never opens the solver can still keep the record: photographs, chronograph files, groups, and the
 results of a day. When the
 load *was* developed here, the page points at the `.csrload` that produced it, and the two halves join up — but the pointer is
@@ -395,29 +395,36 @@ profile store beside the loads and the guns.
 #### 4.1 The folders
 
 ```
-<root>/                                   # the project folder, or any folder `--root` names
+<root>/                                   # the logbook folder, or any folder `--root` names
+├── run.sh                                # starts the window (the program lives in app/)
 ├── config.json                           # settings, presets, the remembered root (§9.3)
 ├── index.json                            # every entry: date, location, shooter, its pages, and
 │                                         # each page's targets beneath it (§4.2)
-├── 09122026_Bisley_Range_G_Smit/         # <ddmmyyyy>_<location>_<shooter>, spaces -> _
-│   ├── logbook.json                      # the entry: its shot places, targets, datasets
-│   ├── source_artefacts/                 # PRE: the photos as uploaded, never rewritten
-│   │   ├── 3d1f7c2e-….jpg
-│   │   └── 81aa50d4-….png
-│   ├── photos/                           # the entry's picture library, imported by hand
-│   ├── output_artefacts/                 # POST: one overlay per target, plus exports
-│   │   ├── 100m_t1_300PRC_N55542.5_overlay.png
-│   │   ├── 100m_t2_223Rem_55gr_overlay.png
-│   │   └── 100m_shots.csv                           (M4)
-│   └── chrono/                           # the chronograph files themselves
-│       ├── 100m.xlsx                     # Garmin Xero
-│       ├── labradar_100m.csv             # Labradar
-│       └── magnetospeed_100m.csv
-├── 09122026_Bisley_Range_J_Van_Wyk/      # same day, same range, another shooter: another entry
-│   └── …
-└── 13122026_Krokodilspruit_Range_G_Smit/
-    └── …
+├── app/                                  # the program: sources, and build/bin/Logbook.app
+└── data/                                 # the shoot records, one folder per entry
+    ├── 09122026_Bisley_Range_G_Smit/     # <ddmmyyyy>_<location>_<shooter>, spaces -> _
+    │   ├── logbook.json                  # the entry: its shot places, targets, datasets
+    │   ├── source_artefacts/             # PRE: the photos as uploaded, never rewritten
+    │   │   ├── 3d1f7c2e-….jpg
+    │   │   └── 81aa50d4-….png
+    │   ├── photos/                       # the entry's picture library, imported by hand
+    │   ├── output_artefacts/             # POST: one overlay per target, plus exports
+    │   │   ├── 100m_t1_300PRC_N55542.5_overlay.png
+    │   │   ├── 100m_t2_223Rem_55gr_overlay.png
+    │   │   └── 100m_shots.csv
+    │   └── chrono/                       # the chronograph files themselves
+    │       ├── 100m.xlsx                 # Garmin Xero
+    │       ├── labradar_100m.csv         # Labradar
+    │       └── magnetospeed_100m.csv
+    ├── 09122026_Bisley_Range_J_Van_Wyk/  # same day, same range, another shooter: another entry
+    │   └── …
+    └── 13122026_Krokodilspruit_Range_G_Smit/
+        └── …
 ```
+
+The root holds only the two settings files (`config.json`, `index.json`), the launcher and the two folders: `data/` is the
+logbook itself (the records) and `app/` is the program. `index.json` stays in the root, outside `data/`, because it is
+derived from everything in `data/` and belongs to the folder rather than to the records.
 
 Each entry directory is self-contained: the document plus every artefact that document mentions. Copy it to another machine,
 zip it, put it on a stick — it still opens, because every path inside is relative to the directory it sits in.
@@ -1802,7 +1809,7 @@ Settled:
 | 1 | name | **Logbook**; a day is an **entry**, a page at a distance is a **shot place**, an aim on that page is a **target** (its aim point is the POA) |
 | 2 | what a day holds | date, **one location**, shooter, conditions; the `chrono/` files. **No gun** — a day may hold several |
 | 3 | what a shot place holds | **target distance**, photo, reference — the paper. **Not** the gun: the firearm, calibre, bullet and optional load belong to each target |
-| 4 | folders | `<root>/<ddmmyyyy>_<location>_<shooter>/` with `logbook.json`, `source_artefacts/` (pre), `output_artefacts/` (post) and `chrono/` |
+| 4 | folders | `<root>/data/<ddmmyyyy>_<location>_<shooter>/` with `logbook.json`, `source_artefacts/` (pre), `output_artefacts/` (post) and `chrono/` |
 | 5 | photos | copied into `source_artefacts/`, uuid names, original name kept, never rewritten |
 | 6 | outputs | **one per target**, named `<distance>_t<n>_<calibre>_<propellant><charge>_overlay.png`, written into `output_artefacts/`, listed in that target's `outputs` |
 | 7 | speeds | mapped **per target** by `dataset` + `firstShot`, or typed per hole; a page of five targets may use five sessions, five slices of one, or a mixture |
@@ -2509,8 +2516,10 @@ still in the field: the save then wrote the document as it was *before* the edit
 (headspace 2.198 reverting to 2.1654). *Save* and *Save As…* now let go of the focused field first, which runs that field's
 own handler, and only then save — the typed value is in the document before the file is written.
 
-**`run.sh` is the way in.** `logbook/run.sh` starts the window (Launch Services on macOS, the binary elsewhere) and builds
-it on first use if it is missing; arguments are handed to the binary (`./run.sh -root ~/shoots`). The browser version,
+**`run.sh` is the way in.** `run.sh` in the logbook folder starts the window (Launch Services on macOS, the binary
+elsewhere) against that folder and builds it on first use if it is missing; arguments are handed to the binary
+(`./run.sh -root ~/shoots`). The program and all its source live in `app/`; the records live in `data/`; `config.json` and
+`index.json` stay in the root. The browser version,
 `logbook serve`, is **deprecated**: it is kept for development and the tests, and is no longer the program.
 
 **Conditions sits directly under Entry** in the right-hand column: the day's weather belongs to the day, before the page's
@@ -2531,6 +2540,49 @@ well, and six of those made a **120 MB** document that the window's frame would 
 
 The order inside a page is: its settings, then each target's rifle and load, then the picture with every target's marks, then
 the printed cards of the targets that have none placed.
+
+#### 16.4.16 The rifle typed once, and a number on every target
+
+**A page's targets usually share a rifle and a load.** Retyping them for every target was the largest
+repetition in the program, so every target after the first has **copy #…** in its Load heading: choosing
+another target of the page copies `gun`, `caliber`, `bulletDiameter_mm` and the whole `load` object
+(lots, case volume, shoulder, COAL, the load's path). Everything that is *this* target's own is left
+alone — `aim`, `impacts`, `dataset`, `firstShot`, `panel`, `panelChrono`, `number`. The copy is a deep
+copy of plain JSON, so editing the copy afterwards never reaches back to the target it came from.
+
+**Each target's number is on the page.** The ordinal in the page's target list — the number the sidebar
+shows — is drawn in a small dark badge beside the aim (a fraction of the picture's width for its size,
+so it reads the same at 5712 px and at the report's 1800). The position is stored as `number: {x, y}`, a
+fraction of the picture like the cards, so the page, the exported overlay and the report place it
+identically. Until it is placed it sits 24 px right and 24 px above the aim.
+
+It is placed with the keyboard's grammar rather than a drag: **click the badge** and its ring turns
+dotted — it is picked up and follows the pointer; **click** again (or press **Enter**) to put it down,
+which saves the placement; **Escape** puts it back where it was. A press anywhere else while it is picked
+up also puts it down there, so a click is enough to correct a misplacement.
+
+| Key | Meaning |
+|---|---|
+| `number.x`, `number.y` | where the target's number is drawn, as fractions of the picture (absent: beside the aim) |
+
+#### 16.4.17 Provenance that stays true, and a list that follows
+
+| Rule | Why |
+|---|---|
+| **editing a load makes it `manual`** | a load read by `Load…` carries its source (`chambersim`, `grt`, `quickload`) and its path. Copying it to another target keeps that — it *is* the same load. The first edit to any load field (bullet, powder, a lot, charge, case volume, COAL, shoulder, headspace, brass, primer, mass) sets `load.source = manual` in the document and in the field on screen, because from then on the numbers are the shooter's, not the file's. The rifle's own rows — gun, calibre, bullet diameter — are the target's, and leave the source alone |
+| **the Mapping list follows the target** | the shot being read is marked with a blue edge (`li.current`), and the list scrolls it into view when it falls below the fold — with twenty shots and eight holes the rows past shot 6 are off the pane, and the user should not have to hunt for where they are. `scrollIntoView({ block: 'nearest' })` moves only when the row is out of sight, so the list does not jump while it is being read |
+
+#### 16.4.18 One shot, one hole — and the list starts where the target starts
+
+| Rule | Why |
+|---|---|
+| **the Mapping list starts at the target's first shot** | choosing a target, or changing its `firstShot`, scrolls the list so that shot is the top row — three used shots (3, 4, 6) are visible together, instead of the list resting on the last one with the first out of sight. Within the same slice, marking a hole only scrolls far enough to keep the shot being read in sight, so the list does not jump while it is worked |
+| **a hole can be linked, unlinked and re-linked** | the shot table gained a `shot` column: `3` from the target's range, highlighted when the hole was linked by hand. Clicking a linked number sets `datasetShot: -1` — the hole stays, reads no shot, and its time and velocity go; clicking it again returns to the range (`0`) |
+| **a shot belongs to one hole** | dropping a Mapping row on a hole checks every other hole first, implicit range included. If the shot is already read, the drop is refused and the status bar names the hole that has it: *"shot 6 already belongs to hole 1 — unlink it in the shot table first"*. An unlinked hole (`-1`) does not count as reading anything, so the shot becomes available again |
+
+`-1` is a third state of `datasetShot`, next to `0` (follow the range) and `n` (this shot): it is what
+"unlink" means in the document, and the derived speeds and the report both honour it — an unlinked hole
+has no time, no velocity and does not count in the session.
 
 #### 16.5 Settings and units
 
@@ -2628,13 +2680,13 @@ the system dialog, and the program is one icon instead of a browser tab.
 
 - the window loads the page from the mux that already exists (`assetserver.Options.Handler`), so every `/api/*` route, the
   canvas and the report are the same code — nothing in `internal/` changed;
-- the menu bar is **Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
+- the menu bar is **Shotlog Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
   it is called — the first build had **File** first, so its items appeared under *Logbook*. The application menu is now
-  declared first and explicitly: **Logbook** → *Preferences…* (⌘, — the **settings screen** below), *Reload Configuration*
-  (reads `config.json` again and redraws the page's units), *Quit Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
+  declared first and explicitly: **Shotlog Logbook** → *Preferences…* (⌘, — the **settings screen** below), *Reload Configuration*
+  (reads `config.json` again and redraws the page's units), *Quit Shotlog Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
   a **folder** panel: the logbook itself or one entry, below), *Save* (⌘S), *Save As…* (⇧⌘S, a copy of the record where the
-  user chooses). **Help** → *About Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
-- **the preferences screen is in the window**: *Logbook ▸ Preferences…* shows `config.json` in a monospaced editor with the
+  user chooses). **Help** → *About Shotlog Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
+- **the preferences screen is in the window**: *Shotlog Logbook ▸ Preferences…* shows `config.json` in a monospaced editor with the
   file's path above it. Saving is validated on the Go side (`config.SaveText`: it must be a JSON object of the settings'
   shape) before anything is written, so a broken edit cannot leave settings the program would then use; the error is shown
   in the screen and the file is untouched. A good save reloads and redraws the page (units, load folders, programs);

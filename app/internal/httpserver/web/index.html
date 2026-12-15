@@ -96,13 +96,13 @@
 </main>
 
 <section id="report-view" class="report-view" hidden>
-  <iframe id="report-frame" title="Report"></iframe>
+  <div id="report-pane" class="report-pane"></div>
 </section>
 
 <dialog id="photo-view">
   <form method="dialog">
     <h2 id="photo-view-title">Photo</h2>
-    <img id="photo-view-img" alt="" style="max-width:80vw;max-height:70vh;display:block;margin:0 auto 10px">
+    <img id="photo-view-img" alt="" draggable="false" style="max-width:80vw;max-height:70vh;display:block;margin:0 auto 10px">
     <div class="dialog-actions"><button value="close" class="primary">Close</button></div>
   </form>
 </dialog>
@@ -162,7 +162,18 @@
 </dialog>
 
 <dialog id="prefs">
-  <h2>Preferences</h2>
+  <div class="prefs-head">
+    <h2>Preferences</h2>
+    <img class="prefs-logo" src="logo.png" alt="">
+  </div>
+  <nav id="prefs-tabs" class="tabs prefs-tabs" aria-label="Preference pages">
+    <button class="tab active" data-prefs="logbook">Logbook</button>
+    <button class="tab" data-prefs="units">Units</button>
+    <button class="tab" data-prefs="loads">Load files</button>
+    <button class="tab" data-prefs="programs">Programs</button>
+    <button class="tab" data-prefs="behaviour">Behaviour</button>
+    <button class="tab" data-prefs="report">Report</button>
+  </nav>
   <div id="prefs-body" class="settings prefs-body"></div>
   <p class="prefs-error" id="prefs-error"></p>
   <div class="dialog-actions">

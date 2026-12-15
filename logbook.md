@@ -2327,7 +2327,7 @@ showed the on-screen card larger than the exported one; the earlier minimum-widt
 | Change | Rule |
 |---|---|
 | **the card text is a typeface** | the renderer embeds Go Regular and Go Bold (`x/image/font/gofont`) and draws at the size the card needs; the scaled 13 px bitmap — legible but chunky — is only the fallback if the fonts fail to parse |
-| **the stored photo, not a stale name** | the Page card shows the file that is actually in `source_artefacts/` (`P-9db244d7.jpg`); the upload name is the tooltip. The old `logbook-3474732318.jpg` was the temporary name an earlier upload recorded |
+| **the stored photo, not a stale name** | the Target Page card shows the file that is actually in `source_artefacts/` (`P-9db244d7.jpg`); the upload name is the tooltip. The old `logbook-3474732318.jpg` was the temporary name an earlier upload recorded |
 | **the right column reads** | Labels on one line, a wider label column, the Entry card compact (single-line note) and shorter condition labels — nothing clipped (`Shooting dir`, `Inclination ±`, `Wind ref`) |
 | **the report** | page one is the day: **Entry**, **Conditions**, then per page its settings, per target its rifle and load (bullet, mass, powder, charge, COAL, headspace, brass, primer), and the picture with the overlay. The **measurements** — group, chronograph and the shot table — start on a new page (`page-break-before`), so no table sits under a picture |
 | **the shot table's speed column** | headed `v [fps]` — the velocity unit the entry uses (fps, m/s, km/h, mph), not a bare `v` |
@@ -2539,7 +2539,8 @@ well, and six of those made a **120 MB** document that the window's frame would 
 | **the picture is sized for paper** | the longer side is capped at **1800 px** and encoded as JPEG (quality 90): the same entry's report is now **1.6 MB** instead of 120 MB, and a card's text is still around 27 px — legible on A4 at 200 dpi |
 
 The order inside a page is: its settings, then each target's rifle and load, then the picture with every target's marks, then
-the printed cards of the targets that have none placed.
+the printed cards of the targets that have none placed. *(Superseded by §16.4.19: the report prints one picture per target
+again, each with its own two cards.)*
 
 #### 16.4.16 The rifle typed once, and a number on every target
 
@@ -2583,6 +2584,155 @@ up also puts it down there, so a click is enough to correct a misplacement.
 `-1` is a third state of `datasetShot`, next to `0` (follow the range) and `n` (this shot): it is what
 "unlink" means in the document, and the derived speeds and the report both honour it — an unlinked hole
 has no time, no velocity and does not count in the session.
+
+#### 16.4.19 The report's heading, and one picture per target
+
+- **the heading is `Shotlog - Logbook`**, with the program's icon aligned to the **right** of the heading line, and no date
+  — the day is in the Entry table below. The icon is embedded as a data URI from `internal/httpserver/web/logo.png` (the app
+  icon at 256 px), so the report keeps its mark when it is saved or printed;
+- **the report is rendered into the tab, not into a frame**: an `<iframe>` prints only the screenful it shows — the window
+  printed 2 pages where the report has 10. The page now fetches `/report/<entry>`, takes its `<style>` (scoped under `.doc`,
+  so it cannot reach the sidebar; the app's own table styles are scoped to `#impacts` so they cannot reach the report) and
+  its body, and puts them in the tab. Printing the window prints the document: **10 pages**, the same as the report on its
+  own, with `.break` still starting the measurements on a fresh sheet;
+- **a page is printed once per target**: each target's heading and load table are followed by *that target's* picture — the
+  page's photograph with its own aim, holes, group, number and **its own two overlay cards** (group and chronograph). A page
+  of four targets is four pictures, not one picture with every group on it (which was §16.4.15's rule and is now replaced).
+  The cards are always drawn in the picture: a target whose cards were never placed uses its default placement, the
+  chronograph card stacked under the group card, so every picture carries both;
+- the separate HTML `cards` tables under the picture are gone with the page-wide picture. `render.Page` was removed with
+  it: `render.Target` is the one picture function again, and its test holds that a target's picture carries its own marks
+  and no other target's;
+- **each target prints on a single sheet.** The paper's size and orientation come from `config.json` (`@page { size: <size>
+  <orientation>; margin: 12mm }`); every target is one `.target-block` (the page heading and settings sit inside the first
+  target's block, then the target's own heading, load table and picture), `break-inside: avoid`, with `break-before: page`
+  between blocks. A target's picture is capped at 12 cm high on paper so the block always fits one sheet. Measured on the
+  real report: 9 sheets — Entry + Conditions, then one per target (page 3's four targets take sheets 4–7), then the
+  measurements.
+
+#### 16.4.20 The window's colours come from config.json
+
+- **`config.json` has `"theme"`: `dark` (default) or `light`**, offered as *Theme* in Preferences ▸ Behaviour. The page sets
+  `data-theme` on `<html>` from it as soon as the config is read (and again after Preferences saves, and on reload), so the
+  choice belongs to the logbook folder rather than to a browser profile.
+- it threw a real fault into relief: the report is rendered into the page (§16.4.19), and its stylesheet carried
+  `body { margin:0; background:#fff }` — so opening the Report tab painted the whole window white until the program was
+  restarted. The body rule is now an attribute on the standalone report's `<body>` (which the page never imports); the report
+  keeps its own white `.doc` card in either theme.
+
+#### 16.4.21 The report's paper is a setting
+
+`config.json` carries `"report": { "pageSize": "A4", "orientation": "portrait" }` — offered in **Preferences ▸ Report**
+(*Page size*: A4, A3, A5, Letter, Legal, Tabloid; *Orientation*: portrait, landscape; defaults A4 portrait).
+Preferences is the one editor: every key in `config.json` has a field there, and the screen is **six tabs**; the dialog is
+one fixed size on every tab (900 × 720, sized to the largest — Units — so switching tabs never resizes the window) with the
+program's icon at its top right, and *About Shotlog Logbook* shows the version and the one-line description only — no
+folder path, no entry count. Every key in the file has a field there — Logbook (root,
+shooter, theme), Units (the 16 quantities), Load files (folders, extensions, depth), Programs (the three commands),
+Behaviour (reference length, wheel zoom, statistics, group basis) and Report (page size, orientation). `listen` is the one
+key without a field: it belongs to the deprecated `logbook serve` and has no place on the screen. *Reload Configuration*
+in the menu stays for a file edited outside the program.
+
+**The reference length is a value with its unit.** Behaviour shows it as a number and a picker (`mm` or `in`) and keeps
+the number in **millimetres** in `config.json` (`referenceLength_mm`, with `referenceLengthUnit` only recording how the
+screen shows it) — so the scale never depends on the display choice. Wiring it also exposed a real bug: the old field read
+`cfg.referenceLengthMm`, a name the JSON does not have (`referenceLength_mm` is the key), so it was always empty and its
+save was ignored; the default for *Set reference* now truly follows the setting. The report's
+`@page` rule is written from it (`size: A4 landscape; margin: 12mm`), so the print dialog's paper matches what the layout was
+computed for. Saving Preferences reloads an open report tab.
+
+**Printing goes through our own Cocoa call on macOS.** The toolkit's print function (`runtime.WindowPrint`) sets
+`pInfo.orientation = NSPaperOrientationLandscape` on the shared `NSPrintInfo` (Wails `Application.m`), so a portrait setting
+still opened the print preview sideways, with the page size ignored. `print_darwin.go`/`print_darwin.m` find the window's
+`WKWebView` and run `printOperationWithPrintInfo:` with an `NSPrintInfo` whose paper size and orientation are the ones in
+`config.json` (`paperPoints`: A4 595×842 pt, A3, A5, Letter, Legal, Tabloid; margins 0 — the report's `@page` margin lays it
+out). Windows and Linux keep `runtime.WindowPrint`.
+
+On a landscape sheet the height is short (A4 landscape: 186 mm of paper, 162 mm inside the margins), so the target block
+lays the load table and the picture **side by side** (`display: grid; grid-template-columns: 1fr 1fr` in the print
+stylesheet under `.doc.landscape`) and caps the picture at 10 cm high. Measured: A4 portrait prints the real entry in 9
+sheets, A4 landscape in 10 with every target still whole on its own sheet (table left, picture right), and the PDF's
+MediaBox turns from 595×842 pt to 842×595 pt.
+
+#### 16.4.22 A target's load in units of its own
+
+The Load card's unit pickers used to write `config.json` — changing one target's bullet diameter to inches changed every
+target of every entry. A picker in the **Load** table now writes `units` on that **target** instead
+(`target.units: {"diameter": "mm"}`, `{"mass": "g"}`, …), a deviation from the defaults in `config.json` that travels with
+the document: one page can hold a 6.5 CM target shown in millimetres and a .308 target shown in inches. Choosing the
+target's default again deletes the deviation rather than storing a duplicate of the setting.
+
+- the lookup is `unitForTarget(t, quantity)`: the target's own choice, else the entry's, else `config.json`;
+- the report's load table resolves the same way (`unitsWith(units, t.Units)`), so the printed bullet diameter is `6.50 mm`
+  for one target and `0.3079 in` for the next.
+
+Preferences also gained a little air: every tab's rows are in a grid with an **8 px** gap (the selects used to touch), and
+the fixed dialog grew to 800 × 792 to keep the largest tab (Units, 584 px) fitting on every tab.
+
+#### 16.4.23 Exported overlays join the photo library
+
+`GET /api/photos/<entry>` used to list `photos/` only, so the pictures the Export button wrote sat unseen in
+`output_artefacts/`. The library is now **one list of pictures from both folders**: each row carries its folder and path
+(`photos/x.jpg`, `output_artefacts/50m_t1_…_overlay.png`), exports are marked with an `export` badge, clicking either opens
+it in the viewer (the media URL follows its path), and `−` deletes it from the folder it came from — `DELETE
+/api/photos/<entry>?path=<folder/name>`, which accepts only those two folders and a bare file name. Non-picture files in
+`output_artefacts/` (a future csv) are left out by extension.
+
+#### 16.4.24 An export is named after its page and its target
+
+The export's file name carried only the distance, the target's number, the calibre and the load
+(`50m_t1_6.5CM_Vihtavuori_N555_42.5_overlay.png`). Two pages at the same distance — `page1 50 m` and
+`page2 50 m` — therefore exported to the **same file**, and the second silently overwrote the first: export appeared to work
+on the first page only. The page's name now leads the name (`page1_50_m_t1_…_overlay.png`,
+`page2_50_m_t1_…_overlay.png`), falling back to the distance when a page has no label, and the charge is written to two
+decimals without the kilogram round-trip's noise (`72.5`, not `72.5000002207978`). A `render` test holds both: two pages at
+50 m give different names, a nameless page uses its distance, and the target's number stays in the name.
+
+Export takes both selections into account — the page gives the photograph, the target gives its marks and its two cards —
+and each target of a page exports to its own file (`…_t1_…`, `…_t2_…`).
+
+#### 16.4.25 Moving a dialog around
+
+The Preferences window and the photo viewer used to sit fixed in the centre of the screen, over the target you were
+comparing them with. `makeMovable(dialog)` in `app.js` (run on every `<dialog>`) lets you **drag them by their heading** —
+for Preferences, its heading or its tab bar; for the viewer, **the picture itself** (`draggable="false"`, so the browser's
+image-drag does not fight the mouse move). Buttons, fields, tabs, links and labels are left alone so clicks still land where
+they did. The dialog is clamped so a strip of it stays on screen, switches to `position: fixed` while it is moved, and
+resets to centred when it closes (`close` event), so it always opens centred next time.
+
+#### 16.4.26 Longer fields in Preferences
+
+Every setting in the dialog used the `.unit-row` grid (`1fr 240px`), sized for the small number boxes of the cards, so a
+unit dropdown cut its own name (`degrees from the firing point (de…`) and a program's path vanished after a few characters.
+Inside Preferences the row grid is now `minmax(160px, 1fr) minmax(0, 1fr)` — the control column takes half the
+dialog (376 px instead of 240 px; a first pass at two thirds / 501 px looked far too wide and was pulled back a
+quarter) and inputs/selects fill it (`width: 100%`); the reference-length row keeps its number box beside the unit
+picker (`flex: 1`, picker `68px`). Measured: every unit's longest option fits (`cut off: []` on all six tabs) and
+`open ../build/debug/ChamberSimReloaded.app` reads in full.
+
+#### 16.4.27 Neck tension, headspace/o-drive, primer lot; shorter measured fields
+
+Three additions to the Load card:
+
+- **neck tension** (`load.neckTension_mm`, a length shown in the chosen length unit): the bullet-to-neck
+  interference, placed right under headspace;
+- the headspace row is now **headspace/o-drive**: the same length, whether it was read with a headspace
+  comparator on the case or an ogive comparator on the seated bullet (`headspace_mm` is kept as the key so old
+  documents still read);
+- **primer lot** (`load.primerLot`) under primer model, beside the existing bullet/powder/brass lots.
+
+The report's load table carries all three (`headspace/o-drive`, `neck tension`, `primer lot`), and all use the
+target's own units like the other load values.
+
+The measured rows keep the same left edge as the text fields: the number fills the row (233 px minus the picker),
+every unit picker is the same width (62 px, from `mm` to `cm³`), right-aligned so they line up in a column. The
+right sidebar grew by 10% (390 → 429 px) and the label column with it (104 → 126 px) so `headspace/o-drive`
+sits clear of the entry field instead of running under it.
+
+The **Target Page** card's two unit pickers (distance, reference) share that same 62 px length; the **Conditions**
+pickers keep their 104 px. In the Load card's `file` row the **Load…** button now opens on the same left edge as
+the entry boxes (`dd.file-row { justify-content: flex-start }` with the button `flex: 1`, so it widens to fill the
+gap and **Open in ChamberSim** stays flush with the fields' right edge).
 
 #### 16.5 Settings and units
 

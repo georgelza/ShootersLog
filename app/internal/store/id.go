@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   id.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   Identifiers: the UUID a document uses, and the shorter P-/T- ids for pages and targets.
 //

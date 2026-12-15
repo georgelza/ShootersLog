@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
 //
@@ -17,6 +17,7 @@
 //       type ShotView struct
 //       type EntryResponse struct
 //       func (Server) entryResponse()
+//       type PhotoFile struct
 //       type Server struct
 //       func (Server) Handler()
 //       func (Server) export()
@@ -111,6 +112,15 @@ func (s *Server) entryResponse(doc *model.Document) EntryResponse {
 // Build is set by main, so the page can say which binary it is talking to (the const Version is the
 // project's own, written into the document).
 var Build = "dev"
+
+// PhotoFile is one picture in the entry's library: its name, size, the folder it lives in and the
+// path that opens it.
+type PhotoFile struct {
+	Name   string `json:"name"`
+	Size   int64  `json:"size"`
+	Folder string `json:"folder"` // photos | output_artefacts
+	Path   string `json:"path"`   // relative to the entry
+}
 
 // Server serves the logbook.
 type Server struct {
@@ -434,19 +444,43 @@ func (s *Server) Handler() http.Handler {
 		dir := strings.TrimPrefix(r.URL.Path, "/api/photos/")
 		switch r.Method {
 		case http.MethodGet:
-			files, err := s.Store.Files(dir, "photos")
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+			// the library: the entry's own pictures in photos/ and the overlays Export writes to
+			// output_artefacts/, as one list of pictures
+			out := []PhotoFile{}
+			for _, folder := range []string{"photos", "output_artefacts"} {
+				files, err := s.Store.Files(dir, folder)
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				for _, f := range files {
+					if folder == "output_artefacts" && !isPicture(f.Name) {
+						continue // a csv or a log export is not a picture
+					}
+					out = append(out, PhotoFile{Name: f.Name, Size: f.Size, Folder: folder, Path: folder + "/" + f.Name})
+				}
+			}
+			writeJSON(w, out)
+		case http.MethodDelete:
+			// ?path=photos/x.jpg or output_artefacts/y.png; ?name= stays for photos/ alone
+			folder, name := "photos", r.URL.Query().Get("name")
+			if rel := r.URL.Query().Get("path"); rel != "" {
+				parts := strings.SplitN(rel, "/", 2)
+				if len(parts) != 2 {
+					http.Error(w, "bad photo path", http.StatusBadRequest)
+					return
+				}
+				folder, name = parts[0], parts[1]
+			}
+			if (folder != "photos" && folder != "output_artefacts") || name == "" || filepath.Base(name) != name {
+				http.Error(w, "bad photo path", http.StatusBadRequest)
 				return
 			}
-			writeJSON(w, files)
-		case http.MethodDelete:
-			name := r.URL.Query().Get("name")
-			if err := s.Store.DeleteFile(dir, "photos", name); err != nil {
+			if err := s.Store.DeleteFile(dir, folder, name); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			writeJSON(w, map[string]string{"deleted": name})
+			writeJSON(w, map[string]string{"deleted": folder + "/" + name})
 		case http.MethodPost:
 			file, header, err := r.FormFile("file")
 			if err != nil {

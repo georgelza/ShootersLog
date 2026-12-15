@@ -1,6 +1,7 @@
 {
   "root": ".",
   "shooter": "GLeonard",
+  "theme": "dark",
   "units": {
     "angular": "moa",
     "atz": "moa",
@@ -35,7 +36,12 @@
     "grt": "",
     "quickload": ""
   },
+  "report": {
+    "pageSize": "A4",
+    "orientation": "portrait"
+  },
   "referenceLength_mm": 20,
+  "referenceLengthUnit": "mm",
   "zoomStep": 1.15,
   "statisticsConvention": "sample",
   "groupBasis": "centre",

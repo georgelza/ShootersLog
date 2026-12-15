@@ -30,11 +30,18 @@ async function api(path, opts) {
   return r.json();
 }
 
+// The window's colours come from config.json: "dark" or "light".
+function applyTheme() {
+  const theme = state.cfg && state.cfg.theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+}
+
 async function loadConfig() {
   const res = await api('/api/config');
   state.cfg = res.config;
   state.quantities = res.quantities;
   state.version = res.version;
+  applyTheme();
   if (res.version) setHint(`logbook ${res.version} · ready`);
 }
 
@@ -168,7 +175,7 @@ async function loadEntry(dir) {
     `${state.doc.entry.date} · ${state.doc.entry.location.name} · ${state.doc.entry.shooter}`;
   // the entry list shows which entry is open
   document.querySelectorAll('#entries li').forEach(li => li.classList.toggle('selected', li.dataset.dir === dir));
-  if (reportTab()) el('report-frame').src = '/report/' + encodeURIComponent(dir);
+  if (reportTab()) loadReport();
   renderLists(); await loadImage(); fitView(); draw(); renderResults();
 }
 
@@ -290,6 +297,30 @@ function showView(name) {
 
 const reportTab = () => el('tabs').querySelector('[data-tab="report"]');
 
+// The report is rendered into the page itself, not into a frame: printing the window prints the
+// document, and a frame would print only the one screenful it shows. Its stylesheet is scoped under
+// .doc (the server writes it that way), so it cannot reach the sidebar or the cards.
+let reportSeq = 0;
+async function loadReport() {
+  if (!state.dir) return;
+  const seq = ++reportSeq;
+  const res = await fetch('/report/' + encodeURIComponent(state.dir), { cache: 'no-store' });
+  const text = await res.text();
+  if (seq !== reportSeq) return; // a newer entry was asked for meanwhile
+  const doc = new DOMParser().parseFromString(text, 'text/html');
+  let style = el('report-style');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'report-style';
+    document.head.appendChild(style);
+  }
+  style.textContent = doc.querySelector('style')?.textContent || '';
+  const pane = el('report-pane');
+  pane.innerHTML = '';
+  for (const node of doc.body.childNodes) pane.appendChild(document.importNode(node, true));
+  pane.scrollTop = 0;
+}
+
 function openReport() {
   if (!state.dir) { setHint('open an entry first'); return; }
   let tab = reportTab();
@@ -308,14 +339,15 @@ function openReport() {
     el('tabs').appendChild(tab);
   }
   tab.title = el('entry-label').textContent;
-  el('report-frame').src = '/report/' + encodeURIComponent(state.dir);
   showView('report');
+  loadReport().then(() => setHint('report of ' + el('entry-label').textContent));
 }
 
 function closeReport() {
   const tab = reportTab();
   if (tab) tab.remove();
-  el('report-frame').src = 'about:blank';
+  reportSeq++; // a report still on its way must not land in a closed tab
+  el('report-pane').innerHTML = '';
   showView('logbook');
 }
 
@@ -324,7 +356,7 @@ el('btn-print').onclick = async () => {
   const api = napi();
   if (api?.Print) {
     try { await api.Print(); } catch (err) { setHint('could not print: ' + err.message); }
-  } else { el('report-frame').contentWindow?.print?.(); }
+  } else { window.print(); }
 };
 
 // A field commits on blur, and ⌘S can arrive while the cursor is still in it: the menu's Save would
@@ -377,6 +409,40 @@ function prefsNumber(box, label, value, set, step = 'any') {
   return prefsRow(box, label, input);
 }
 
+// prefsMeasure is a number with a unit beside it: the value is kept in the base unit (mm) and shown
+// in the chosen one, like the reference length in Preferences.
+function prefsMeasure(box, label, base, unitId, units, setBase, setUnit, step = 'any') {
+  const wrap = document.createElement('div');
+  wrap.className = 'prefs-measure';
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.step = step;
+  const select = document.createElement('select');
+  let unit = units.find((u) => u.id === unitId) || units[0];
+  const show = () => {
+    input.value = base == null ? '' : trim(base * unit.factor + (unit.offset || 0), unit.decimals);
+  };
+  for (const u of units) {
+    const option = document.createElement('option');
+    option.value = u.id;
+    option.textContent = u.id;
+    if (u.id === unit.id) option.selected = true;
+    select.appendChild(option);
+  }
+  input.onchange = () => {
+    const v = parseFloat(input.value);
+    setBase(Number.isNaN(v) ? null : (v - (unit.offset || 0)) / unit.factor);
+  };
+  select.onchange = () => {
+    unit = units.find((u) => u.id === select.value) || units[0];
+    setUnit(unit.id);
+    show();
+  };
+  show();
+  wrap.append(input, select);
+  return prefsRow(box, label, wrap);
+}
+
 function prefsChoice(box, label, value, options, set) {
   const select = document.createElement('select');
   for (const [id, text] of options) {
@@ -390,30 +456,53 @@ function prefsChoice(box, label, value, options, set) {
   return prefsRow(box, label, select);
 }
 
-function prefsSection(box, title) {
-  const heading = document.createElement('h3');
-  heading.textContent = title;
-  box.appendChild(heading);
+// One screen, six pages: Logbook, Units, Load files, Programs, Behaviour and Report, as tabs across
+// the top. Each page is a pane of titled rows; Save writes config.json once for whichever page is
+// showing (and for the others, which are already filled).
+function prefsPane(box, name) {
+  const pane = document.createElement('section');
+  pane.className = 'prefs-pane';
+  pane.dataset.pane = name;
+  box.appendChild(pane);
+  return pane;
 }
 
-function openPreferences() {
+function showPrefsTab(name) {
+  el('prefs-tabs').querySelectorAll('.tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.prefs === name);
+  });
+  el('prefs-body').querySelectorAll('.prefs-pane').forEach((pane) => {
+    pane.hidden = pane.dataset.pane !== name;
+  });
+  el('prefs-body').scrollTop = 0;
+}
+
+el('prefs-tabs').addEventListener('click', (ev) => {
+  const tab = ev.target.closest('.tab');
+  if (tab) showPrefsTab(tab.dataset.prefs);
+});
+
+function openPreferences(page = 'logbook') {
   const cfg = state.cfg;
   const box = el('prefs-body');
   box.innerHTML = '';
 
-  prefsSection(box, 'Logbook');
-  prefsText(box, 'Root', cfg.root, (v) => { cfg.root = v; }, 'the folder that holds the entries');
-  prefsText(box, 'Shooter', cfg.shooter, (v) => { cfg.shooter = v; }, 'the name a new entry starts with');
+  const logbook = prefsPane(box, 'logbook');
+  prefsText(logbook, 'Root', cfg.root, (v) => { cfg.root = v; }, 'the folder that holds the entries');
+  prefsText(logbook, 'Shooter', cfg.shooter, (v) => { cfg.shooter = v; }, 'the name a new entry starts with');
+  prefsChoice(logbook, 'Theme', cfg.theme === 'light' ? 'light' : 'dark',
+    [['dark', 'dark'], ['light', 'light']],
+    (v) => { cfg.theme = v; });
 
-  prefsSection(box, 'Units');
+  const unitsPane = prefsPane(box, 'units');
   for (const q of state.quantities) {
-    prefsChoice(box, q.label, q.chosen, q.choices.map(c => [c.id, `${c.label} (${c.id})`]), (v) => {
+    prefsChoice(unitsPane, q.label, q.chosen, q.choices.map(c => [c.id, `${c.label} (${c.id})`]), (v) => {
       cfg.units = cfg.units || {};
       cfg.units[q.id] = v;
     });
   }
 
-  prefsSection(box, 'Load files');
+  const loads = prefsPane(box, 'loads');
   const roots = document.createElement('textarea');
   roots.rows = 3;
   roots.value = (cfg.loads?.roots || []).join('\n');
@@ -422,34 +511,46 @@ function openPreferences() {
     cfg.loads = cfg.loads || {};
     cfg.loads.roots = roots.value.split('\n').map(x => x.trim()).filter(Boolean);
   };
-  prefsRow(box, 'Folders', roots);
-  prefsText(box, 'Extensions', (cfg.loads?.extensions || []).join(' '), (v) => {
+  prefsRow(loads, 'Folders', roots);
+  prefsText(loads, 'Extensions', (cfg.loads?.extensions || []).join(' '), (v) => {
     cfg.loads = cfg.loads || {};
     cfg.loads.extensions = v.split(/[\s,]+/).filter(Boolean);
   }, '.csrload .grtload');
-  prefsNumber(box, 'Depth', cfg.loads?.maxDepth, (v) => {
+  prefsNumber(loads, 'Depth', cfg.loads?.maxDepth, (v) => {
     cfg.loads = cfg.loads || {};
     cfg.loads.maxDepth = v || 0;
   }, '1');
 
-  prefsSection(box, 'Programs');
-  prefsText(box, 'ChamberSim', cfg.apps?.chambersim, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.chambersim = v; });
-  prefsText(box, 'GRT', cfg.apps?.grt, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.grt = v; });
-  prefsText(box, 'QuickLoad', cfg.apps?.quickload, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.quickload = v; });
+  const programs = prefsPane(box, 'programs');
+  prefsText(programs, 'ChamberSim', cfg.apps?.chambersim, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.chambersim = v; });
+  prefsText(programs, 'GRT', cfg.apps?.grt, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.grt = v; });
+  prefsText(programs, 'QuickLoad', cfg.apps?.quickload, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.quickload = v; });
 
-  prefsSection(box, 'Behaviour');
-  prefsNumber(box, 'Reference length (mm)', cfg.referenceLengthMm, (v) => { cfg.referenceLengthMm = v; }, '0.1');
-  prefsNumber(box, 'Wheel zoom step', cfg.zoomStep, (v) => {
+  const behaviour = prefsPane(box, 'behaviour');
+  prefsMeasure(behaviour, 'Reference length', cfg.referenceLength_mm, cfg.referenceLengthUnit === 'in' ? 'in' : 'mm',
+    [{ id: 'mm', factor: 1, decimals: 2 }, { id: 'in', factor: 1 / 25.4, decimals: 4 }],
+    (v) => { if (v) cfg.referenceLength_mm = v; }, (u) => { cfg.referenceLengthUnit = u; }, '0.001');
+  prefsNumber(behaviour, 'Wheel zoom step', cfg.zoomStep, (v) => {
     if (v >= 1.01 && v <= 3) cfg.zoomStep = v;
     else setHint('the zoom step is between 1.01 and 3');
   }, '0.01');
-  prefsChoice(box, 'Statistics', cfg.statisticsConvention || 'sample',
+  prefsChoice(behaviour, 'Statistics', cfg.statisticsConvention || 'sample',
     [['sample', 'sample SD (n−1)'], ['population', 'population SD (n)']],
     (v) => { cfg.statisticsConvention = v; });
-  prefsChoice(box, 'Group basis', cfg.groupBasis || 'centre',
+  prefsChoice(behaviour, 'Group basis', cfg.groupBasis || 'centre',
     [['centre', 'the group’s centre'], ['aim', 'the point of aim']],
     (v) => { cfg.groupBasis = v; });
 
+  const reportPane = prefsPane(box, 'report');
+  const report = cfg.report || (cfg.report = { pageSize: 'A4', orientation: 'portrait' });
+  prefsChoice(reportPane, 'Page size', report.pageSize || 'A4',
+    [['A4', 'A4'], ['A3', 'A3'], ['A5', 'A5'], ['Letter', 'Letter'], ['Legal', 'Legal'], ['Tabloid', 'Tabloid']],
+    (v) => { report.pageSize = v; });
+  prefsChoice(reportPane, 'Orientation', report.orientation === 'landscape' ? 'landscape' : 'portrait',
+    [['portrait', 'portrait'], ['landscape', 'landscape']],
+    (v) => { report.orientation = v; });
+
+  showPrefsTab(page);
   el('prefs-error').textContent = '';
   el('prefs').showModal();
 }
@@ -462,12 +563,57 @@ el('btn-prefs-save').onclick = async () => {
     });
     state.cfg = res.config;
     state.quantities = res.quantities;
+    applyTheme();
     el('prefs-error').textContent = '';
     el('prefs').close();
     renderLists(); renderResults(); draw();
+    if (reportTab()) loadReport(); // the paper size and the theme are the report's too
     setHint('preferences saved — config.json');
   } catch (err) { el('prefs-error').textContent = String(err.message || err); }
 };
+
+// ---------- moving a dialog around ----------
+
+// A dialog can be moved by its header — and the picture viewer by its picture too: press on it, drag,
+// let go. Buttons, fields, tabs and links keep doing what they always did. A dialog opens centred
+// again next time it is shown.
+function makeMovable(dialog) {
+  let drag = null;
+  dialog.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 0) return;
+    if (ev.target.closest('button, input, select, textarea, a, label, .tab')) return;
+    if (!ev.target.closest('.prefs-head, #prefs-tabs, h2, img#photo-view-img')) return;
+    const r = dialog.getBoundingClientRect();
+    dialog.style.position = 'fixed';
+    dialog.style.margin = '0';
+    dialog.style.left = Math.round(r.left) + 'px';
+    dialog.style.top = Math.round(r.top) + 'px';
+    drag = { dx: ev.clientX - r.left, dy: ev.clientY - r.top };
+    dialog.style.cursor = 'grabbing';
+    ev.preventDefault();
+  });
+  window.addEventListener('mousemove', (ev) => {
+    if (!drag) return;
+    const w = dialog.offsetWidth;
+    const left = Math.min(Math.max(ev.clientX - drag.dx, 60 - w), window.innerWidth - 60);
+    const top = Math.min(Math.max(ev.clientY - drag.dy, 0), window.innerHeight - 40);
+    dialog.style.left = Math.round(left) + 'px';
+    dialog.style.top = Math.round(top) + 'px';
+  });
+  window.addEventListener('mouseup', () => {
+    if (!drag) return;
+    drag = null;
+    dialog.style.cursor = '';
+  });
+  dialog.addEventListener('close', () => {
+    dialog.style.position = '';
+    dialog.style.margin = '';
+    dialog.style.left = '';
+    dialog.style.top = '';
+  });
+}
+
+document.querySelectorAll('dialog').forEach(makeMovable);
 
 // ---------- helpers ----------
 
@@ -602,21 +748,31 @@ async function renderPhotos() {
   list.innerHTML = '';
   if (!files.length) { list.innerHTML = '<li class="hint">no photos yet — use +</li>'; return; }
   for (const f of files) {
+    const rel = f.path || `photos/${f.name}`; // photos/x.jpg or output_artefacts/y_overlay.png
     const li = document.createElement('li');
     const name = document.createElement('span');
     name.textContent = `${f.name} · ${(f.size / 1024).toFixed(0)} kB`;
-    name.onclick = () => showPhoto(`photos/${f.name}`, f.name);
+    name.title = rel;
+    name.onclick = () => showPhoto(rel, f.name);
+    li.append(name);
+    if (f.folder === 'output_artefacts') {
+      const badge = document.createElement('em');
+      badge.className = 'badge';
+      badge.textContent = 'export';
+      badge.title = 'Written by Export to output_artefacts/';
+      li.append(badge);
+    }
     const del = document.createElement('span');
     del.className = 'row-delete';
     del.textContent = '−';
-    del.title = 'Delete this photo from photos/';
+    del.title = `Delete this picture from ${f.folder}/`;
     del.onclick = async (ev) => {
       ev.stopPropagation();
-      if (!(await askYes('Delete the photo', `${f.name} leaves photos/.`, 'Delete'))) return;
-      await api(`/api/photos/${encodeURIComponent(state.dir)}?name=${encodeURIComponent(f.name)}`, { method: 'DELETE' });
-      renderPhotos(); setHint('deleted ' + f.name);
+      if (!(await askYes('Delete the picture', `${rel} is removed from the entry.`, 'Delete'))) return;
+      await api(`/api/photos/${encodeURIComponent(state.dir)}?path=${encodeURIComponent(rel)}`, { method: 'DELETE' });
+      renderPhotos(); setHint('deleted ' + rel);
     };
-    li.append(name, del);
+    li.append(del);
     list.appendChild(li);
   }
 }
@@ -1312,7 +1468,7 @@ canvas.addEventListener('click', async (ev) => {
     if (state.clicks.length === 1) { draw(); setHint('now the other end — the line follows the mouse'); return; }
     const [a, b] = state.clicks;
     const len = parseFloat(await askText('Distance between the two points',
-      'The known length on the paper, in millimetres', state.cfg.referenceLengthMm || 20, 'Set') || '0');
+      'The known length on the paper, in millimetres', state.cfg.referenceLength_mm || 20, 'Set') || '0');
     state.clicks = [];
     if (!(len > 0)) { draw(); return; }
     place.reference = { from: a, to: b, length_mm: len, preset: 'custom' };
@@ -1717,7 +1873,7 @@ function renderEntry() {
   const dt = document.createElement('dt'); dt.textContent = 'note';
   const dd = document.createElement('dd');
   const ta = document.createElement('textarea');
-  ta.rows = 1; ta.style.width = '100%'; ta.value = e.note || '';
+  ta.rows = 3; ta.style.width = '100%'; ta.value = e.note || '';
   ta.onchange = async () => { e.note = ta.value; await save(true); };
   dd.appendChild(ta);
   dl.append(dt, dd);
@@ -1737,8 +1893,8 @@ function showPhoto(path, title, source) {
 function renderPage() {
   const p = currentPlace();
   const box = el('card-page');
-  if (!p) { box.innerHTML = '<h3>Page</h3><p class="hint">no page selected</p>'; return; }
-  box.innerHTML = '<h3>Page · ' + (p.label || '') + '</h3>';
+  if (!p) { box.innerHTML = '<h3>Target Page</h3><p class="hint">no page selected</p>'; return; }
+  box.innerHTML = '<h3>Target Page · ' + (p.label || '') + '</h3>';
   const dl = document.createElement('dl');
 
   // distance, in the chosen distance unit, with the unit beside it
@@ -1815,6 +1971,18 @@ function renderPage() {
 
 const quantityById = (id) => state.quantities.find(q => q.id === id) || { choices: [] };
 
+// unitForTarget is the unit a target's load is shown in: the target's own choice if it has one (a
+// deviation kept in the logbook for that target), else the entry's or config.json's default. So one
+// target's calibre can be millimetres and another's inches on the same page.
+function unitForTarget(t, quantity) {
+  const own = t && t.units ? t.units[quantity] : '';
+  if (own) {
+    const choice = (quantityById(quantity).choices || []).find((c) => c.id === own);
+    if (choice) return choice;
+  }
+  return unitOf(quantity);
+}
+
 // what the selected target was shot with
 function renderLoad() {
   const t = currentTarget();
@@ -1877,11 +2045,13 @@ function renderLoad() {
     return inp;
   };
 
-  // a number with its own unit picker: the value is stored in SI, shown in the chosen unit
+  // a number with its own unit picker: the value is stored in SI, shown in the chosen unit. The
+  // number fills the row (left edges line up with the text fields) and every unit picker has the
+  // same width, at the right.
   const num = (label, quantity, get, set, onEdit = null) => {
     const dt = document.createElement('dt'); dt.textContent = label;
     const dd = document.createElement('dd');
-    const u = unitOf(quantity);
+    const u = unitForTarget(t, quantity);
     const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any';
     const base = get();
     inp.value = base == null ? '' : trim(base * u.factor + (u.offset || 0), u.decimals);
@@ -1898,11 +2068,18 @@ function renderLoad() {
       sel.appendChild(o);
     }
     sel.onchange = async () => {
-      state.cfg.units[quantity] = sel.value;
-      const res = await api('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state.cfg) });
-      state.cfg = res.config; state.quantities = res.quantities;
-      renderResults(); draw();
+      // the unit change belongs to this target's load, not to the settings: keep it in the document
+      // as a deviation from config.json, and drop it again when it matches the default
+      t.units = t.units || {};
+      const isDefault = sel.value === unitOf(quantity).id;
+      if (isDefault) delete t.units[quantity];
+      else t.units[quantity] = sel.value;
+      if (!Object.keys(t.units).length) delete t.units;
+      await save(true);
+      renderLoad();
+      setHint(isDefault
+        ? `${t.label}: ${quantity} back to the default (${sel.value})`
+        : `${t.label}: ${quantity} in ${sel.value}, for this target only`);
     };
     dd.append(inp, sel);
     dl.append(dt, dd);
@@ -1921,15 +2098,17 @@ function renderLoad() {
   num('case volume', 'volume', () => L.caseVolume_ml, (v) => { L.caseVolume_ml = v ?? undefined; }, touch);
   num('COAL', 'coal', () => L.coal_mm, (v) => { L.coal_mm = v ?? undefined; }, touch);
   num('shoulder', 'length', () => L.shoulder_mm, (v) => { L.shoulder_mm = v ?? undefined; }, touch);
-  num('headspace', 'headspace', () => L.headspace_mm, (v) => { L.headspace_mm = v ?? undefined; }, touch);
+  num('headspace/o-drive', 'headspace', () => L.headspace_mm, (v) => { L.headspace_mm = v ?? undefined; }, touch);
+  num('neck tension', 'length', () => L.neckTension_mm, (v) => { L.neckTension_mm = v ?? undefined; }, touch);
   text('brass make', () => L.brassMake, (v) => { L.brassMake = v; }, touch);
   text('brass lot', () => L.brassLot, (v) => { L.brassLot = v; }, touch);
   text('primer make', () => L.primerMake, (v) => { L.primerMake = v; }, touch);
   text('primer model', () => L.primerModel, (v) => { L.primerModel = v; }, touch);
+  text('primer lot', () => L.primerLot, (v) => { L.primerLot = v; }, touch);
   sourceInput = text('load source', () => L.source, (v) => { L.source = v; });
 
   const dt = document.createElement('dt'); dt.textContent = 'file';
-  const dd = document.createElement('dd');
+  const dd = document.createElement('dd'); dd.className = 'file-row';
   const pick = document.createElement('button');
   pick.textContent = 'Load…';
   pick.onclick = () => openLoadPicker(t);

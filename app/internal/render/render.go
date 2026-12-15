@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   render.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   Drawing the overlay: the aim, the holes with their numbers, the group circle, the cards and each target's
 //   number.
@@ -16,7 +16,6 @@
 //   Functions/Types:
 //       type Options struct
 //       func Target()
-//       func Page()
 //       func canvasOf()
 //       func drawMarks()
 //       func ordinalOf()
@@ -44,6 +43,7 @@
 //       func vline()
 //       func strokeRect()
 //       func FileName()
+//       func trimNumber()
 //
 //   License:
 //       See <project root>/License.md
@@ -112,35 +112,6 @@ func Target(photo image.Image, place model.ShotPlace, t model.Target, entry mode
 	drawMarks(img, place, t, st, opts.Numbers, ordinalOf(place, t))
 	if opts.Card {
 		drawCards(img, t, st, ss, cfg)
-	}
-	if opts.Footer {
-		drawText(img, 10, img.Bounds().Dy()-8, "logbook · "+entry.Date, mutedColor)
-	}
-	return img
-}
-
-// Page draws every target of a page on one photograph: the aims, the holes and their numbers, the
-// group circles — what the application's page shows — and the cards of the targets that have them
-// placed. The report shows the page this way, so a sheet of four targets is one picture with four
-// groups on it, not four copies of the same photograph each with a single group.
-func Page(photo image.Image, place model.ShotPlace, entry model.Entry,
-	stats map[string]groupmath.Stats, sessions map[string]groupmath.Session, cfg *config.Config, opts Options) image.Image {
-
-	img := canvasOf(photo)
-	if place.PxPerMm <= 0 {
-		return img
-	}
-	for i, t := range place.Targets {
-		drawMarks(img, place, t, stats[t.ID], opts.Numbers, i+1)
-	}
-	if opts.Card {
-		for _, t := range place.Targets {
-			c := t.PanelChrono
-			if c.X == 0 && c.Y == 0 && c.Scale == 0 {
-				continue // not placed: the report lays this target's cards out itself
-			}
-			drawCards(img, t, stats[t.ID], sessions[t.ID], cfg)
-		}
 	}
 	if opts.Footer {
 		drawText(img, 10, img.Bounds().Dy()-8, "logbook · "+entry.Date, mutedColor)
@@ -559,14 +530,31 @@ func FileName(place model.ShotPlace, t model.Target, index int) string {
 	if place.DistanceM == math.Trunc(place.DistanceM) {
 		dist = fmt.Sprintf("%.0fm", place.DistanceM)
 	}
-	parts := []string{dist, fmt.Sprintf("t%d", index+1), clean(t.Caliber)}
+	// the page's own name comes first: two pages at the same distance (page1 50 m, page2 50 m) must
+	// not export to the same file, or the second would overwrite the first. A page with no name falls
+	// back to its distance.
+	page := clean(place.Label)
+	if page == "" {
+		page = clean(dist)
+	}
+	parts := []string{page, fmt.Sprintf("t%d", index+1), clean(t.Caliber)}
 	if t.Load != nil {
 		if t.Load.Propellant != "" {
 			parts = append(parts, clean(t.Load.Propellant))
 		}
 		if t.Load.ChargeGr != nil {
-			parts = append(parts, fmt.Sprintf("%g", *t.Load.ChargeGr))
+			// grains as typed: no 72.5000002207978 from the kilogram round-trip
+			parts = append(parts, trimNumber(*t.Load.ChargeGr))
 		}
 	}
 	return strings.Join(parts, "_") + "_overlay.png"
+}
+
+// trimNumber writes a figure to two decimals without trailing zeros: 42.5 stays 42.5, 72.5000002
+// becomes 72.5.
+func trimNumber(v float64) string {
+	s := fmt.Sprintf("%.2f", v)
+	s = strings.TrimRight(s, "0")
+	s = strings.TrimRight(s, ".")
+	return s
 }

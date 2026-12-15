@@ -1,9 +1,9 @@
 [
   {
-    "dir": "12122026_Matroosberg_LD_G_Leonard",
+    "dir": "12122026_Location_X_Shooter",
     "date": "2026-12-12",
-    "location": "Matroosberg LD",
-    "shooter": "G Leonard",
+    "location": "Location",
+    "shooter": "X Shooter",
     "pages": [
       {
         "id": "P-9db244d7",
@@ -16,7 +16,7 @@
             "label": "Target 1",
             "caliber": "6.5CM",
             "holes": 5,
-            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+            "dataset": "bcf17fdf-d722-4755-b49a-f23dd4e02a73"
           }
         ]
       },
@@ -31,7 +31,7 @@
             "label": "Target 1",
             "caliber": "6.5CM",
             "holes": 5,
-            "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
+            "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
           }
         ]
       },
@@ -74,14 +74,5 @@
     ],
     "targets": 6,
     "holes": 22
-  },
-  {
-    "dir": "11022023_xxx_GLeonard",
-    "date": "2023-02-11",
-    "location": "xxx",
-    "shooter": "GLeonard",
-    "pages": [],
-    "targets": 0,
-    "holes": 0
   }
 ]

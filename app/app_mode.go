@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   app_mode.go
 //   Created               :   15 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   Build-tag switch for the program itself (the bindings build reads the other).
 //

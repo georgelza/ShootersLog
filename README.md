@@ -93,9 +93,12 @@ row to rename it; `−` deletes it and its holes.
 
 ### Photos
 
-The entry's picture library (`photos/`): every picture imported into the entry, with its size. Click a
-name to view it full size; `−` deletes it. `+` imports a picture (the platform's own panel in the
-window). These are **not** page photographs — a page's photograph is chosen in the Page card.
+The entry's picture library: every picture imported into the entry (`photos/`) **and every overlay the
+Export button has written** (`output_artefacts/`, marked with an `export` badge), with their sizes. So
+an exported target appears here by itself as soon as it is exported. Click a name to view it full size
+(the tooltip shows the path, e.g. `output_artefacts/50m_t1_…_overlay.png`); `−` deletes that file from
+its folder. `+` imports a picture into `photos/` (the platform's own panel in the window). These are
+**not** page photographs — a page's photograph is chosen in the Target Page card.
 
 ### Chronograph
 
@@ -132,7 +135,7 @@ The shots of the session the selected target reads, as a table: shot number, vel
 | shooter | who shot it | yes | `entry.shooter` |
 | location | range or place | yes | `entry.location.name` |
 | Lat / long | the place on a map; **click the label** to open Google Maps at those coordinates (or search the location name) | no | `entry.location.latitude` / `longitude` |
-| note | free text for the day | no | `entry.note` |
+| note | free text for the day (three lines) | no | `entry.note` |
 
 Changing date, location or shooter **renames the entry's folder** (ask first; a name already taken
 gains `_2`).
@@ -152,7 +155,7 @@ their quantity (each row has its own unit picker, which applies to this entry on
 | Inclination ± | up or down slope, degrees | `conditions.inclination_deg` |
 | Wind ref | what the wind direction is measured against: `compass` (from north) or `shooting` (0 = from straight ahead) | `conditions.windReference` |
 
-### Page
+### Target Page
 
 | Field | Meaning | Needed | On disk |
 |:---|:---|:---|:---|
@@ -182,14 +185,21 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | case volume | usable case capacity (ml / cm³ / grains of water) | `load.caseVolume_ml` |
 | COAL | cartridge overall length | `load.coal_mm` |
 | shoulder | cartridge shoulder datum (a length) | `load.shoulder_mm` |
-| headspace | headspace measured on the case | `load.headspace_mm` |
+| headspace/o-drive | headspace measured on the case with a headspace comparator, or the ogive ("o-drive") reading with a bullet comparator (one length) | `load.headspace_mm` |
+| neck tension | neck tension / bullet-to-neck interference (a length) | `load.neckTension_mm` |
 | brass make / **lot** | case make and its lot | `load.brassMake` / `brassLot` |
-| primer make / model | primer | `load.primerMake` / `primerModel` |
+| primer make / model / **lot** | primer and its lot | `load.primerMake` / `primerModel` / `primerLot` |
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
 | file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer**: the record keeps the path and the few numbers read from it, not a copy of
 the load.
+
+**Each target may show its load in units of its own.** The unit picker beside a load value normally
+follows the settings (`Preferences ▸ Units`); changing it here is saved **for that target only**, in the
+record as a deviation from `config.json` (`target.units`, e.g. `{"diameter": "mm"}`) — so on one page a
+6.5 CM target's bullet diameter reads `6.5 mm` while a .308 target's reads `0.3079 in`, and the report
+prints each target's load in its own unit. Choosing the default again removes the deviation.
 
 A load read from a file keeps its **load source** (`chambersim`, `grt`, `quickload`). The moment any
 load field is edited — powder, charge, a lot number, COAL, case volume — the source becomes `manual`
@@ -248,7 +258,7 @@ The session's own numbers, read from the file and summarised for the shots this 
 | **Mark impact** | one click per hole, numbered in the order you click; needs a target, a scale and an aim, and binds the hole to the shot chosen in *Mapping* if one is |
 | zoom `−` `%` `+` **Fit**, **wheel** | the view; *wheel* enables the mouse wheel for zoom |
 | **Overlay** | shows the two statistic cards on the page (draggable); their placement is remembered per target |
-| **Export** | writes the **selected target's** overlay — the page photograph with that target's marks and both cards — to `output_artefacts/` (e.g. `50m_t1_6.5CM_VV_N555_42.5_overlay.png`); needs an aim, holes and a scale, and is the only export that carries the cards whether or not *Overlay* is on |
+| **Export** | writes the **selected target's** overlay — the page's photograph with that target's marks and both cards — to `output_artefacts/` (`<page>_t<n>_<calibre>_<powder>_<charge>_overlay.png`, e.g. `page1_50_m_t1_6.5CM_Vihtavuori_N555_42.5_overlay.png`); needs a page and a target selected, with an aim, holes and a scale, and always includes the cards. The file appears under Photos with an `export` badge |
 
 `Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group
 circle; the selected target's cards are drawn when *Overlay* is on.
@@ -283,13 +293,25 @@ A tab beside *Logbook* in the title bar, holding the printable report of the ope
 (beside the tabs, in the window) sends it to the platform's print dialog; in a browser the report's own
 *Print / Save as PDF* button does.
 
+The heading is **Shotlog - Logbook** with the program's icon at the right of the heading line (no date
+— the day is in the table below). The report is rendered into the tab itself rather than into a frame,
+so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
+The paper — size and orientation — is the one chosen in **Preferences ▸ Report** (default A4 portrait); the
+print dialog opens on that paper turned the right way. Page breaks are set for it (12 mm margins):
+a target page starts a new sheet with its heading and first target together, and **every target is on one
+sheet of its own** — a page of four targets prints as four sheets, each holding that target's load table
+and its picture; no target is split across a page boundary. On a landscape sheet the load table and the
+picture share the row, so one target still fills one sheet.
+
 What it prints, in order:
 
 1. **Entry** — date, shooter, location, coordinates, note.
 2. **Conditions** — temperature, pressure, humidity, wind, direction, inclination.
-3. **For each target page** — its settings (distance, reference, scale, targets, photo), then the rifle
-   and load of every target on it, then **one picture of the page with every target's marks**, then the
-   two statistic cards of each target whose overlay was never placed (side by side under the picture).
+3. **For each target page** — its settings (distance, reference, scale, targets, photo), then, for
+   **each target on it**, the rifle and load table followed by **that target's own picture**: the page's
+   photograph carrying its aim, holes and group, its number, and its **two overlay cards** (group and
+   chronograph). A page of four targets is therefore printed four times — once per target — each with
+   its own group and its own cards.
 4. **Measurements** (on a new page) — per target: the group table (holes, ES, W/H, MR, POI, ATZ, CEP),
    the session table (shots, average, SD n−1, SD n, spread) and the shot table (#, time, velocity, x, y,
    counted).
@@ -300,20 +322,33 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ## Preferences (Shotlog Logbook ▸ Preferences…)
 
-One screen for `config.json`, in sections. *Save* writes the file and the window uses it immediately.
+**Preferences is the one place settings are edited.** Every setting in `config.json` has a field here — the
+file is only where they are stored. The screen has **six tabs** — Logbook, Units, Load files, Programs,
+Behaviour, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
+one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top
+right. *Help ▸ About Shotlog Logbook* shows the version and what the record is — not the folder or a
+count.
 
-| Section | Fields |
+| Tab | Fields |
 |:---|:---|
-| **Shotlog Logbook** | *Root* — the folder the entries live in · *Shooter* — the name new entries start with |
+| **Logbook** | *Root* — the folder the entries live in · *Shooter* — the name new entries start with · *Theme* — dark or light |
 | **Units** | the chosen unit of every quantity (see below) |
 | **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work) · *Extensions* · *Depth* |
 | **Programs** | the commands used by *Open in ChamberSim*, the original GRT, QuickLoad |
-| **Behaviour** | *Reference length (mm)* — the default for the scale · *Wheel zoom step* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim |
+| **Behaviour** | *Reference length* — the default for the scale, a value **and its unit** (`mm` or `in`; stored in mm, shown as chosen) · *Wheel zoom step* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim |
+| **Report** | *Page size* — A4, A3, A5, Letter, Legal or Tabloid · *Orientation* — portrait or landscape: the paper the report prints on (stored as `report.pageSize`, `report.orientation`; default A4 portrait) |
 
 ### Units
 
-Each quantity has its own chosen unit; a card field can also use its own unit picker, which applies to
-that entry only. Values are stored in the entry's units in the file and in SI in memory, so switching
+Each quantity has its own chosen unit (the default); an entry can carry its own units for a value, and a
+target's load can deviate per value again (stored on the target).
+
+In the Preferences dialog the fields take half of each row, so a full unit name or program path is
+readable rather than clipped.
+
+**Dialogs can be moved.** Drag the **Settings** window (Preferences) by its heading or tab bar, and drag
+the **photo viewer** by the picture itself to anywhere on screen; fields, tabs and buttons still work as
+usual. A dialog opens centred again the next time it is shown. Values are stored in the entry's units in the file and in SI in memory, so switching
 units never changes a number's meaning.
 
 | Quantity | Choices | Base |
@@ -392,7 +427,8 @@ edited by hand, rebuilt when missing.
         "impacts": [ { "n": 1, "x": -0.5, "y": 0.25, "time": "07:50:55" } ],
         "dataset": "…", "firstShot": 1,
         "panel": { "x": 0.64, "y": 0.71 }, "panelChrono": { "x": 0.05, "y": 0.71 },
-        "number": { "x": 0.13, "y": 0.13 }
+        "number": { "x": 0.13, "y": 0.13 },
+        "units": { "diameter": "mm" }
       } ]
     } ]
   }

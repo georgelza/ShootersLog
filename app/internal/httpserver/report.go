@@ -8,14 +8,14 @@
 //   Version               :   0.21.0
 //   File                  :   report.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
-//   The printable report: the entry, the conditions, each page's picture with every target's marks, and the
-//   measurements.
+//   The printable report: the heading with the logo, the entry, the conditions, each target's picture with its two
+//   cards, and the measurements.
 //
 //   Functions/Types:
 //       func (Server) handleReport()
-//       func overlayPlaced()
+//       func unitsWith()
 //       func (Server) unitsFor()
 //       func optNum()
 //       func imVelocity()
@@ -29,8 +29,10 @@
 //       func clock()
 //       func yesNo()
 //       func (Server) inlineOverlay()
+//       func logoDataURI()
 //       func shrinkTo()
-//       func anyPlaced()
+//       func landscapeClass()
+//       func isPicture()
 //
 //   License:
 //       See <project root>/License.md
@@ -48,6 +50,7 @@ import (
 	"image/jpeg"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	xdraw "golang.org/x/image/draw"
@@ -71,24 +74,53 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 	units := s.unitsFor(doc)
 	e := doc.Entry
+	pageSize, orientation := "A4", "portrait"
+	if s.Config != nil {
+		if s.Config.Report.PageSize != "" {
+			pageSize = s.Config.Report.PageSize
+		}
+		if s.Config.Report.Orientation == "landscape" {
+			orientation = "landscape"
+		}
+	}
 
 	var b strings.Builder
-	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Logbook — ` +
+	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Shotlog - Logbook — ` +
 		html.EscapeString(e.Date+" "+e.Location.Name) + `</title><style>
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f26;background:#fff;margin:24px;font-size:13px}
-h1{font-size:20px;margin:0 0 2px} h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #bbb;padding-bottom:3px}
-h3{font-size:13px;margin:14px 0 4px}
-table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:6px}
-th,td{border:1px solid #bbb;padding:3px 6px;text-align:right} th{background:#eee;font-weight:600}
-td.l,th.l{text-align:left} td.v{text-align:right}
-.muted{color:#666;font-size:12px} img{max-width:100%;margin:8px 0;border:1px solid #ccc}
-.break{page-break-before:always;break-before:page}
-table.cards{width:auto;margin:2px 0 8px} table.cards>tbody>tr>td{border:none;padding:0 12px 0 0;vertical-align:top}
-table.cards table{width:auto;min-width:200px;margin:0}
-@media print{ .noprint{display:none} body{margin:0} }
-</style></head><body>`)
+.doc{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f26;background:#fff;padding:24px;font-size:13px}
+.doc h1{font-size:20px;margin:0 0 2px} .doc h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #bbb;padding-bottom:3px}
+.doc .report-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 6px}
+.doc .report-head h1{margin:0}
+.doc img.logo{width:68px;height:68px;border:0;margin:0}
+.doc h3{font-size:13px;margin:14px 0 4px}
+.doc table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:6px}
+.doc th,.doc td{border:1px solid #bbb;padding:3px 6px;text-align:right} .doc th{background:#eee;font-weight:600}
+.doc td.l,.doc th.l{text-align:left} .doc td.v{text-align:right}
+.doc .muted{color:#666;font-size:12px} .doc img{max-width:100%;margin:8px 0;border:1px solid #ccc}
+@page{size:` + pageSize + ` ` + orientation + `;margin:12mm}
+.doc .break{page-break-before:always;break-before:page}
+/* every target is one sheet: its block (with the page heading on the first) is never split, and each
+   target after the first starts a new sheet */
+.doc .target-block{page-break-inside:avoid;break-inside:avoid}
+.doc .target-block + .target-block{page-break-before:always;break-before:page}
+@media print{
+  .doc{padding:0}
+  .doc .noprint{display:none}
+  .doc th,.doc td{padding:2px 6px}
+  .doc img{max-width:100%;max-height:12cm;page-break-inside:avoid;break-inside:avoid}
+  /* on a landscape sheet the height is short: the load table and the picture share the row */
+  .doc.landscape .target-block{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8mm;align-items:start}
+  .doc.landscape .target-block h3{grid-column:1 / -1}
+  .doc.landscape .target-block table{margin-bottom:0}
+  .doc.landscape .target-block img{max-height:10cm;margin:0;justify-self:center}
+}
+</style></head><body style="margin:0;background:#fff"><div class="doc` + landscapeClass(orientation) + `">`)
 	b.WriteString(`<div class="noprint"><button onclick="window.print()">Print / Save as PDF</button></div>`)
-	fmt.Fprintf(&b, `<h1>Logbook — %s</h1>`, html.EscapeString(e.Date))
+	b.WriteString(`<div class="report-head"><h1>Shotlog - Logbook</h1>`)
+	if src := logoDataURI(); src != "" {
+		fmt.Fprintf(&b, `<img class="logo" src="%s" alt="Shotlog Logbook">`, src)
+	}
+	b.WriteString(`</div>`)
 
 	// ---- the entry ----
 	b.WriteString(`<h2>Entry</h2><table>`)
@@ -133,22 +165,34 @@ table.cards table{width:auto;min-width:200px;margin:0}
 
 	// ---- the pages and their targets: loads and pictures ----
 	for _, place := range e.Places {
-		fmt.Fprintf(&b, `<h2>Target page — %s</h2>`, html.EscapeString(place.Label))
-		b.WriteString(`<table><tr>`)
-		fmt.Fprintf(&b, `<td class="l">distance</td><td>%s</td>`, s.lengthU(units, place.DistanceM, "distance"))
-		fmt.Fprintf(&b, `<td class="l">reference</td><td>%s</td>`, s.lengthU(units, place.Reference.LengthMm, "length"))
-		fmt.Fprintf(&b, `<td class="l">scale</td><td>%.3f px/mm</td>`, place.PxPerMm)
-		fmt.Fprintf(&b, `<td class="l">targets</td><td>%d</td>`, len(place.Targets))
-		b.WriteString(`</tr><tr>`)
-		fmt.Fprintf(&b, `<td class="l">photo</td><td class="l" colspan="5">%s</td>`, html.EscapeString(place.Photo))
-		b.WriteString(`</tr></table>`)
+		// the page's heading and settings belong to its first target's sheet, so the two are one block
+		// and cannot be split by a page break
+		var head strings.Builder
+		head.WriteString(`<div class="page-head">`)
+		fmt.Fprintf(&head, `<h2>Target page — %s</h2>`, html.EscapeString(place.Label))
+		head.WriteString(`<table><tr>`)
+		fmt.Fprintf(&head, `<td class="l">distance</td><td>%s</td>`, s.lengthU(units, place.DistanceM, "distance"))
+		fmt.Fprintf(&head, `<td class="l">reference</td><td>%s</td>`, s.lengthU(units, place.Reference.LengthMm, "length"))
+		fmt.Fprintf(&head, `<td class="l">scale</td><td>%.3f px/mm</td>`, place.PxPerMm)
+		fmt.Fprintf(&head, `<td class="l">targets</td><td>%d</td>`, len(place.Targets))
+		head.WriteString(`</tr><tr>`)
+		fmt.Fprintf(&head, `<td class="l">photo</td><td class="l" colspan="5">%s</td>`, html.EscapeString(place.Photo))
+		head.WriteString(`</tr></table></div>`)
+		if len(place.Targets) == 0 {
+			b.WriteString(`<div class="target-block">` + head.String() + `</div>`)
+			continue
+		}
 
 		groups := map[string]groupmath.Stats{}
 		sessions := map[string]groupmath.Session{}
-		for _, t := range place.Targets {
+		for i, t := range place.Targets {
 			group, session := stats(doc, place, t)
 			groups[t.ID] = group
 			sessions[t.ID] = session
+			b.WriteString(`<div class="target-block">`)
+			if i == 0 {
+				b.WriteString(head.String())
+			}
 			fmt.Fprintf(&b, `<h3>%s · %s</h3>`, html.EscapeString(t.Label), html.EscapeString(t.Caliber))
 			b.WriteString(`<table>`)
 			trow := func(label, value string) {
@@ -157,77 +201,61 @@ table.cards table{width:auto;min-width:200px;margin:0}
 				}
 				fmt.Fprintf(&b, `<tr><td class="l">%s</td><td class="l">%s</td></tr>`, html.EscapeString(label), html.EscapeString(value))
 			}
+			// this target's own units (a deviation kept in the logbook) over the entry's and config's
+			tu := unitsWith(units, t.Units)
 			trow("gun", t.Gun.Name)
 			trow("calibre", t.Caliber)
 			if t.BulletMm > 0 {
-				trow("bullet diameter", s.lengthU(units, t.BulletMm, "diameter"))
+				trow("bullet diameter", s.lengthU(tu, t.BulletMm, "diameter"))
 			}
 			if t.Load != nil {
 				trow("bullet", strings.TrimSpace(t.Load.BulletMake+" "+t.Load.BulletModel))
 				if t.Load.MassGr != nil {
-					u := units.UnitFor("mass")
+					u := tu.UnitFor("mass")
 					trow("bullet mass", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*t.Load.MassGr, u), u.ID))
 				}
 				trow("powder", t.Load.Propellant)
 				if t.Load.ChargeGr != nil {
-					u := units.UnitFor("charge")
+					u := tu.UnitFor("charge")
 					trow("charge", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*t.Load.ChargeGr, u), u.ID))
 				}
 				if t.Load.COALMm != nil {
-					trow("COAL", s.lengthU(units, *t.Load.COALMm, "coal"))
+					trow("COAL", s.lengthU(tu, *t.Load.COALMm, "coal"))
 				}
 				if t.Load.HeadspaceMm != nil {
-					trow("headspace", s.lengthU(units, *t.Load.HeadspaceMm, "headspace"))
+					trow("headspace/o-drive", s.lengthU(tu, *t.Load.HeadspaceMm, "headspace"))
+				}
+				if t.Load.NeckTensionMm != nil {
+					trow("neck tension", s.lengthU(tu, *t.Load.NeckTensionMm, "length"))
 				}
 				if t.Load.CaseVolumeMl != nil {
-					trow("case volume", s.volumeU(units, *t.Load.CaseVolumeMl))
+					trow("case volume", s.volumeU(tu, *t.Load.CaseVolumeMl))
 				}
 				if t.Load.ShoulderMm != nil {
-					trow("shoulder", s.lengthU(units, *t.Load.ShoulderMm, "length"))
+					trow("shoulder", s.lengthU(tu, *t.Load.ShoulderMm, "length"))
 				}
 				trow("brass", t.Load.BrassMake)
 				trow("brass lot", t.Load.BrassLot)
 				trow("primer", strings.TrimSpace(t.Load.PrimerMake+" "+t.Load.PrimerModel))
+				trow("primer lot", t.Load.PrimerLot)
 				trow("bullet lot", t.Load.BulletLot)
 				trow("powder lot", t.Load.PowderLot)
 				trow("load source", t.Load.Source)
 				trow("load file", t.Load.Path)
 			}
 			b.WriteString(`</table>`)
-		}
 
-		// One picture per page, with every target's marks on it: the sheet of paper is the page, and
-		// the circles of all four targets on it are what the application shows and what was printed.
-		if src := s.inlineOverlay(dir, doc, place, groups, sessions, anyPlaced(place)); src != "" {
-			fmt.Fprintf(&b, `<img src="%s" alt="%s">`, src, html.EscapeString(place.Label))
-		}
-
-		// a target whose cards were never placed gets them printed under the picture, side by side
-		for _, t := range place.Targets {
-			if overlayPlaced(t) {
-				continue
+			// this target's own picture: the page's photograph with its marks and its two cards —
+			// a page of four targets is printed once per target, each with its own group and chrono
+			if src := s.inlineOverlay(dir, doc, place, t, group, session); src != "" {
+				fmt.Fprintf(&b, `<img src="%s" alt="%s">`, src, html.EscapeString(place.Label+" · "+t.Label))
 			}
-			b.WriteString(`<table class="cards"><tr>`)
-			for _, card := range []struct {
-				title string
-				rows  [][2]string
-			}{
-				{t.Label, render.GroupRows(units, groups[t.ID])},
-				{"Chronograph", render.ChronoRows(units, sessions[t.ID])},
-			} {
-				fmt.Fprintf(&b, `<td><table><tr><th class="l" colspan="2">%s</th></tr>`, html.EscapeString(card.title))
-				for _, row := range card.rows {
-					fmt.Fprintf(&b, `<tr><td class="l">%s</td><td class="v">%s</td></tr>`,
-						html.EscapeString(row[0]), html.EscapeString(row[1]))
-				}
-				b.WriteString(`</table></td>`)
-			}
-			b.WriteString(`</tr></table>`)
+			b.WriteString(`</div>`)
 		}
 	}
 
 	// ---- the measurements, on a new page ----
-	b.WriteString(`<div class="break"></div><h1>Measurements — ` + html.EscapeString(e.Date) + `</h1>`)
+	b.WriteString(`<div class="break"></div><h1>Measurements</h1>`)
 	for _, place := range e.Places {
 		fmt.Fprintf(&b, `<h2>%s</h2>`, html.EscapeString(place.Label))
 		for _, t := range place.Targets {
@@ -269,17 +297,28 @@ table.cards table{width:auto;min-width:200px;margin:0}
 			}
 		}
 	}
-	b.WriteString(`</body></html>`)
+	b.WriteString(`</div></body></html>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// overlayPlaced says whether the cards have been put on the page: the chronograph card is created
-// the first time the overlay is shown, so its placement is what records the user's choice. Until
-// then the report lays the two cards out itself, under the picture.
-func overlayPlaced(t model.Target) bool {
-	c := t.PanelChrono
-	return c.X != 0 || c.Y != 0 || c.Scale != 0
+// unitsWith lays one target's own unit choices over the entry's: a target's load may be printed in
+// units of its own (millimetres for one, inches for another on the same page).
+func unitsWith(base *config.Config, own map[string]string) *config.Config {
+	if len(own) == 0 {
+		return base
+	}
+	out := config.Default()
+	out.Units = map[string]string{}
+	for k, v := range base.Units {
+		out.Units[k] = v
+	}
+	for k, v := range own {
+		if v != "" {
+			out.Units[k] = v
+		}
+	}
+	return out
 }
 
 // unitsFor is the config overlaid by the entry's own choices.
@@ -409,10 +448,11 @@ func yesNo(b bool) string {
 // is a couple of megabytes and prints at 200 dpi on A4.
 const reportMaxPx = 1800
 
-// inlineOverlay renders one page — every target's marks on it — as a data URI: the report always
-// shows the holes as they are, never as they looked when someone last pressed Export.
-func (s *Server) inlineOverlay(dir string, doc *model.Document, place model.ShotPlace,
-	groups map[string]groupmath.Stats, sessions map[string]groupmath.Session, card bool) string {
+// inlineOverlay renders one target's picture — the page's photograph with that target's aim, holes
+// and group, and its two cards — as a data URI: the report always shows the holes as they are, never
+// as they looked when someone last pressed Export.
+func (s *Server) inlineOverlay(dir string, doc *model.Document, place model.ShotPlace, t model.Target,
+	group groupmath.Stats, session groupmath.Session) string {
 	if place.Photo == "" {
 		return ""
 	}
@@ -425,13 +465,23 @@ func (s *Server) inlineOverlay(dir string, doc *model.Document, place model.Shot
 	if err != nil {
 		return ""
 	}
-	out := render.Page(img, place, doc.Entry, groups, sessions, s.Config, render.Options{Card: card, Numbers: true})
+	out := render.Target(img, place, t, doc.Entry, group, session, s.Config,
+		render.Options{Card: true, Numbers: true})
 	out = shrinkTo(out, reportMaxPx)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: 90}); err != nil {
 		return ""
 	}
 	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+}
+
+// logoDataURI is the program's icon, embedded so the report keeps its mark when saved or printed.
+func logoDataURI() string {
+	data, err := webFS.ReadFile("web/logo.png")
+	if err != nil {
+		return ""
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
 }
 
 // shrinkTo scales a picture down so its longer side is at most maxPx; smaller ones are left alone.
@@ -452,13 +502,20 @@ func shrinkTo(img image.Image, maxPx int) image.Image {
 	return out
 }
 
-// anyPlaced says whether any target of the page has its cards on it; when none has, the report lays
-// the cards out under the picture instead.
-func anyPlaced(place model.ShotPlace) bool {
-	for _, t := range place.Targets {
-		if overlayPlaced(t) {
-			return true
-		}
+// landscapeClass marks the document so the print stylesheet can lay a target out for a landscape
+// sheet (the load table beside the picture).
+func landscapeClass(orientation string) string {
+	if orientation == "landscape" {
+		return " landscape"
+	}
+	return ""
+}
+
+// isPicture says whether a file name has a picture's extension.
+func isPicture(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic":
+		return true
 	}
 	return false
 }

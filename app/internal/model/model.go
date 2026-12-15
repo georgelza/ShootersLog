@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   model.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   The document: one entry, its pages, their targets, their impacts and the sessions — the on-disk contract of
 //   logbook.json.
@@ -107,13 +107,17 @@ type LoadRef struct {
 	BulletModel string   `json:"bulletModel,omitempty"`
 	Propellant  string   `json:"propellant,omitempty"`
 	COALMm      *float64 `json:"coal_mm,omitempty"`
-	HeadspaceMm *float64 `json:"headspace_mm,omitempty"`
-	BrassMake   string   `json:"brassMake,omitempty"`
-	BrassLot    string   `json:"brassLot,omitempty"`
-	PrimerMake  string   `json:"primerMake,omitempty"`
-	PrimerModel string   `json:"primerModel,omitempty"`
-	BulletLot   string   `json:"bulletLot,omitempty"`
-	PowderLot   string   `json:"powderLot,omitempty"`
+	// HeadspaceMm is measured with a headspace comparator, or the same way with an ogive comparator
+	// (the "o-drive" reading): whichever comparator was on the case, it is one length.
+	HeadspaceMm   *float64 `json:"headspace_mm,omitempty"`
+	NeckTensionMm *float64 `json:"neckTension_mm,omitempty"`
+	BrassMake     string   `json:"brassMake,omitempty"`
+	BrassLot      string   `json:"brassLot,omitempty"`
+	PrimerMake    string   `json:"primerMake,omitempty"`
+	PrimerModel   string   `json:"primerModel,omitempty"`
+	PrimerLot     string   `json:"primerLot,omitempty"`
+	BulletLot     string   `json:"bulletLot,omitempty"`
+	PowderLot     string   `json:"powderLot,omitempty"`
 	// CaseVolumeMl is the case's usable volume (grains of water is the other unit the reloader
 	// thinks in); ShoulderMm is the cartridge's shoulder datum, which decides headspace.
 	CaseVolumeMl *float64 `json:"caseVolume_ml,omitempty"`
@@ -147,11 +151,14 @@ type Target struct {
 	PanelChrono Placement `json:"panelChrono,omitempty"`
 	// Number is where this target's number is drawn on the picture (a fraction of it), so a sheet of
 	// several targets says which one is which. Absent: the number sits beside the point of aim.
-	Number  *Placement `json:"number,omitempty"`
-	Style   string     `json:"panelStyle,omitempty"`
-	Outputs []string   `json:"outputs,omitempty"`
-	Ignored bool       `json:"ignored,omitempty"`
-	Remark  string     `json:"remark,omitempty"`
+	Number *Placement `json:"number,omitempty"`
+	// Units are this target's own unit choices, a deviation from the defaults in config.json: one
+	// target's calibre may be written in millimetres, another's in inches, on the same page.
+	Units   map[string]string `json:"units,omitempty"`
+	Style   string            `json:"panelStyle,omitempty"`
+	Outputs []string          `json:"outputs,omitempty"`
+	Ignored bool              `json:"ignored,omitempty"`
+	Remark  string            `json:"remark,omitempty"`
 }
 
 // ShotPlace is one piece of paper at one distance.

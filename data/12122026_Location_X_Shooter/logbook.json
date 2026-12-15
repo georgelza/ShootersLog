@@ -9,13 +9,13 @@
     },
     "datasets": [
       {
-        "file": "chrono/Rifle_session_started_at_07-44_2026-12-12_07-44-14.csv",
+        "file": "chrono/Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx",
         "files": [
           "chrono/Rifle_session_started_at_07-44_2026-12-12_07-44-14.csv",
           "chrono/Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx",
           "chrono/Rifle_session_started_at_07-44-12-12-2026_07-44-14.fit"
         ],
-        "format": "garmin-xero/csv",
+        "format": "garmin-xero/xlsx",
         "id": "48898c14-1318-4b53-b953-ac87868d8094",
         "importedAt": "2026-12-14T12:47:48.246564+02:00",
         "name": "Rifle session started at 07:44",
@@ -198,17 +198,156 @@
             "spread": "fps"
           }
         }
+      },
+      {
+        "file": "chrono/Rifle_session_started_at_09-12_2026-12-09_09-12-51.xlsx",
+        "files": [
+          "chrono/Rifle_session_started_at_09-12_2026-12-09_09-12-51.xlsx"
+        ],
+        "format": "garmin-xero/xlsx",
+        "id": "bcf17fdf-d722-4755-b49a-f23dd4e02a73",
+        "importedAt": "2026-12-15T11:35:41.138755+02:00",
+        "name": "Rifle session started at 09:12",
+        "shots": [
+          {
+            "deltaAvg": 15.300000000000002,
+            "energy": 3105.3654288582393,
+            "n": 1,
+            "powerFactor": 389.4,
+            "time": "09:18:37",
+            "velocity": 2649.2
+          },
+          {
+            "deltaAvg": -9.4,
+            "energy": 3047.607584259322,
+            "n": 2,
+            "powerFactor": 385.8,
+            "time": "09:19:04",
+            "velocity": 2624.4
+          },
+          {
+            "deltaAvg": -10.800000000000002,
+            "energy": 3044.4892029781595,
+            "n": 3,
+            "powerFactor": 385.6,
+            "time": "09:19:56",
+            "velocity": 2623.1000000000004
+          },
+          {
+            "deltaAvg": -4.500000000000001,
+            "energy": 3058.9964550253053,
+            "n": 4,
+            "powerFactor": 386.5,
+            "time": "09:20:24",
+            "velocity": 2629.3
+          },
+          {
+            "deltaAvg": 9.5,
+            "energy": 3091.6716675800926,
+            "n": 5,
+            "powerFactor": 388.6,
+            "time": "09:20:54",
+            "velocity": 2643.3
+          }
+        ],
+        "summary": {
+          "average": 2633.9,
+          "averageEnergy": 3069.5718350222905,
+          "averagePowerFactor": 387.2,
+          "count": 5,
+          "projectileWeight_gr": 147,
+          "sd": 10.5,
+          "sdConvention": "population",
+          "spread": 26.100000000000005,
+          "units": {
+            "average": "fps",
+            "averageEnergy": "J",
+            "projectileWeight": "gr",
+            "sd": "fps",
+            "spread": "fps"
+          }
+        }
+      },
+      {
+        "file": "chrono/Rifle_session_started_at_09-21_2026-12-09_09-21-37.xlsx",
+        "files": [
+          "chrono/Rifle_session_started_at_09-21_2026-12-09_09-21-37.xlsx"
+        ],
+        "format": "garmin-xero/xlsx",
+        "id": "dc83277f-8412-4c86-b4d8-db73e70c74d7",
+        "importedAt": "2026-12-15T11:36:03.839184+02:00",
+        "name": "Rifle session started at 09:21",
+        "shots": [
+          {
+            "deltaAvg": -7,
+            "energy": 3050.183638361151,
+            "n": 1,
+            "powerFactor": 386,
+            "time": "09:25:50",
+            "velocity": 2625.6
+          },
+          {
+            "deltaAvg": -7.400000000000001,
+            "energy": 3049.0989840024863,
+            "n": 2,
+            "powerFactor": 385.9,
+            "time": "09:26:46",
+            "velocity": 2625.1000000000004
+          },
+          {
+            "deltaAvg": -1.8,
+            "energy": 3062.1148363064676,
+            "n": 3,
+            "powerFactor": 386.7,
+            "time": "09:27:05",
+            "velocity": 2630.7
+          },
+          {
+            "deltaAvg": 10.1,
+            "energy": 3090.0446860420943,
+            "n": 4,
+            "powerFactor": 388.5,
+            "time": "09:27:43",
+            "velocity": 2642.6
+          },
+          {
+            "deltaAvg": 6.1000000000000005,
+            "energy": 3080.5539604037745,
+            "n": 5,
+            "powerFactor": 387.9,
+            "time": "09:28:07",
+            "velocity": 2638.6
+          }
+        ],
+        "summary": {
+          "average": 2632.5000000000005,
+          "averageEnergy": 3066.4534537411278,
+          "averagePowerFactor": 387,
+          "count": 5,
+          "projectileWeight_gr": 147,
+          "sd": 7,
+          "sdConvention": "population",
+          "spread": 17.500000000000004,
+          "units": {
+            "average": "fps",
+            "averageEnergy": "J",
+            "projectileWeight": "gr",
+            "sd": "fps",
+            "spread": "fps"
+          }
+        }
       }
     ],
     "date": "2026-12-12",
-    "folder": "12122026_Matroosberg_LD_G_Leonard",
+    "folder": "12122026_Location_X_Shooter",
     "id": "12122026_Matroosberg_GLeonard",
     "location": {
       "latitude": -33.442405,
       "longitude": 19.833824,
-      "name": "Matroosberg LD"
+      "name": "Location"
     },
-    "shooter": "G Leonard",
+    "note": "Some random text to see where it ends on the report",
+    "shooter": "X Shooter",
     "shotPlaces": [
       {
         "distance": 50,
@@ -238,7 +377,7 @@
             },
             "bulletDiameter": 6.5,
             "caliber": "6.5CM",
-            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "dataset": "bcf17fdf-d722-4755-b49a-f23dd4e02a73",
             "firstShot": 1,
             "gun": {
               "name": "Tika T3X"
@@ -246,26 +385,31 @@
             "id": "T-a14c42ad",
             "impacts": [
               {
+                "datasetShot": 1,
                 "n": 1,
                 "x": -11.646466406024825,
                 "y": -31.424037749780343
               },
               {
+                "datasetShot": 2,
                 "n": 2,
                 "x": -13.829378884926015,
                 "y": -35.78986270758275
               },
               {
+                "datasetShot": 3,
                 "n": 3,
                 "x": -10.555010166574224,
                 "y": -34.69840646813214
               },
               {
+                "datasetShot": 4,
                 "n": 4,
                 "x": -12.331066956907543,
                 "y": -32.801885915557506
               },
               {
+                "datasetShot": 5,
                 "n": 5,
                 "x": -11.667079553637768,
                 "y": -34.793848125366814
@@ -279,6 +423,7 @@
               "charge_gr": 42.5,
               "coal": 72.1,
               "headspace_mm": 55.8292,
+              "neckTension_mm": 6.1468,
               "primerMake": "CCI",
               "primerModel": "400",
               "projectileMass_gr": 147,
@@ -286,7 +431,9 @@
               "source": "manual"
             },
             "outputs": [
-              "output_artefacts/50m_t1_6.5CM_VV_N555_42.5_overlay.png"
+              "output_artefacts/50m_t1_6.5CM_VV_N555_42.5_overlay.png",
+              "output_artefacts/50m_t1_6.5CM_Vihtavuori_N555_42.5_overlay.png",
+              "output_artefacts/page1_50_m_t1_6.5CM_Vihtavuori_N555_42.5_overlay.png"
             ],
             "panel": {
               "scale": 1,
@@ -297,6 +444,9 @@
               "scale": 1,
               "x": 0.05496141708708226,
               "y": 0.7108426426002714
+            },
+            "units": {
+              "length": "in"
             }
           }
         ]
@@ -329,7 +479,7 @@
             },
             "bulletDiameter": 6.5,
             "caliber": "6.5CM",
-            "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
+            "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7",
             "firstShot": 1,
             "gun": {
               "name": "Tika T3X"
@@ -337,26 +487,31 @@
             "id": "T-39ef6dda",
             "impacts": [
               {
+                "datasetShot": 1,
                 "n": 1,
                 "x": -9.25845093228715,
                 "y": -51.72975758992183
               },
               {
+                "datasetShot": 2,
                 "n": 2,
                 "x": -8.376693700640763,
                 "y": -57.902058211446594
               },
               {
+                "datasetShot": 3,
                 "n": 3,
                 "x": -17.04730647849697,
                 "y": -54.66894836207649
               },
               {
+                "datasetShot": 4,
                 "n": 4,
                 "x": -20.28041632786709,
                 "y": -57.902058211446594
               },
               {
+                "datasetShot": 5,
                 "n": 5,
                 "x": -18.5169018645743,
                 "y": -59.51861313613166
@@ -379,7 +534,9 @@
               "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
             },
             "outputs": [
-              "output_artefacts/50m_t1_6.5CM_VVN555_42.5_overlay.png"
+              "output_artefacts/50m_t1_6.5CM_VVN555_42.5_overlay.png",
+              "output_artefacts/50m_t1_6.5CM_Vihtavuori_N555_42.5_overlay.png",
+              "output_artefacts/page2_50_m_t1_6.5CM_Vihtavuori_N555_42.5_overlay.png"
             ],
             "panel": {
               "scale": 1,
@@ -425,21 +582,24 @@
             "dataset": "48898c14-1318-4b53-b953-ac87868d8094",
             "firstShot": 1,
             "gun": {
-              "name": "Emirates"
+              "name": "Emirates (BAT Model M + Bartlein)"
             },
             "id": "T-40a1d3bf",
             "impacts": [
               {
+                "datasetShot": 1,
                 "n": 1,
                 "x": -9.351114880309897,
                 "y": -5.603053549287705
               },
               {
+                "datasetShot": 2,
                 "n": 2,
                 "x": -10.83845539634118,
                 "y": -6.831726149487479
               },
               {
+                "datasetShot": 3,
                 "n": 3,
                 "x": -11.144697720301725,
                 "y": -7.727956334326299
@@ -452,18 +612,22 @@
               "bulletModel": "A-Tip Match 3092",
               "charge_gr": 72.5000002207978,
               "coal": 93.98,
+              "neckTension_mm": 7.7978,
               "path": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads/300prc_1.csrload",
               "primerMake": "CCI",
               "primerModel": "250",
               "projectileMass_gr": 250,
               "propellant": "Vihtavuori N568",
-              "source": "chambersim",
+              "source": "manual",
               "title": "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568"
             },
             "number": {
               "x": 0.8163265306122449,
               "y": 0.1094437775110044
             },
+            "outputs": [
+              "output_artefacts/25m_t1_300PRC_Vihtavuori_N568_72.5000002207978_overlay.png"
+            ],
             "panel": {
               "scale": 1,
               "x": 0.12552152779594117,
@@ -473,6 +637,10 @@
               "scale": 1,
               "x": 0.42481112939313465,
               "y": 0.06912928850677119
+            },
+            "units": {
+              "diameter": "in",
+              "length": "in"
             }
           },
           {
@@ -490,16 +658,19 @@
             "id": "T-ebc1291f",
             "impacts": [
               {
+                "datasetShot": 4,
                 "n": 1,
                 "x": -9.60965284812193,
                 "y": -5.019967905735322
               },
               {
+                "datasetShot": 5,
                 "n": 2,
                 "x": -10.900501738168137,
                 "y": -6.167389141331974
               },
               {
+                "datasetShot": 6,
                 "n": 3,
                 "x": -13.912482481609398,
                 "y": -7.458238031378197
@@ -512,6 +683,7 @@
               "bulletModel": "A-Tip Match",
               "charge_gr": 72.5000002207978,
               "coal": 93.98,
+              "neckTension_mm": 7.7978,
               "path": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads/300prc_1.csrload",
               "primerMake": "CCI",
               "primerModel": "250",
@@ -533,6 +705,9 @@
               "scale": 1,
               "x": 0.4178043494226318,
               "y": 0.1866537524371374
+            },
+            "units": {
+              "length": "in"
             }
           },
           {
@@ -550,16 +725,19 @@
             "id": "T-47b8e581",
             "impacts": [
               {
+                "datasetShot": 7,
                 "n": 1,
                 "x": -12.047922973764772,
                 "y": -5.019967905735322
               },
               {
+                "datasetShot": 8,
                 "n": 2,
                 "x": -11.474212355966419,
                 "y": -6.023961486882386
               },
               {
+                "datasetShot": 9,
                 "n": 3,
                 "x": -8.462231612525226,
                 "y": -9.179369884773148
@@ -572,6 +750,7 @@
               "bulletModel": "A-Tip Match",
               "charge_gr": 72.5,
               "coal": 93.98,
+              "neckTension_mm": 7.7978,
               "primerMake": "CCI",
               "primerModel": "250",
               "projectileMass_gr": 250,
@@ -591,6 +770,10 @@
               "scale": 1,
               "x": 0.42681306652756407,
               "y": 0.25471961500773654
+            },
+            "units": {
+              "diameter": "in",
+              "length": "in"
             }
           },
           {
@@ -608,16 +791,19 @@
             "id": "T-7b02b6fd",
             "impacts": [
               {
+                "datasetShot": 10,
                 "n": 1,
                 "x": -11.187357047067277,
                 "y": -6.597672104680703
               },
               {
+                "datasetShot": 11,
                 "n": 2,
                 "x": -11.76106766486563,
                 "y": -12.908488900462265
               },
               {
+                "datasetShot": 12,
                 "n": 3,
                 "x": -13.051916554911836,
                 "y": -12.191350628214376
@@ -630,6 +816,7 @@
               "bulletModel": "A-Tip Match",
               "charge_gr": 72.5,
               "coal": 93.98,
+              "neckTension_mm": 7.7978,
               "primerMake": "CCI",
               "primerModel": "250",
               "projectileMass_gr": 250,
@@ -649,6 +836,9 @@
               "scale": 1,
               "x": 0.42381016082591993,
               "y": 0.520309941508702
+            },
+            "units": {
+              "length": "in"
             }
           }
         ]

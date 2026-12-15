@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   app.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   What the window can be asked for: open a logbook or one entry, save a copy, place a target's number.
 //
@@ -294,14 +294,13 @@ func (a *App) Print() {
 	if a.ctx == nil {
 		return
 	}
-	wailsruntime.WindowPrint(a.ctx)
+	a.printReport()
 }
 
 // About says which build is running, where the entries are, and what the format is.
 func (a *App) About() string {
-	entries, _ := a.store.Entries()
 	message := fmt.Sprintf("Shotlog Logbook %s\n\nOne record per entry: entry, target pages, targets, "+
-		"chronograph sessions.\n\n%s\n%d entr(y/ies).", a.version, a.root, len(entries))
+		"chronograph sessions.", a.version)
 	_, _ = wailsruntime.MessageDialog(a.ctx, wailsruntime.MessageDialogOptions{
 		Type:    wailsruntime.InfoDialog,
 		Title:   "About Shotlog Logbook",

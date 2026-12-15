@@ -90,11 +90,13 @@ main { flex: 1; display: grid; grid-template-columns: 260px 1fr 320px; min-heigh
 .card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
 .card dt { color: var(--placeholder); }
 .card dd { margin: 0; text-align: right; }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--mid); }
-th { color: var(--placeholder); font-weight: 600; font-size: 12px; }
-tbody tr:nth-child(even) { background: var(--alt); }
-tbody tr.sel { background: var(--accent); color: var(--accent-text); }
+/* the shot table only: the report brings its own table styles and is rendered in this page, so
+   nothing here may reach outside #impacts */
+#impacts { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#impacts th, #impacts td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--mid); }
+#impacts th { color: var(--placeholder); font-weight: 600; font-size: 12px; }
+#impacts tbody tr:nth-child(even) { background: var(--alt); }
+#impacts tbody tr.sel { background: var(--accent); color: var(--accent-text); }
 
 /* settings dialog */
 dialog { border: 1px solid var(--mid); border-radius: 4px; background: var(--window); color: var(--text);
@@ -132,6 +134,14 @@ dialog h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter
 
 /* the unit pickers sit beside the number they belong to */
 .card dd { display: flex; gap: 4px; align-items: center; justify-content: flex-end; }
+/* the Load card's measured values: one width for every unit picker, at the right edge, with the
+   number filling the row to its left so the inputs line up with the text fields */
+#card-load dd select { flex: 0 0 62px; width: 62px; }
+/* the Target Page's unit pickers matched to one length too (Conditions keeps its own) */
+#card-page dd select { flex: 0 0 62px; width: 62px; }
+/* the Load… button opens at the same left edge as the entry boxes above it */
+#card-load dd.file-row { justify-content: flex-start; }
+#card-load dd.file-row button:first-child { flex: 1 1 auto; }
 .card dd input[type="number"], .card dd input[type="text"] { flex: 1; min-width: 0; }
 .card dd select { flex: 0 0 auto; }
 tr.excluded td { color: var(--placeholder); }
@@ -171,7 +181,7 @@ main { flex: 1; min-height: 0; }
 .card dd button { white-space: nowrap; }
 
 /* the right column: room for labels and values, labels never wrap */
-main { grid-template-columns: 260px 1fr 390px; }
+main { grid-template-columns: 260px 1fr 429px; }
 .card dt { white-space: nowrap; font-size: 12px; }
 .card dl { grid-template-columns: 92px 1fr; }
 .card dd input[type="number"], .card dd input[type="text"] { width: 100%; }
@@ -179,7 +189,9 @@ main { grid-template-columns: 260px 1fr 390px; }
 #card-conditions select { max-width: none; min-width: 104px; }
 
 /* labels fit, and the Entry card is compact */
-.card dl { grid-template-columns: 104px 1fr; }
+/* the label column fits the longest load label (headspace/o-drive) without it running under the
+   entry field */
+.card dl { grid-template-columns: 126px 1fr; }
 #card-entry dl { grid-template-columns: 76px 1fr; }
 #card-entry input, #card-entry textarea { min-height: 22px; padding: 2px 6px; font-size: 12.5px; }
 .card dd input, .card dd select { min-height: 24px; padding: 2px 6px; }
@@ -253,7 +265,8 @@ main { grid-template-columns: 260px 1fr 390px; }
 main[hidden] { display: none !important; }
 .report-view { flex: 1; min-height: 0; display: flex; }
 .report-view[hidden] { display: none; }
-.report-view iframe { flex: 1; border: 0; background: #fff; }
+.report-pane { flex: 1; overflow: auto; background: #fff; }
+.report-pane .doc { min-height: 100%; }
 
 /* what a question keeps: line breaks, and a field to answer in */
 #ask-text { white-space: pre-line; }
@@ -262,8 +275,11 @@ main[hidden] { display: none !important; }
 /* printing from the window: only the report goes on the paper */
 @media print {
   .titlebar, .statusbar, aside, .stage, .results, main, dialog { display: none !important; }
+  body { background: #fff !important; }
   .report-view { display: block !important; }
-  .report-view iframe { width: 100%; height: 100vh; border: 0; }
+  /* the pane scrolls on screen; on paper it is the whole report, flowing across as many pages as it
+     needs (an iframe would print only the one screenful it shows) */
+  .report-pane { overflow: visible !important; height: auto !important; flex: none; display: block; }
 }
 
 /* the shot table: time and speed can be typed in, or a Mapping row dragged onto the hole */
@@ -290,3 +306,32 @@ main[hidden] { display: none !important; }
 #impacts td.shotCell { text-align: center; color: var(--placeholder); cursor: default; }
 #impacts td.shotCell.linked { color: var(--accent-text); background: var(--accent); cursor: pointer; border-radius: 3px; }
 #impacts td.shotCell.unlinked { opacity: .5; cursor: pointer; }
+
+/* preferences: six pages as tabs */
+.prefs-tabs { margin: 0 0 10px; border-bottom: 1px solid var(--mid); padding-bottom: 6px; flex-wrap: wrap; }
+.prefs-pane { display: grid; gap: 8px; align-content: start; }
+/* the settings' fields are wide enough for a unit's full name and a program's path without being
+   cut off, and no wider: half the row each */
+.prefs-pane .unit-row { grid-template-columns: minmax(160px, 1fr) minmax(0, 1fr); }
+.prefs-pane input, .prefs-pane select { width: 100%; min-width: 0; }
+.prefs-pane[hidden] { display: none; }
+.prefs-body { max-height: 62vh; overflow: auto; padding-right: 4px; }
+
+/* a setting with a unit beside it (reference length) */
+.prefs-measure { display: flex; gap: 6px; }
+.prefs-measure input { flex: 1 1 auto; width: auto; min-width: 0; }
+.prefs-measure select { flex: 0 0 auto; width: auto; min-width: 68px; }
+
+/* preferences: one size for every tab (the largest, Units, sets it), the logo top right */
+#prefs { width: min(800px, 94vw); height: min(792px, 92vh); max-height: 92vh; }
+#prefs[open] { display: flex; flex-direction: column; }
+.prefs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; }
+.prefs-head h2 { margin: 0 0 10px; }
+.prefs-logo { width: 46px; height: 46px; display: block; }
+.prefs-tabs { flex: 0 0 auto; }
+.prefs-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; padding-right: 4px; }
+#prefs .prefs-error, #prefs .dialog-actions { flex: 0 0 auto; }
+
+/* a dialog is moved by its heading (and the picture viewer by its picture) */
+dialog > form > h2, .prefs-head { cursor: move; user-select: none; }
+#photo-view-img { cursor: move; user-select: none; }

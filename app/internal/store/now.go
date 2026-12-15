@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   now.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   The current time, in one place so a test can stand still.
 //

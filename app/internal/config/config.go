@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   config.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   config.json: the logbook root, the chosen units, the load folders and the programs to launch.
 //
@@ -74,6 +74,8 @@ type Quantity struct {
 type Config struct {
 	Root    string `json:"root"`
 	Shooter string `json:"shooter"`
+	// Theme is the window's colours: "dark" (the default) or "light".
+	Theme string `json:"theme"`
 
 	// Units are chosen by quantity id: length, velocity, energy, angular, atz, temperature,
 	// pressure, wind, direction.
@@ -91,7 +93,17 @@ type Config struct {
 		QuickLoad  string `json:"quickload"`
 	} `json:"apps"`
 
-	ReferenceLengthMm    float64 `json:"referenceLength_mm"`
+	// Report is the paper the report prints on: "A4", "A3", "A5", "Letter", "Legal" or "Tabloid",
+	// and "portrait" or "landscape".
+	Report struct {
+		PageSize    string `json:"pageSize"`
+		Orientation string `json:"orientation"`
+	} `json:"report"`
+
+	ReferenceLengthMm float64 `json:"referenceLength_mm"`
+	// ReferenceLengthUnit is how that default is shown in Preferences: "mm" or "in". The value itself
+	// is always stored in millimetres, so the scale never depends on the display choice.
+	ReferenceLengthUnit  string  `json:"referenceLengthUnit"`
 	ZoomStep             float64 `json:"zoomStep"` // one wheel notch multiplies the view by this
 	StatisticsConvention string  `json:"statisticsConvention"`
 	GroupBasis           string  `json:"groupBasis"`
@@ -180,8 +192,10 @@ func Default() *Config {
 	c := &Config{
 		Root:                 ".",
 		Shooter:              "",
+		Theme:                "dark",
 		Units:                map[string]string{},
 		ReferenceLengthMm:    20,
+		ReferenceLengthUnit:  "mm",
 		ZoomStep:             1.15,
 		StatisticsConvention: "sample",
 		GroupBasis:           "centre",
@@ -190,6 +204,8 @@ func Default() *Config {
 	for _, q := range quantities {
 		c.Units[q.ID] = q.Chosen
 	}
+	c.Report.PageSize = "A4"
+	c.Report.Orientation = "portrait"
 	c.Loads.Extensions = []string{".csrload", ".grtload"}
 	c.Loads.MaxDepth = 4
 	return c
@@ -219,6 +235,20 @@ func Load(root string) (*Config, error) {
 		if _, ok := c.Units[q.ID]; !ok {
 			c.Units[q.ID] = q.Chosen
 		}
+	}
+	if c.Theme != "light" && c.Theme != "dark" {
+		c.Theme = "dark"
+	}
+	switch c.Report.PageSize {
+	case "A4", "A3", "A5", "Letter", "Legal", "Tabloid":
+	default:
+		c.Report.PageSize = "A4"
+	}
+	if c.Report.Orientation != "landscape" {
+		c.Report.Orientation = "portrait"
+	}
+	if c.ReferenceLengthUnit != "in" {
+		c.ReferenceLengthUnit = "mm"
 	}
 	if c.ReferenceLengthMm <= 0 {
 		c.ReferenceLengthMm = 20

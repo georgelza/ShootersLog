@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   garmin_xlsx.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 08:55
+//   Revised               :   15 Dec 2026 @ 11:27
 //
 //   The Garmin Xero XLSX reader: one session per sheet, read without a spreadsheet library.
 //

@@ -2385,7 +2385,9 @@ function powderParts(L) {
 // config.json's default. So one field's unit does not drag another field of the same quantity with
 // it, and one target's calibre can be millimetres while another's is inches.
 function unitForTarget(t, quantity, field = quantity) {
-  const own = t && t.units ? (t.units[field] || t.units[quantity]) : '';
+  const own = t && t.units
+    ? (t.units[field] || (quantity === 'length' && field !== quantity ? t.units[quantity] : ''))
+    : '';
   if (own) {
     const choice = (quantityById(quantity).choices || []).find((c) => c.id === own);
     if (choice) return choice;
@@ -2470,8 +2472,19 @@ function renderLoad() {
   // number fills the row (left edges line up with the text fields) and every unit picker has the
   // same width, at the right. `field` identifies the field for its own unit override.
   migrateTargetUnits(t);
-  const num = (label, quantity, get, set, onEdit = null, field = quantity) => {
-    const dt = document.createElement('dt'); dt.textContent = label;
+  const num = (label, quantity, get, set, onEdit = null, field = quantity, hintText = null) => {
+    const dt = document.createElement('dt');
+    const span = document.createElement('span'); span.textContent = label;
+    if (hintText) {
+      span.classList.add('with-hint');
+      const info = document.createElement('button');
+      info.type = 'button'; info.className = 'info-btn'; info.textContent = 'i';
+      info.title = 'More information';
+      info.setAttribute('aria-label', `About ${label}`);
+      info.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); toggleHint(info, hintText); };
+      span.appendChild(info);
+    }
+    dt.appendChild(span);
     const dd = document.createElement('dd');
     const u = unitForTarget(t, quantity, field);
     const inp = document.createElement('input'); inp.type = 'number'; inp.step = 'any';
@@ -2555,11 +2568,19 @@ function renderLoad() {
   num('bullet dia', 'diameter', () => t.bulletDiameter_mm, (v) => { t.bulletDiameter_mm = v ?? 0; });
   text('bullet make', () => L.bulletMake, (v) => { L.bulletMake = v; }, touch);
   text('bullet model', () => L.bulletModel, (v) => { L.bulletModel = v; }, touch);
-  text('bullet lot', () => L.bulletLot, (v) => { L.bulletLot = v; }, touch);
   num('bullet mass', 'mass', () => L.projectileMass_gr, (v) => { L.projectileMass_gr = v; }, touch);
   // ballistic coefficients: two blocks, G1 on the left and G7 on the right of a slash
   {
-    const dt = document.createElement('dt'); dt.textContent = 'G1 / G7 BC';
+    const dt = document.createElement('dt');
+    const span = document.createElement('span'); span.textContent = 'bullet G1/G7 BC';
+    span.classList.add('with-hint');
+    const info = document.createElement('button');
+    info.type = 'button'; info.className = 'info-btn'; info.textContent = 'i';
+    info.title = 'More information';
+    info.setAttribute('aria-label', 'About bullet G1/G7 BC');
+    info.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); toggleHint(info, LOAD_HINTS.bc); };
+    span.appendChild(info);
+    dt.appendChild(span);
     const dd = document.createElement('dd'); dd.className = 'bc-row';
     const bcInput = (label, get, set) => {
       const inp = document.createElement('input');
@@ -2581,6 +2602,7 @@ function renderLoad() {
     dl.append(dt, dd);
   }
   num('bullet length', 'length', () => L.bulletLength_mm, (v) => { L.bulletLength_mm = v ?? undefined; }, touch, 'bulletLength');
+  text('bullet lot', () => L.bulletLot, (v) => { L.bulletLot = v; }, touch);
   // powder is split into make and model like the bullet, brass and primer; an old record with
   // only `propellant` ("Vihtavuori N555") reads as its first word + the rest and is rewritten as
   // the two fields on the first edit
@@ -2592,15 +2614,16 @@ function renderLoad() {
     const cur = powderParts(L);
     L.powderMake = cur.make; L.powderModel = v; delete L.propellant;
   }, touch);
+  num('powder charge', 'charge', () => L.charge_gr, (v) => { L.charge_gr = v; }, touch);
   text('powder lot', () => L.powderLot, (v) => { L.powderLot = v; }, touch);
-  num('charge', 'charge', () => L.charge_gr, (v) => { L.charge_gr = v; }, touch);
-  num('COAL', 'coal', () => L.coal_mm, (v) => { L.coal_mm = v ?? undefined; }, touch);
-  num('shoulder', 'length', () => L.shoulder_mm, (v) => { L.shoulder_mm = v ?? undefined; }, touch, 'shoulder');
-  num('headspace/o-drive', 'headspace', () => L.headspace_mm, (v) => { L.headspace_mm = v ?? undefined; }, touch);
-  num('neck tension', 'length', () => L.neckTension_mm, (v) => { L.neckTension_mm = v ?? undefined; }, touch, 'neckTension');
+  num('COAL', 'coal', () => L.coal_mm, (v) => { L.coal_mm = v ?? undefined; }, touch, 'coal', LOAD_HINTS.coal);
+  num('ogive', 'headspace', () => L.headspace_mm, (v) => { L.headspace_mm = v ?? undefined; }, touch, 'headspace', LOAD_HINTS.ogive);
+  num('case headspace', 'length', () => L.shoulder_mm, (v) => { L.shoulder_mm = v ?? undefined; }, touch, 'shoulder', LOAD_HINTS.caseHeadspace);
+  num('neck tension', 'length', () => L.neckTension_mm, (v) => { L.neckTension_mm = v ?? undefined; }, touch, 'neckTension', LOAD_HINTS.neckTension);
+  num('neck wall thickness', 'headspace', () => L.neckWallThickness_mm, (v) => { L.neckWallThickness_mm = v ?? undefined; }, touch, 'neckWall', LOAD_HINTS.neckWall);
   text('brass make', () => L.brassMake, (v) => { L.brassMake = v; }, touch);
-  text('brass lot', () => L.brassLot, (v) => { L.brassLot = v; }, touch);
   num('brass case volume', 'volume', () => L.caseVolume_ml, (v) => { L.caseVolume_ml = v ?? undefined; }, touch);
+  text('brass lot', () => L.brassLot, (v) => { L.brassLot = v; }, touch);
   text('primer make', () => L.primerMake, (v) => { L.primerMake = v; }, touch);
   text('primer model', () => L.primerModel, (v) => { L.primerModel = v; }, touch);
   text('primer lot', () => L.primerLot, (v) => { L.primerLot = v; }, touch);
@@ -2911,17 +2934,70 @@ Intentional Cant (MOA / MRAD Mounts & Rails)
 • Watch-out: Make sure your scope still has enough downward adjustment left to zero comfortably at your closer ranges (like 100 m or yards). `,
 };
 
+// Hints for Load card fields (clickable i beside the label)
+const LOAD_HINTS = {
+  neckWall: `When turning neck brass, the primary measurement is the neck wall thickness (also called case neck thickness or wall thickness)—how thick the brass wall is around the case neck.
+Reloaders also track a couple of related measurements around it:
+• Loaded neck diameter (or over-bullet measurement / OBM): The outside diameter of the neck with a bullet seated inside. You can estimate wall thickness from it with (loaded neck OD − bullet diameter) ÷ 2.
+• Neck clearance: The gap between the loaded case neck and the inside of the chamber neck (often checked alongside wall thickness so you don't over-cut or end up tight in the chamber).
+For the actual wall measurement, people typically use a ball micrometer (or tube/ball-anvil micrometer) at multiple spots around the neck to catch high/low variation.`,
+  neckTension: `Neck tension is the grip (interference fit) a rifle cartridge case neck puts on a bullet—created when the inside diameter of the sized brass neck is slightly smaller than the bullet's diameter—and a mandrel is a precision pin pushed into the neck to set that final inside diameter consistently. 
+What Neck Tension Actually Does
+
+• How it's measured: Most precision reloaders aim for roughly 0.001" to 0.003" of interference fit (for example, a .308" bullet in a neck sized to about .306"–.307" internally).
+• Tension vs. seating force: Brass spring-back and surface friction create the clamping force that holds the bullet. Actual seating force also depends on brass work-hardening, annealing, and neck lubrication.
+• Why consistency matters: Uneven grip can change how uniformly a bullet releases at ignition, showing up as wider velocity spreads (ES/SD) and vertical dispersion at distance. `,
+  ogive: `On a bullet, the ogive is the curved front section running from the straight cylindrical body (shank) up to the tip—and in reloading, "ogive measurement" usually means measuring from the base of the case or bullet to a repeatable point on that curve (most commonly Cartridge Base to Ogive, or CBTO) rather than to the tip
+How the Ogive Is Measured
+
+• Cartridge Base to Ogive (CBTO): Measured from the flat head of the cartridge case to the spot where a bullet comparator insert contacts the ogive.
+• Shoulder to Ogive (STO): An alternative reference using the case shoulder instead of the base, giving essentially the same seating consistency.
+• Bullet-only comparator checks: Measuring an unseated bullet from its base to a comparator insert to sort lots or catch manufacturing variation.
+• Curve radius (design spec): Engineers also describe the ogive's arc radius in calibers (for example, an 8-caliber ogive scales proportionally across diameters).
+Why Ogive Measurement Matters
+
+• Beats tip-to-base inconsistency: Bullet tips and hollow-point meplats vary even within the same box, so Cartridge Overall Length (COAL) bounces around while CBTO stays far more uniform
+Controls jump and engraving: The ogive dictates where the bullet meets the rifling lands; seating closer to or touching the lands affects pressure spikes, chambering, and group sizes`,
+  caseHeadspace: `In metallic cartridge reloading, shoulder measurement (usually referred to as case headspace or base-to-shoulder length) is the distance from the flat base of a bottleneck rifle cartridge to a specific point—called the datum line—on its angled shoulder.
+Controlling this measurement—a process known as shoulder bumping—is critical for safe chambering, accuracy, and maximizing brass life.
+Why It Matters
+
+When you fire a bottleneck rifle cartridge, high pressure expands the brass outward and forward until it fits the exact dimensions of your rifle's chamber ("fire-forming"). Before you can reload and fire that brass again, you must resize it so it fits smoothly back into the chamber.
+• Too little shoulder bump (Case too long). The bolt will be stiff or impossible to close, risking a dangerous out-of-battery firing or damaging your rifle's locking lugs.
+• Too much shoulder bump (Case too short). Over-sizing pushes the shoulder too far back. When fired again, the brass stretches excessively to bridge the gap in the chamber, which rapidly causes case head separation (the brass splits in half) and ruins accuracy.
+• The "Goldilocks" Zone. Pushing the shoulder back just enough to allow effortless chambering while keeping the brass snug against the chamber walls`,
+  bc: `A ballistic coefficient (BC) measures how well a bullet resists air drag in flight, an higher BC means less velocity loss (it slips through the air easier), resulting less speed loss and less drop, less wind drift, and more retained energy downrange.
+G1 and G7 are simply two different reference-projectile drag models (old and new) used to calculate that BC, with G7 matching more modern designed long-range boat-tail bullets better and G1 serving as the older traditional baseline (especially for flat-base or stubby projectiles).
+
+How G1 and G7 Differ
+
+• G1 reference model: Based on an older, short-nosed, flat-base projectile (roughly resembling a stubby/round-nose design). It has been the industry default for decades, so boxes often list it—and it tends to produce higher numbers.
+• G7 reference model: Based on a sleeker, long boat-tail projectile with a pointed ogive. Because its shape is closer to modern match/long-range rifle bullets, its BC stays much more consistent across a wide velocity band.
+• Why the numbers don't match: A G7 BC is numerically lower than a G1 BC for the exact same bullet because they are scaled against different reference shapes—not because the bullet is "worse"`,
+  coal: `COAL stands for Cartridge Overall Length (also commonly called COL), the total length of a loaded round measured from the base of the cartridge case to the tip of the bullet
+In reloading, it's a baseline spec used to check magazine fit, follow load data, and keep seating depth in a safe range.
+Why COAL Matters
+
+• Feeding & magazine fit: For rounds that are too long can fail to reliably feed from a magazine or action.
+• Chamber pressure & safety: Seating deeper decreases internal case volume, which can increase pressures; seating long against the barrel's rifling (the lands) creates immediate engraving resistance that can also increase pressure.
+• Load-data reference: Manuals list a published COAL for a specific bullet make/models and charge weights so you have a starting point for seating depth.`,
+};
+
 let hintPop = null;
 let hintOwner = null;
+let hintShownAt = 0;
 
 function hintEl() {
-  if (hintPop) return hintPop;
-  // kept inside the modal dialog so it sits above the dialog's top layer
-  hintPop = document.createElement('div');
-  hintPop.id = 'hint-pop';
-  hintPop.className = 'hint-pop';
-  hintPop.hidden = true;
-  (el('rifles-dialog') || document.body).appendChild(hintPop);
+  if (!hintPop) {
+    hintPop = document.createElement('div');
+    hintPop.id = 'hint-pop';
+    hintPop.className = 'hint-pop';
+    hintPop.hidden = true;
+  }
+  // inside the modal dialog when one is open (so it sits above the dialog's top layer), else body
+  const dlg = el('rifles-dialog');
+  const host = dlg && dlg.open ? dlg : document.body;
+  if (hintPop.parentElement !== host) host.appendChild(hintPop);
   return hintPop;
 }
 
@@ -2936,6 +3012,7 @@ function toggleHint(btn, text) {
   if (hintOwner === btn && !pop.hidden) { hideHint(); return; }
   hideHint();
   hintOwner = btn;
+  hintShownAt = performance.now();
   btn.classList.add('active');
   pop.textContent = text;
   pop.hidden = false;
@@ -2955,7 +3032,10 @@ document.addEventListener('click', (ev) => {
   hideHint();
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideHint(); });
-document.addEventListener('scroll', hideHint, true);
+document.addEventListener('scroll', () => {
+  if (performance.now() - hintShownAt < 150) return; // ignore an auto-scroll from the click itself
+  hideHint();
+}, true);
 
 const RIFLE_TABS = [['rifle', 'Rifle'], ['action', 'Barrel & Action'], ['sights', 'Trigger, Sights & Muzzle'], ['registration', 'Registration'], ['photos', 'Photos'], ['report', 'Report']];
 

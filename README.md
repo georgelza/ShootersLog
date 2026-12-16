@@ -51,6 +51,8 @@ the program.
 
 ## Starting it
 
+*If you got hold of the application via the Github repo.*
+
 | | |
 |:---|:---|
 | **`make run`** | builds macOS arm64 and starts it with `run.sh` |
@@ -107,6 +109,8 @@ are the same contents ready to inspect or run directly.)
 ---
 
 ## The window at a glance
+
+Most of the information on the left bar is input/source, **most, not all ;)** of the information on the right is output/results.
 
 ```
 ┌ title bar ──────────────────────────────────────────────────────────────────────────────────┐
@@ -258,21 +262,26 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | gun | the firearm (name) | `target.gun.name` |
 | caliber | cartridge designation, e.g. `6.5CM` | `target.caliber` |
 | bullet dia | bullet diameter | `target.bulletDiameter_mm` |
-| bullet make / model / **lot** | projectile and its lot number | `load.bulletMake` / `bulletModel` / `bulletLot` |
+| bullet make / model | projectile make and model | `load.bulletMake` / `bulletModel` |
 | bullet mass | projectile weight (gr / g) | `load.projectileMass_gr` |
-| G1 / G7 BC | G1 and G7 ballistic coefficients, two equal boxes either side of a `/` (label `G1 / G7 BC`) | `load.g1BC` / `load.g7BC` |
+| bullet G1/G7 BC | G1 and G7 ballistic coefficients, two equal boxes either side of a `/` (label `bullet G1/G7 BC`), with a clickable **(i)** hint explaining BC and the G1/G7 models | `load.g1BC` / `load.g7BC` |
 | bullet length | projectile overall length (a length with its unit picker) | `load.bulletLength_mm` |
-| powder make / model / **lot** | propellant make and model (an older `propellant` string is split into the two) and its lot or serial | `load.powderMake` / `powderModel` / `powderLot` |
-| charge | charge weight (gr / g) | `load.charge_gr` |
-| brass case volume | usable case capacity (ml / cm³ / grains of water), listed after brass lot | `load.caseVolume_ml` |
-| COAL | cartridge overall length | `load.coal_mm` |
-| shoulder | cartridge shoulder datum (a length) | `load.shoulder_mm` |
-| headspace/o-drive | headspace measured on the case with a headspace comparator, or the ogive ("o-drive") reading with a bullet comparator (one length) | `load.headspace_mm` |
-| neck tension | neck tension / bullet-to-neck interference (a length) | `load.neckTension_mm` |
-| brass make / **lot** | case make and its lot | `load.brassMake` / `brassLot` |
-| primer make / model / **lot** | primer and its lot | `load.primerMake` / `primerModel` / `primerLot` |
+| bullet lot | projectile lot number, listed right above powder make | `load.bulletLot` |
+| powder make / model | propellant make and model (an older `propellant` string is split into the two) | `load.powderMake` / `powderModel` |
+| powder charge | charge weight (gr / g) | `load.charge_gr` |
+| powder lot | propellant lot or serial, listed above COAL | `load.powderLot` |
+| COAL | cartridge overall length, with a clickable **(i)** hint on COAL, feeding, pressure and load data | `load.coal_mm` |
+| ogive | ogive measurement (CBTO / comparator reading; a length), with a clickable **(i)** hint on ogives and CBTO | `load.headspace_mm` |
+| case headspace | case headspace / shoulder datum (a length), with a clickable **(i)** hint on shoulder bumping and datum measurement | `load.shoulder_mm` |
+| neck tension | neck tension / bullet-to-neck interference (a length), with a clickable **(i)** hint explaining interference fit and mandrels | `load.neckTension_mm` |
+| neck wall thickness | brass neck wall thickness (mm / in), listed under neck tension, with a clickable **(i)** hint on turning necks, OBM, clearance and micrometers | `load.neckWallThickness_mm` |
+| brass make | case make | `load.brassMake` |
+| brass case volume | usable case capacity (ml / cm³ / grains of water) | `load.caseVolume_ml` |
+| brass lot | case lot number, listed right above primer make | `load.brassLot` |
+| primer make / model | primer make and model | `load.primerMake` / `primerModel` |
+| primer lot | primer lot | `load.primerLot` |
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
-| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
+| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
 under `data/<entry>/loads/<target page>/<target>/<file>` (ChamberSim, GRT or another configured type),

@@ -234,22 +234,25 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 				}
 				trow("powder", t.Load.PowderName())
 				if t.Load.ChargeGr != nil {
-					trow("charge", valU(*t.Load.ChargeGr, s.fieldUnit(units, t.Units, "charge", "charge")))
+					trow("powder charge", valU(*t.Load.ChargeGr, s.fieldUnit(units, t.Units, "charge", "charge")))
 				}
 				if t.Load.COALMm != nil {
 					trow("COAL", valU(*t.Load.COALMm, s.fieldUnit(units, t.Units, "coal", "coal")))
 				}
 				if t.Load.HeadspaceMm != nil {
-					trow("headspace/o-drive", valU(*t.Load.HeadspaceMm, s.fieldUnit(units, t.Units, "headspace", "headspace")))
+					trow("ogive", valU(*t.Load.HeadspaceMm, s.fieldUnit(units, t.Units, "headspace", "headspace")))
 				}
 				if t.Load.NeckTensionMm != nil {
 					trow("neck tension", valU(*t.Load.NeckTensionMm, s.fieldUnit(units, t.Units, "neckTension", "length")))
+				}
+				if t.Load.NeckWallThicknessMm != nil {
+					trow("neck wall thickness", valU(*t.Load.NeckWallThicknessMm, s.fieldUnit(units, t.Units, "neckWall", "headspace")))
 				}
 				if t.Load.CaseVolumeMl != nil {
 					trow("brass case volume", valU(*t.Load.CaseVolumeMl, s.fieldUnit(units, t.Units, "volume", "volume")))
 				}
 				if t.Load.ShoulderMm != nil {
-					trow("shoulder", valU(*t.Load.ShoulderMm, s.fieldUnit(units, t.Units, "shoulder", "length")))
+					trow("case headspace", valU(*t.Load.ShoulderMm, s.fieldUnit(units, t.Units, "shoulder", "length")))
 				}
 				trow("brass", t.Load.BrassMake)
 				trow("brass lot", t.Load.BrassLot)
@@ -367,8 +370,8 @@ func (s *Server) fieldUnit(base *config.Config, own map[string]string, field, qu
 	id := ""
 	if own != nil {
 		id = own[field]
-		if id == "" && field != quantity {
-			id = own[quantity]
+		if id == "" && quantity == "length" && field != quantity {
+			id = own[quantity] // old shared length override
 		}
 	}
 	if id == "" {

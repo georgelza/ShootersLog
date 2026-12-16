@@ -2710,23 +2710,23 @@ quarter) and inputs/selects fill it (`width: 100%`); the reference-length row ke
 picker (`flex: 1`, picker `68px`). Measured: every unit's longest option fits (`cut off: []` on all six tabs) and
 `open ../build/debug/ChamberSimReloaded.app` reads in full.
 
-#### 16.4.27 Neck tension, headspace/o-drive, primer lot; shorter measured fields
+#### 16.4.27 Neck tension, ogive, primer lot; shorter measured fields
 
 Three additions to the Load card:
 
 - **neck tension** (`load.neckTension_mm`, a length shown in the chosen length unit): the bullet-to-neck
   interference, placed right under headspace;
-- the headspace row is now **headspace/o-drive**: the same length, whether it was read with a headspace
+- the headspace row is now **ogive**: the same length, whether it was read with a headspace
   comparator on the case or an ogive comparator on the seated bullet (`headspace_mm` is kept as the key so old
   documents still read);
 - **primer lot** (`load.primerLot`) under primer model, beside the existing bullet/powder/brass lots.
 
-The report's load table carries all three (`headspace/o-drive`, `neck tension`, `primer lot`), and all use the
+The report's load table carries all three (`ogive`, `neck tension`, `primer lot`), and all use the
 target's own units like the other load values.
 
 The measured rows keep the same left edge as the text fields: the number fills the row (233 px minus the picker),
 every unit picker is the same width (62 px, from `mm` to `cm³`), right-aligned so they line up in a column. The
-right sidebar grew by 10% (390 → 429 px) and the label column with it (104 → 126 px) so `headspace/o-drive`
+right sidebar grew by 10% (390 → 429 px) and the label column with it (104 → 126 px) so `ogive`
 sits clear of the entry field instead of running under it.
 
 The **Target Page** card's two unit pickers (distance, reference) share that same 62 px length; the **Conditions**
@@ -3050,6 +3050,48 @@ field is built. First hint, on **scope sight height** (`scopeHeight_mm`):
   `defaultRoot()` finds the extracted `config.json` beside the executable, and `Store.Ensure`/`config.Ensure`
   bootstrap `index.json`, `rifles.json`, `data/` and `photos/` in that folder (the package already has
   `config.json` and the docs). `deploy/` is git-ignored.
+
+#### 16.4.44 Neck wall thickness field and hints on neck tension / neck wall thickness
+
+The Load card gained **neck wall thickness** (`load.neckWallThickness_mm`) directly under **neck tension**. Its unit
+picker offers `mm` and `in` (it uses the headspace quantity's choices, with its own per-target override key `neckWall`,
+so changing it cannot move headspace or any other field; `fieldUnit`/`unitForTarget` only fall back to the old shared
+`length` override from legacy records). The Report load table prints `neck wall thickness` right after `neck tension`
+using that field's unit.
+
+Both labels carry a clickable **(i)** (the generic hint popover works in the Load card as well as the rifle dialog;
+`hintEl()` now attaches the popover to `body` when no modal dialog is open, and a short scroll guard avoids an
+auto-scroll from the click hiding it immediately):
+
+- **neck wall thickness** — turning neck brass, wall thickness, loaded neck diameter/OBM, neck clearance, ball
+  micrometer (the Neck tension bullet is left out here as requested);
+- **neck tension** — the interference fit description, what a mandrel does, "What Neck Tension Actually Does"
+  (how it's measured, tension vs seating force, why consistency matters).
+
+#### 16.4.45 Load labels: ogive and case headspace, with hints
+
+- The ogive row now carries the **ogive** label in the Load card and report (model key stays `headspace_mm`; unit key
+  stays `headspace`), and the old shoulder label is now **case headspace** (model key stays `shoulder_mm`; unit key
+  stays `shoulder`).
+- Both rows now have a clickable **(i)** hint: **ogive** explains the ogive curve, CBTO/STO, bullet-only comparator
+  checks, curve radius and why ogive measurement matters; **case headspace** explains base-to-shoulder/datum
+  measurement, fire-forming, shoulder bumping too little/too much and the Goldilocks zone.
+
+#### 16.4.46 Bullet G1/G7 BC label and COAL hint
+
+The Load row label `G1 / G7 BC` is now **`bullet G1/G7 BC`**, with a clickable **(i)** hint explaining ballistic
+coefficient and how the G1 and G7 reference drag models differ (G1 flat-base baseline vs G7 boat-tail match bullets,
+why their numbers differ). **COAL** gained a clickable **(i)** hint covering Cartridge Overall Length, magazine/feeding
+fit, chamber pressure/safety and load-data reference.
+
+#### 16.4.47 Load field order and powder charge
+
+The Load card order is now: … bullet model · bullet mass · bullet G1/G7 BC · bullet length · **bullet lot** · powder
+make · powder model · **powder charge** · **powder lot** · COAL · **ogive** · **case headspace** · neck tension ·
+neck wall thickness · brass make · brass case volume · **brass lot** · primer make · primer model · primer lot · …
+Specifically: bullet lot moved directly above powder make; powder lot moved above COAL; brass lot moved above primer
+make; `charge` was renamed **powder charge** (also in the report load table); and case headspace and ogive swapped
+order. Field keys on disk are unchanged.
 
 #### 16.5 Settings and units
 

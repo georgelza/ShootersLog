@@ -191,7 +191,7 @@ main { grid-template-columns: 260px 1fr 429px; }
 #card-conditions select { max-width: none; min-width: 104px; }
 
 /* labels fit, and the Entry card is compact */
-/* the label column fits the longest load label (headspace/o-drive) without it running under the
+/* the label column fits the longest load label (neck wall thickness) without it running under the
    entry field */
 .card dl { grid-template-columns: 126px 1fr; }
 #card-entry dl { grid-template-columns: 76px 1fr; }
@@ -511,3 +511,6 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
   font-size: 15px; line-height: 1; cursor: pointer;
 }
 .photo-remove:hover { opacity: 1; color: #ff9a9a; }
+
+/* clickable (i) on card labels (Load card fields) */
+.card dt span.with-hint { display: inline-flex; align-items: center; gap: 5px; }

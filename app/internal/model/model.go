@@ -119,16 +119,17 @@ type LoadRef struct {
 	PowderModel string   `json:"powderModel,omitempty"`
 	COALMm      *float64 `json:"coal_mm,omitempty"`
 	// HeadspaceMm is measured with a headspace comparator, or the same way with an ogive comparator
-	// (the "o-drive" reading): whichever comparator was on the case, it is one length.
-	HeadspaceMm   *float64 `json:"headspace_mm,omitempty"`
-	NeckTensionMm *float64 `json:"neckTension_mm,omitempty"`
-	BrassMake     string   `json:"brassMake,omitempty"`
-	BrassLot      string   `json:"brassLot,omitempty"`
-	PrimerMake    string   `json:"primerMake,omitempty"`
-	PrimerModel   string   `json:"primerModel,omitempty"`
-	PrimerLot     string   `json:"primerLot,omitempty"`
-	BulletLot     string   `json:"bulletLot,omitempty"`
-	PowderLot     string   `json:"powderLot,omitempty"`
+	// (the "ogive" reading): whichever comparator was on the case, it is one length.
+	HeadspaceMm         *float64 `json:"headspace_mm,omitempty"`
+	NeckTensionMm       *float64 `json:"neckTension_mm,omitempty"`
+	NeckWallThicknessMm *float64 `json:"neckWallThickness_mm,omitempty"`
+	BrassMake           string   `json:"brassMake,omitempty"`
+	BrassLot            string   `json:"brassLot,omitempty"`
+	PrimerMake          string   `json:"primerMake,omitempty"`
+	PrimerModel         string   `json:"primerModel,omitempty"`
+	PrimerLot           string   `json:"primerLot,omitempty"`
+	BulletLot           string   `json:"bulletLot,omitempty"`
+	PowderLot           string   `json:"powderLot,omitempty"`
 	// BulletLengthMm is the projectile's overall length and G1BC/G7BC are its ballistic
 	// coefficients, as a ChamberSim load file carries them (`glen`, `g1bc`, `g7bc`).
 	BulletLengthMm *float64 `json:"bulletLength_mm,omitempty"`

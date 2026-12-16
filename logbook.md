@@ -3030,6 +3030,27 @@ field is built. First hint, on **scope sight height** (`scopeHeight_mm`):
   the stored relative path + local bytes + report path, new tab order, moved fields, multi-upload, star swap and minus
   removal.
 
+#### 16.4.43 Deployment packages in deploy/
+
+`make deploy` (`arm64 linux win` + `packaging/package.sh`) writes the self-deployment packages:
+
+- **Packaging:** `packaging/package.sh` stages each built binary (`app/build/bin/shotlog.app`,
+  `shotlog.exe`, `shotlog`), copies `License.md`, `logbook.md`, `README.md` and a clean default
+  `config.json` (from `cmd/shotlog defaults` → `config.Default()`, `root "."`, empty `loads.roots`), writes
+  an unpacked folder and a zip with **no top-level folder** under `logbook/deploy/`, plus `deploy/README.md`
+  and `SHA256SUMS`. Zips preserve Unix permissions (app binary, `.app` bundle, Linux executable) and unzip
+  to the archive root.
+- **Linux build on macOS:** Wails does not cross-compile Linux; `make linux` uses Docker there.
+  `packaging/Dockerfile.linux` is `golang:1.26-bookworm` with `build-essential pkg-config libgtk-3-dev
+  libwebkit2gtk-4.0-dev` and Wails v2.17.2, built/run as `linux/amd64` (Rosetta/QEMU on Apple silicon) with
+  the app mounted at `/src`; `wails build -s -m -skipbindings -platform linux/amd64`. Windows cross-builds
+  directly from macOS (`wails build -platform windows/amd64`); macOS builds `arm64` and packages
+  `shotlog.app`. On Linux `make linux` runs natively.
+- **Self-deploy:** copy the platform zip into the desired root folder, extract there, double-click the app.
+  `defaultRoot()` finds the extracted `config.json` beside the executable, and `Store.Ensure`/`config.Ensure`
+  bootstrap `index.json`, `rifles.json`, `data/` and `photos/` in that folder (the package already has
+  `config.json` and the docs). `deploy/` is git-ignored.
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

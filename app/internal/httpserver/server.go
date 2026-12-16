@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 21:01
+//   Revised               :   16 Dec 2026 @ 13:39
 //
 //   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
 //

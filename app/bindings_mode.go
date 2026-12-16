@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   bindings_mode.go
 //   Created               :   15 Dec 2026
-//   Revised               :   15 Dec 2026 @ 21:01
+//   Revised               :   16 Dec 2026 @ 13:39
 //
 //   Build-tag switch for the throw-away build the Wails CLI runs to write its bindings; it must not touch the
 //   logbook on disk.

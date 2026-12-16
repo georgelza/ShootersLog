@@ -8,12 +8,13 @@
 //   Version               :   0.21.0
 //   File                  :   main.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 21:01
+//   Revised               :   16 Dec 2026 @ 13:39
 //
 //   The command line: serve (deprecated), ls, new, init, import and check.
 //
 //   Functions/Types:
 //       func main()
+//       func defaultConfig()
 //       func usage()
 //       func rootFlag()
 //       func list()
@@ -37,6 +38,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -84,12 +86,29 @@ func main() {
 		importChrono(os.Args[2:])
 	case "check":
 		check(os.Args[2:])
+	case "defaults":
+		defaultConfig()
 	case "version", "-v", "--version":
 		fmt.Println("logbook", version)
 	default:
 		usage()
 		os.Exit(2)
 	}
+}
+
+// defaultConfig prints a clean config.json (default settings) to stdout, for packaging a
+// deployment's default configuration file.
+func defaultConfig() {
+	c := config.Default()
+	c.Root = "."
+	if c.Loads.Roots == nil {
+		c.Loads.Roots = []string{}
+	}
+	b, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(string(b))
 }
 
 func usage() {

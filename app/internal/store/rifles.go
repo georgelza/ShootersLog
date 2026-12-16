@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   rifles.go
 //   Created               :   15 Dec 2026
-//   Revised               :   15 Dec 2026 @ 21:01
+//   Revised               :   16 Dec 2026 @ 13:39
 //
 //   The rifle library: rifles.json next to config.json and index.json, its photos and its cached shoot history.
 //

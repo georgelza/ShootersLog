@@ -22,8 +22,9 @@ logbook/          the logbook folder
 ├── app/          the program: every source file, and the built window in app/build/bin
 ├── config.json   the settings (Preferences)
 ├── index.json    the derived list of entries (written on save)
-├── Makefile      arm64 / linux / win builds and run
+├── Makefile      arm64 / linux / win / run / deploy builds
 ├── run.sh        starts the built window
+├── deploy/       generated deployment packages (`make deploy`): shotlog-<platform>.zip, unpacked copies, README.md, SHA256SUMS
 └── README.md · logbook.md
 ```
 
@@ -54,18 +55,54 @@ the program.
 |:---|:---|
 | **`make run`** | builds macOS arm64 and starts it with `run.sh` |
 | **`make arm64`** / **`make linux`** / **`make win`** | builds `app/build/bin/shotlog.app` (macOS arm64), `app/build/bin/shotlog` (Linux amd64), `app/build/bin/shotlog.exe` (Windows amd64) |
+| **`make deploy`** | builds all three platforms and writes the deployment packages to `deploy/` |
 | **`./run.sh`** | runs the built binary against this folder (macOS/Linux; on Windows run `app/build/bin/shotlog.exe -root <folder>`) |
 | `./run.sh -root ~/shoots` | starts it against another logbook folder |
 
 Build requirements: Go, and the Wails CLI once
 (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`); macOS (Xcode command-line tools),
-Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.1-dev`). Each platform builds on itself; the
-Wails build runs in `app/` and writes `app/build/bin/shotlog.app` (`shotlog.exe` on Windows, `shotlog`
-on Linux).
+Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.0-dev` or `4.1-dev`). Each platform builds on
+itself; the Wails build runs in `app/` and writes `app/build/bin/shotlog.app` (`shotlog.exe` on Windows,
+`shotlog` on Linux). Wails cannot cross-compile Linux from macOS/Windows, so `make linux` uses Docker
+there (`packaging/Dockerfile.linux`: Go 1.26 + GTK 3 + WebKitGTK 4.0, image tagged `shotlog-linux-builder`);
+the build itself still runs natively on Linux when `make linux` is used there.
 
 **Starting in an empty folder** is fine: on start the root is bootstrapped — `config.json` with the
 default settings, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`), and the `data/` and
 `photos/` folders are created when they are missing.
+
+---
+
+## Packaging and deploying (`logbook/deploy`)
+
+`make deploy` builds all three targets and runs `packaging/package.sh`, which writes these packages to
+`logbook/deploy/`:
+
+| Package | Platform | Binary inside | Size |
+|:---|:---|:---|:---|
+| `shotlog-macos-arm64.zip` | macOS on Apple silicon | `shotlog.app/` (bundle, `Contents/MacOS/shotlog`) | ~4 MB |
+| `shotlog-windows-amd64.zip` | Windows on amd64 | `shotlog.exe` | ~5 MB |
+| `shotlog-linux-amd64.zip` | Linux on amd64 | `shotlog` (ELF, executable) | ~4 MB |
+
+Each zip also contains `config.json` (the clean default settings from `config.Default()`), `License.md`,
+`logbook.md` and `README.md`, all at the top level of the archive — **no enclosing folder** — so extracting
+a package into a directory places the app and its documents directly there. Unpacked copies of the same
+three packages (`deploy/shotlog-macos-arm64/`, `deploy/shotlog-windows-amd64/`, `deploy/shotlog-linux-amd64/`),
+`deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them.
+`deploy/` and the built binaries are ignored by git.
+
+**Self-deploying into a root directory:**
+
+1. Copy the package for your platform (e.g. `deploy/shotlog-windows-amd64.zip`) into the folder you want
+   to become your logbook root.
+2. Extract it in that folder (`shotlog` for Linux keeps its executable bit in the zip).
+3. Double-click the app — `shotlog.app` on macOS, `shotlog.exe` on Windows, `shotlog` on Linux.
+
+The app finds `config.json` beside it (its `-root` default searches the executable's folder and
+ancestors), so it anchors to that directory; on first start it bootstraps `index.json` (`[]`),
+`rifles.json` (`{"format":1,"rifles":[]}`), `data/` and `photos/` there. That folder is then a
+self-contained logbook. (The zip packages are what you copy to deploy; the unpacked folders in `deploy/`
+are the same contents ready to inspect or run directly.)
 
 ---
 

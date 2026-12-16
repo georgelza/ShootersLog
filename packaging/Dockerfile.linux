@@ -1,0 +1,11 @@
+# Builds the Linux amd64 window on a Mac (or any host with Docker): Go 1.26 + GTK 3 + WebKitGTK 4.0.
+FROM golang:1.26-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
+
+ENV PATH="/go/bin:${PATH}" CGO_ENABLED=1
+WORKDIR /src

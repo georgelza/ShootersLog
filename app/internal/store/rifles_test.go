@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   rifles_test.go
 //   Created               :   15 Dec 2026
-//   Revised               :   15 Dec 2026 @ 21:01
+//   Revised               :   16 Dec 2026 @ 13:39
 //
 //   The rifle library, its photos, its cached shoot history and the logbook bootstrap.
 //

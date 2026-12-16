@@ -8,7 +8,7 @@
 //   Version               :   0.21.0
 //   File                  :   loads_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   15 Dec 2026 @ 21:01
+//   Revised               :   16 Dec 2026 @ 13:39
 //
 //   The command line built for opening a load, including the fallback when the platform refuses the first form.
 //

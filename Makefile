@@ -1,4 +1,4 @@
-# Shotlog Logbook: build the window for each platform, run it and package it for self-deployment.
+# Shooterslog Logbook: build the window for each platform, run it and package it for self-deployment.
 #   make run     build macOS arm64 and start it with ./run.sh
 #   make arm64   macOS Apple silicon (darwin/arm64)
 #   make linux   Linux amd64 (native on Linux; in Docker on macOS/Windows)
@@ -6,7 +6,7 @@
 #   make deploy  build all three and write the deployment packages to deploy/
 VERSION ?= 0.21.0
 LDFLAGS := -s -w -X main.version=$(VERSION)
-LINUX_IMAGE ?= shotlog-linux-builder
+LINUX_IMAGE ?= shooterslog-linux-builder
 
 .PHONY: run arm64 linux win deploy
 

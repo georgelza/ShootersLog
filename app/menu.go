@@ -1,16 +1,16 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
 //   Version               :   0.21.0
 //   File                  :   menu.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
-//   The menu bar: Shotlog Logbook, File, Edit, Window and Help.
+//   The menu bar: Shooterslog, File, Edit, Window and Help.
 //
 //   Functions/Types:
 //       func (App) menu()
@@ -34,7 +34,7 @@ import (
 //
 // On macOS the *first* submenu is the application menu, whatever it is called — which is why the
 // File items were showing up under the program's name: the File submenu was first. The application
-// menu is therefore declared first and explicitly ("Shotlog Logbook": Preferences, Reload, Quit),
+// menu is therefore declared first and explicitly ("Shooterslog": Preferences, Reload, Quit),
 // followed by File (new, open, save, save as), Edit, Window and Help.
 func (a *App) menu() *menu.Menu {
 	application := menu.NewMenuFromItems(
@@ -46,7 +46,7 @@ func (a *App) menu() *menu.Menu {
 			a.ReloadConfiguration()
 		}),
 		menu.Separator(),
-		menu.Text("Quit Shotlog Logbook", keys.CmdOrCtrl("q"), func(*menu.CallbackData) {
+		menu.Text("Quit Shooterslog", keys.CmdOrCtrl("q"), func(*menu.CallbackData) {
 			if a.ctx != nil {
 				wailsruntime.Quit(a.ctx)
 			}
@@ -100,7 +100,7 @@ func (a *App) menu() *menu.Menu {
 		}),
 	)
 	help := menu.NewMenuFromItems(
-		menu.Text("About Shotlog Logbook", nil, func(*menu.CallbackData) { a.About() }),
+		menu.Text("About Shooterslog", nil, func(*menu.CallbackData) { a.About() }),
 		menu.Text("Open Logbook Folder", nil, func(*menu.CallbackData) {
 			if err := a.RevealRoot(); err != nil {
 				a.warn("Could not open the folder", err.Error())
@@ -108,7 +108,7 @@ func (a *App) menu() *menu.Menu {
 		}),
 	)
 	return menu.NewMenuFromItems(
-		menu.SubMenu("Shotlog Logbook", application),
+		menu.SubMenu("Shooterslog", application),
 		menu.SubMenu("File", file),
 		menu.EditMenu(),
 		menu.SubMenu("Window", window),

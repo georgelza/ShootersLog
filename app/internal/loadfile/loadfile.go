@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   loadfile
 //   Version               :   0.21.0
 //   File                  :   loadfile.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   Reading a load file: the title, bullet, propellant, charge, COAL and mass from a .csrload or .grtload.
 //

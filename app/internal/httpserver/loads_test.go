@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
 //   Version               :   0.21.0
 //   File                  :   loads_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   The command line built for opening a load, including the fallback when the platform refuses the first form.
 //

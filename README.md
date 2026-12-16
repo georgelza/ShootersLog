@@ -1,4 +1,4 @@
-# Shotlog Logbook
+# Shooterslog Logbook
 
 A shooter's record: one **entry** per day (date · location · shooter), each holding **target pages**
 (one photograph at one distance), each page holding its **targets** (a point of aim and the holes),
@@ -24,7 +24,7 @@ logbook/          the logbook folder
 ├── index.json    the derived list of entries (written on save)
 ├── Makefile      arm64 / linux / win / run / deploy builds
 ├── run.sh        starts the built window
-├── deploy/       generated deployment packages (`make deploy`): shotlog-<platform>.zip, unpacked copies, README.md, SHA256SUMS
+├── deploy/       generated deployment packages (`make deploy`): shooterslog-<platform>.zip, unpacked copies, README.md, SHA256SUMS
 └── README.md · logbook.md
 ```
 
@@ -54,17 +54,17 @@ the program.
 | | |
 |:---|:---|
 | **`make run`** | builds macOS arm64 and starts it with `run.sh` |
-| **`make arm64`** / **`make linux`** / **`make win`** | builds `app/build/bin/shotlog.app` (macOS arm64), `app/build/bin/shotlog` (Linux amd64), `app/build/bin/shotlog.exe` (Windows amd64) |
+| **`make arm64`** / **`make linux`** / **`make win`** | builds `app/build/bin/shooterslog.app` (macOS arm64), `app/build/bin/shooterslog` (Linux amd64), `app/build/bin/shooterslog.exe` (Windows amd64) |
 | **`make deploy`** | builds all three platforms and writes the deployment packages to `deploy/` |
-| **`./run.sh`** | runs the built binary against this folder (macOS/Linux; on Windows run `app/build/bin/shotlog.exe -root <folder>`) |
+| **`./run.sh`** | runs the built binary against this folder (macOS/Linux; on Windows run `app/build/bin/shooterslog.exe -root <folder>`) |
 | `./run.sh -root ~/shoots` | starts it against another logbook folder |
 
 Build requirements: Go, and the Wails CLI once
 (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`); macOS (Xcode command-line tools),
 Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.0-dev` or `4.1-dev`). Each platform builds on
-itself; the Wails build runs in `app/` and writes `app/build/bin/shotlog.app` (`shotlog.exe` on Windows,
-`shotlog` on Linux). Wails cannot cross-compile Linux from macOS/Windows, so `make linux` uses Docker
-there (`packaging/Dockerfile.linux`: Go 1.26 + GTK 3 + WebKitGTK 4.0, image tagged `shotlog-linux-builder`);
+itself; the Wails build runs in `app/` and writes `app/build/bin/shooterslog.app` (`shooterslog.exe` on Windows,
+`shooterslog` on Linux). Wails cannot cross-compile Linux from macOS/Windows, so `make linux` uses Docker
+there (`packaging/Dockerfile.linux`: Go 1.26 + GTK 3 + WebKitGTK 4.0, image tagged `shooterslog-linux-builder`);
 the build itself still runs natively on Linux when `make linux` is used there.
 
 **Starting in an empty folder** is fine: on start the root is bootstrapped — `config.json` with the
@@ -80,23 +80,23 @@ default settings, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`
 
 | Package | Platform | Binary inside | Size |
 |:---|:---|:---|:---|
-| `shotlog-macos-arm64.zip` | macOS on Apple silicon | `shotlog.app/` (bundle, `Contents/MacOS/shotlog`) | ~4 MB |
-| `shotlog-windows-amd64.zip` | Windows on amd64 | `shotlog.exe` | ~5 MB |
-| `shotlog-linux-amd64.zip` | Linux on amd64 | `shotlog` (ELF, executable) | ~4 MB |
+| `shooterslog-macos-arm64.zip` | macOS on Apple silicon | `shooterslog.app/` (bundle, `Contents/MacOS/shooterslog`) | ~4 MB |
+| `shooterslog-windows-amd64.zip` | Windows on amd64 | `shooterslog.exe` | ~5 MB |
+| `shooterslog-linux-amd64.zip` | Linux on amd64 | `shooterslog` (ELF, executable) | ~4 MB |
 
 Each zip also contains `config.json` (the clean default settings from `config.Default()`), `License.md`,
 `logbook.md` and `README.md`, all at the top level of the archive — **no enclosing folder** — so extracting
 a package into a directory places the app and its documents directly there. Unpacked copies of the same
-three packages (`deploy/shotlog-macos-arm64/`, `deploy/shotlog-windows-amd64/`, `deploy/shotlog-linux-amd64/`),
+three packages (`deploy/shooterslog-macos-arm64/`, `deploy/shooterslog-windows-amd64/`, `deploy/shooterslog-linux-amd64/`),
 `deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them.
 `deploy/` and the built binaries are ignored by git.
 
 **Self-deploying into a root directory:**
 
-1. Copy the package for your platform (e.g. `deploy/shotlog-windows-amd64.zip`) into the folder you want
+1. Copy the package for your platform (e.g. `deploy/shooterslog-windows-amd64.zip`) into the folder you want
    to become your logbook root.
-2. Extract it in that folder (`shotlog` for Linux keeps its executable bit in the zip).
-3. Double-click the app — `shotlog.app` on macOS, `shotlog.exe` on Windows, `shotlog` on Linux.
+2. Extract it in that folder (`shooterslog` for Linux keeps its executable bit in the zip).
+3. Double-click the app — `shooterslog.app` on macOS, `shooterslog.exe` on Windows, `shooterslog` on Linux.
 
 The app finds `config.json` beside it (its `-root` default searches the executable's folder and
 ancestors), so it anchors to that directory; on first start it bootstraps `index.json` (`[]`),
@@ -460,11 +460,11 @@ the printed report. That is what tells a Benchrest sheet's four groups apart.
 
 | Menu | Items |
 |:---|:---|
-| **Shotlog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Shotlog Logbook* (⌘Q) |
+| **Shooterslog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Shooterslog Logbook* (⌘Q) |
 | **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · **Rifles…** — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
 | **Edit** | the platform's usual items |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
-| **Help** | *About Shotlog Logbook* · *Open Logbook Folder* |
+| **Help** | *About Shooterslog Logbook* · *Open Logbook Folder* |
 
 *Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
 that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is
@@ -478,7 +478,7 @@ A tab beside *Logbook* in the title bar, holding the printable report of the ope
 (beside the tabs, in the window) sends it to the platform's print dialog; in a browser the report's own
 *Print / Save as PDF* button does.
 
-The heading is **Shotlog - Logbook** with the program's icon at the right of the heading line (no date
+The heading is **Shooterslog - Logbook** with the program's icon at the right of the heading line (no date
 — the day is in the table below). The report is rendered into the tab itself rather than into a frame,
 so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
 The paper — size and orientation — is the one chosen in **Preferences ▸ Report** (default A4 portrait); the
@@ -506,7 +506,7 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ---
 
-## Preferences (Shotlog Logbook ▸ Preferences…)
+## Preferences (Shooterslog Logbook ▸ Preferences…)
 
 **Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`) and **Time format** (`24h` or
 `12h`). Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date
@@ -517,7 +517,7 @@ the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`,
 file is only where they are stored. The screen has **six tabs** — Logbook, Units, Load files, Programs,
 Behaviour, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
 one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top
-right. *Help ▸ About Shotlog Logbook* shows the version and what the record is — not the folder or a
+right. *Help ▸ About Shooterslog Logbook* shows the version and what the record is — not the folder or a
 count.
 
 | Tab | Fields |
@@ -583,10 +583,10 @@ units never changes a number's meaning.
 └── app/                            the program — all source, and the built window
     ├── main.go · app.go · menu.go  the window: startup, platform panels, menus
     ├── wails.json · frontend/      the Wails configuration (the page itself is embedded in Go)
-    ├── cmd/shotlog/                the command line: serve (deprecated), ls, new, import, check
+    ├── cmd/shooterslog/                the command line: serve (deprecated), ls, new, import, check
     ├── internal/                   store · chrono readers · group maths · renderer · web page
     ├── testdata/                   fixtures for the tests (Garmin, Labradar, MagnetoSpeed)
-    ├── build/bin/                  the built program: shotlog.app (shotlog.exe, shotlog)
+    ├── build/bin/                  the built program: shooterslog.app (shooterslog.exe, shooterslog)
     └── ../Makefile                 arm64 / linux / win / run
 ```
 
@@ -605,7 +605,7 @@ edited by hand, rebuilt when missing.
 ```json
 {
   "format": 1,
-  "app": "shotlog-logbook 0.21.0",
+  "app": "shooterslog-logbook 0.21.0",
   "created_at": "2026-12-12T07:30:00Z",
   "modified_at": "2026-12-12T18:05:00Z",
   "units": { "velocity": "fps", "length": "in", "pressure": "hPa", ... },

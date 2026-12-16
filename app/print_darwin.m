@@ -1,8 +1,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
 //   Version               :   0.21.0
@@ -13,7 +13,7 @@
 //   The Cocoa side of printing: find the window's WKWebView and print it with our NSPrintInfo.
 //
 //   Functions/Types:
-//       shotlogPrint()
+//       shooterslogPrint()
 //       findWebView()
 //       mainWebView()
 //
@@ -46,9 +46,9 @@ static WKWebView *mainWebView(void)
     return nil;
 }
 
-// shotlogPrint prints the application's page on a sheet of widthPt x heightPt points, turned to
+// shooterslogPrint prints the application's page on a sheet of widthPt x heightPt points, turned to
 // landscape when asked. It runs on the main queue because printing belongs to the main thread.
-void shotlogPrint(double widthPt, double heightPt, int landscape)
+void shooterslogPrint(double widthPt, double heightPt, int landscape)
 {
     dispatch_async(dispatch_get_main_queue(), ^{
       WKWebView *webView = mainWebView();

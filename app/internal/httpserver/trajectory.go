@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
 //   Version               :   0.21.0
 //   File                  :   trajectory.go
 //   Created               :   15 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   Retained velocity at the target from the G1/G7 drag function and the day's air.
 //

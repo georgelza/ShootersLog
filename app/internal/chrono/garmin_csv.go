@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   chrono
 //   Version               :   0.21.0
 //   File                  :   garmin_csv.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   The Garmin Xero CSV reader: one session per file, with the device's own summary.
 //

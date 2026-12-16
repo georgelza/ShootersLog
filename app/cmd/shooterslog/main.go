@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
 //   Version               :   0.21.0
 //   File                  :   main.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   The command line: serve (deprecated), ls, new, init, import and check.
 //
@@ -67,7 +67,7 @@ const (
 var version = "0.1.0" // set with -X main.version at build time
 
 func main() {
-	store.AppName = "shotlog-logbook " + version
+	store.AppName = "shooterslog-logbook " + version
 	httpserver.Build = version
 	if len(os.Args) < 2 {
 		usage()
@@ -334,7 +334,7 @@ func serve(args []string) {
 	}
 	url := "http://" + ln.Addr().String() + "/"
 	srv := &httpserver.Server{Store: s, Config: cfg}
-	fmt.Println("Shotlog Logbook", version, "—", url, "— root", *root)
+	fmt.Println("Shooterslog Logbook", version, "—", url, "— root", *root)
 	if *open {
 		go openBrowser(url)
 	}

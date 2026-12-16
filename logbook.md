@@ -1,9 +1,9 @@
-# Shotlog Logbook
+# Shooterslog Logbook
 
 ChamberSim Reloaded computes what a load should do before it is fired. The logbook records **what it did** once the trigger
 was pulled: the day, the gun, the load, the paper, and the chronograph.
 
-It is built to stand on its own. Shotlog Logbook is **its own application**, written in Go and shipped as one static binary
+It is built to stand on its own. Shooterslog Logbook is **its own application**, written in Go and shipped as one static binary
 (§14), so a shooter who never opens the solver can still keep the record: photographs, chronograph files, groups, and the
 results of a day. When the
 load *was* developed here, the page points at the `.csrload` that produced it, and the two halves join up — but the pointer is
@@ -2587,7 +2587,7 @@ has no time, no velocity and does not count in the session.
 
 #### 16.4.19 The report's heading, and one picture per target
 
-- **the heading is `Shotlog - Logbook`**, with the program's icon aligned to the **right** of the heading line, and no date
+- **the heading is `Shooterslog - Logbook`**, with the program's icon aligned to the **right** of the heading line, and no date
   — the day is in the Entry table below. The icon is embedded as a data URI from `internal/httpserver/web/logo.png` (the app
   icon at 256 px), so the report keeps its mark when it is saved or printed;
 - **the report is rendered into the tab, not into a frame**: an `<iframe>` prints only the screenful it shows — the window
@@ -2626,7 +2626,7 @@ has no time, no velocity and does not count in the session.
 (*Page size*: A4, A3, A5, Letter, Legal, Tabloid; *Orientation*: portrait, landscape; defaults A4 portrait).
 Preferences is the one editor: every key in `config.json` has a field there, and the screen is **six tabs**; the dialog is
 one fixed size on every tab (900 × 720, sized to the largest — Units — so switching tabs never resizes the window) with the
-program's icon at its top right, and *About Shotlog Logbook* shows the version and the one-line description only — no
+program's icon at its top right, and *About Shooterslog Logbook* shows the version and the one-line description only — no
 folder path, no entry count. Every key in the file has a field there — Logbook (root,
 shooter, theme), Units (the 16 quantities), Load files (folders, extensions, depth), Programs (the three commands),
 Behaviour (reference length, wheel zoom, statistics, group basis) and Report (page size, orientation). `listen` is the one
@@ -2949,12 +2949,12 @@ A first version of the rifle library:
 - **Dialog height + resize.** `#rifles-dialog` is taller (`min(790px, 94vh)`) and has a bottom-right
   `.resize-handle` (`#rifles-resize`) that drags its width/height (min 640×420, clamped to the window).
 - **Bootstrap.** `Store.Ensure()` creates the root, `data/`, `photos/`, `rifles.json` (empty library) and
-  `index.json` (`[]`) when missing; called after `config.Ensure` in the window `main.go` and `cmd/shotlog serve`.
+  `index.json` (`[]`) when missing; called after `config.Ensure` in the window `main.go` and `cmd/shooterslog serve`.
 - **Makefile and names.** `Makefile` has `arm64` (darwin/arm64), `linux` (linux/amd64), `win` (windows/amd64) and
-  `run` (build arm64 then `./run.sh`). `wails.json` name/outputfilename is `shotlog`; binaries are
-  `shotlog.app/Contents/MacOS/shotlog`, `shotlog` (Linux), `shotlog.exe` (Windows); `run.sh` is a minimal launcher
-  (no build) that execs the macOS/Linux binary and tells Windows users to run `shotlog.exe`; `cmd/logbook` is
-  `cmd/shotlog`.
+  `run` (build arm64 then `./run.sh`). `wails.json` name/outputfilename is `shooterslog`; binaries are
+  `shooterslog.app/Contents/MacOS/shooterslog`, `shooterslog` (Linux), `shooterslog.exe` (Windows); `run.sh` is a minimal launcher
+  (no build) that execs the macOS/Linux binary and tells Windows users to run `shooterslog.exe`; `cmd/logbook` is
+  `cmd/shooterslog`.
 - **Tests:** `TestRifleUsageUpdateAndReset` (incremental vs reset, only matching-rifle targets, totals, timestamp) and
   `TestEnsureBootstrap` in `store/rifles_test.go`.
 
@@ -3034,9 +3034,9 @@ field is built. First hint, on **scope sight height** (`scopeHeight_mm`):
 
 `make deploy` (`arm64 linux win` + `packaging/package.sh`) writes the self-deployment packages:
 
-- **Packaging:** `packaging/package.sh` stages each built binary (`app/build/bin/shotlog.app`,
-  `shotlog.exe`, `shotlog`), copies `License.md`, `logbook.md`, `README.md` and a clean default
-  `config.json` (from `cmd/shotlog defaults` → `config.Default()`, `root "."`, empty `loads.roots`), writes
+- **Packaging:** `packaging/package.sh` stages each built binary (`app/build/bin/shooterslog.app`,
+  `shooterslog.exe`, `shooterslog`), copies `License.md`, `logbook.md`, `README.md` and a clean default
+  `config.json` (from `cmd/shooterslog defaults` → `config.Default()`, `root "."`, empty `loads.roots`), writes
   an unpacked folder and a zip with **no top-level folder** under `logbook/deploy/`, plus `deploy/README.md`
   and `SHA256SUMS`. Zips preserve Unix permissions (app binary, `.app` bundle, Linux executable) and unzip
   to the archive root.
@@ -3045,7 +3045,7 @@ field is built. First hint, on **scope sight height** (`scopeHeight_mm`):
   libwebkit2gtk-4.0-dev` and Wails v2.17.2, built/run as `linux/amd64` (Rosetta/QEMU on Apple silicon) with
   the app mounted at `/src`; `wails build -s -m -skipbindings -platform linux/amd64`. Windows cross-builds
   directly from macOS (`wails build -platform windows/amd64`); macOS builds `arm64` and packages
-  `shotlog.app`. On Linux `make linux` runs natively.
+  `shooterslog.app`. On Linux `make linux` runs natively.
 - **Self-deploy:** copy the platform zip into the desired root folder, extract there, double-click the app.
   `defaultRoot()` finds the extracted `config.json` beside the executable, and `Store.Ensure`/`config.Ensure`
   bootstrap `index.json`, `rifles.json`, `data/` and `photos/` in that folder (the package already has
@@ -3147,13 +3147,13 @@ the system dialog, and the program is one icon instead of a browser tab.
 
 - the window loads the page from the mux that already exists (`assetserver.Options.Handler`), so every `/api/*` route, the
   canvas and the report are the same code — nothing in `internal/` changed;
-- the menu bar is **Shotlog Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
+- the menu bar is **Shooterslog Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
   it is called — the first build had **File** first, so its items appeared under *Logbook*. The application menu is now
-  declared first and explicitly: **Shotlog Logbook** → *Preferences…* (⌘, — the **settings screen** below), *Reload Configuration*
-  (reads `config.json` again and redraws the page's units), *Quit Shotlog Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
+  declared first and explicitly: **Shooterslog Logbook** → *Preferences…* (⌘, — the **settings screen** below), *Reload Configuration*
+  (reads `config.json` again and redraws the page's units), *Quit Shooterslog Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
   a **folder** panel: the logbook itself or one entry, below), *Save* (⌘S), *Save As…* (⇧⌘S, a copy of the record where the
-  user chooses). **Help** → *About Shotlog Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
-- **the preferences screen is in the window**: *Shotlog Logbook ▸ Preferences…* shows `config.json` in a monospaced editor with the
+  user chooses). **Help** → *About Shooterslog Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
+- **the preferences screen is in the window**: *Shooterslog Logbook ▸ Preferences…* shows `config.json` in a monospaced editor with the
   file's path above it. Saving is validated on the Go side (`config.SaveText`: it must be a JSON object of the settings'
   shape) before anything is written, so a broken edit cannot leave settings the program would then use; the error is shown
   in the screen and the file is untouched. A good save reloads and redraws the page (units, load folders, programs);

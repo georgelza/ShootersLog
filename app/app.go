@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
 //   Version               :   0.21.0
 //   File                  :   app.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   What the window can be asked for: open a logbook or one entry, save a copy, place a target's number.
 //
@@ -301,11 +301,11 @@ func (a *App) Print() {
 
 // About says which build is running, where the entries are, and what the format is.
 func (a *App) About() string {
-	message := fmt.Sprintf("Shotlog Logbook %s\n\nOne record per entry: entry, target pages, targets, "+
+	message := fmt.Sprintf("Shooterslog %s\n\nOne record per entry: entry, target pages, targets, "+
 		"chronograph sessions.", a.version)
 	_, _ = wailsruntime.MessageDialog(a.ctx, wailsruntime.MessageDialogOptions{
 		Type:    wailsruntime.InfoDialog,
-		Title:   "About Shotlog Logbook",
+		Title:   "About Shooterslog",
 		Message: message,
 	})
 	return message

@@ -6,12 +6,12 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$HERE/app"
 BIN="$APP/build/bin"
 OUT="$HERE/deploy"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/shotlog-deploy.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/shooterslog-deploy.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$OUT"
 DEFAULT_CFG="$TMP/config.json"
-(cd "$APP" && go run ./cmd/shotlog defaults) > "$DEFAULT_CFG"
+(cd "$APP" && go run ./cmd/shooterslog defaults) > "$DEFAULT_CFG"
 
 # stage <name> <binary-kind>: builds one platform's package folder under $TMP/<name>
 stage() {
@@ -21,15 +21,15 @@ stage() {
 	mkdir -p "$dir"
 	case "$kind" in
 	macos)
-		cp -Rp "$BIN/shotlog.app" "$dir/shotlog.app"
+		cp -Rp "$BIN/shooterslog.app" "$dir/shooterslog.app"
 		;;
 	windows)
-		cp "$BIN/shotlog.exe" "$dir/shotlog.exe"
-		chmod 0755 "$dir/shotlog.exe"
+		cp "$BIN/shooterslog.exe" "$dir/shooterslog.exe"
+		chmod 0755 "$dir/shooterslog.exe"
 		;;
 	linux)
-		cp "$BIN/shotlog" "$dir/shotlog"
-		chmod 0755 "$dir/shotlog"
+		cp "$BIN/shooterslog" "$dir/shooterslog"
+		chmod 0755 "$dir/shooterslog"
 		;;
 	esac
 	cp "$HERE/License.md" "$HERE/logbook.md" "$HERE/README.md" "$dir/"
@@ -42,20 +42,20 @@ stage() {
 }
 
 missing=""
-[ -d "$BIN/shotlog.app" ] || missing="$missing macos-arm64(shotlog.app)"
-[ -f "$BIN/shotlog.exe" ] || missing="$missing windows-amd64(shotlog.exe)"
-[ -f "$BIN/shotlog" ] || missing="$missing linux-amd64(shotlog)"
+[ -d "$BIN/shooterslog.app" ] || missing="$missing macos-arm64(shooterslog.app)"
+[ -f "$BIN/shooterslog.exe" ] || missing="$missing windows-amd64(shooterslog.exe)"
+[ -f "$BIN/shooterslog" ] || missing="$missing linux-amd64(shooterslog)"
 if [ -n "$missing" ]; then
 	echo "package.sh: missing build(s):$missing" >&2
 	echo "build them first: make arm64 linux win" >&2
 	exit 1
 fi
 
-stage shotlog-macos-arm64 macos
-stage shotlog-windows-amd64 windows
-stage shotlog-linux-amd64 linux
+stage shooterslog-macos-arm64 macos
+stage shooterslog-windows-amd64 windows
+stage shooterslog-linux-amd64 linux
 
 cp "$HERE/packaging/DEPLOY.md" "$OUT/README.md"
-(cd "$OUT" && shasum -a 256 shotlog-*.zip > SHA256SUMS 2>/dev/null || sha256sum shotlog-*.zip > SHA256SUMS)
+(cd "$OUT" && shasum -a 256 shooterslog-*.zip > SHA256SUMS 2>/dev/null || sha256sum shooterslog-*.zip > SHA256SUMS)
 echo "deployment packages in $OUT:"
 ls -1 "$OUT" | sed 's/^/  /'

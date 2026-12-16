@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
 //   Version               :   0.21.0
 //   File                  :   report.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   The printable report: the heading with the logo, the entry, the conditions, each target's picture with its two
 //   cards, and the measurements.
@@ -91,7 +91,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var b strings.Builder
-	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Shotlog - Logbook — ` +
+	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Shooterslog - Logbook — ` +
 		html.EscapeString(s.dateText(e.Date)+" "+e.Location.Name) + `</title><style>
 .doc{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f26;background:#fff;padding:24px;font-size:13px}
 .doc h1{font-size:20px;margin:0 0 2px} .doc h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #bbb;padding-bottom:3px}
@@ -123,9 +123,9 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 }
 </style></head><body style="margin:0;background:#fff"><div class="doc` + landscapeClass(orientation) + `">`)
 	b.WriteString(`<div class="noprint"><button onclick="window.print()">Print / Save as PDF</button></div>`)
-	b.WriteString(`<div class="report-head"><h1>Shotlog - Logbook</h1>`)
+	b.WriteString(`<div class="report-head"><h1>Shooterslog - Logbook</h1>`)
 	if src := logoDataURI(); src != "" {
-		fmt.Fprintf(&b, `<img class="logo" src="%s" alt="Shotlog Logbook">`, src)
+		fmt.Fprintf(&b, `<img class="logo" src="%s" alt="Shooterslog Logbook">`, src)
 	}
 	b.WriteString(`</div>`)
 

@@ -1,8 +1,8 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
 //   Version               :   0.21.0
@@ -32,7 +32,7 @@ package main
 /*
 #cgo CFLAGS: -x objective-c -fobjc-arc
 #cgo LDFLAGS: -framework Cocoa -framework WebKit
-void shotlogPrint(double widthPt, double heightPt, int landscape);
+void shooterslogPrint(double widthPt, double heightPt, int landscape);
 */
 import "C"
 
@@ -46,7 +46,7 @@ func (a *App) printReport() {
 	if a.config != nil && a.config.Report.Orientation == "landscape" {
 		landscape = 1
 	}
-	C.shotlogPrint(C.double(width), C.double(height), landscape)
+	C.shooterslogPrint(C.double(width), C.double(height), landscape)
 }
 
 // paperPoints is the paper in PostScript points (1 mm = 72/25.4 pt), portrait: width < height.

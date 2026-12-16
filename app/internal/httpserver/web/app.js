@@ -3422,7 +3422,7 @@ async function printRifleReport(r) {
   const usageHtml = rows.length
     ? rows.map((u) => `<tr><td class="l">${escHtml(fmtDate(u.date))}</td><td class="l">${escHtml(u.location || '')}</td><td>${u.shots || 0}</td></tr>`).join('')
     : '<tr><td class="l" colspan="3">no entries counted yet</td></tr>';
-  pane.innerHTML = `<h1>Shotlog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
+  pane.innerHTML = `<h1>Shooterslog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
     + `<div class="rdoc-summary"><b>Total shots: ${total}</b> · <b>Entries: ${rows.length}</b></div>`
     + photo
     + `<h2>Rifle</h2><table>${infoHtml}</table>`

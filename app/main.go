@@ -1,14 +1,14 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shotlog Logbook
+//   Project               :   Shooterslog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
-//   Git REPO              :   https://github.com/georgelza/ShotLog_Logbook
+//   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
 //   Version               :   0.21.0
 //   File                  :   main.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 13:39
+//   Revised               :   16 Dec 2026 @ 14:20
 //
 //   The window: startup, the local page, and the platform's file panels and menu.
 //
@@ -22,7 +22,7 @@
 //
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Command logbook is Shotlog Logbook in its own window: the same page and the same Go backend that
+// Command logbook is Shooterslog Logbook in its own window: the same page and the same Go backend that
 // `logbook serve` hands to a browser, inside a Wails shell. The window brings what a browser cannot:
 // the platform's Open and Save panels, a real menu bar, printing, and the program as one icon.
 //
@@ -66,7 +66,7 @@ func main() {
 
 	s := store.New(*root)
 	server := &httpserver.Server{Store: s}
-	store.AppName = "shotlog-logbook " + version
+	store.AppName = "shooterslog-logbook " + version
 	httpserver.Build = version
 	var cfg *config.Config
 	if !bindingsOnly {
@@ -98,7 +98,7 @@ func main() {
 	// and every /api route the browser version uses works unchanged. Wails serves its own runtime
 	// (/wails/runtime.js) around it.
 	err := wails.Run(&options.App{
-		Title:       "Shotlog Logbook",
+		Title:       "Shooterslog",
 		Width:       1500,
 		Height:      950,
 		MinWidth:    900,

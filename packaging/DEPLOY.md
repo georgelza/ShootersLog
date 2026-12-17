@@ -5,9 +5,9 @@ Each package contains the built application for one platform, the documentation 
 
 | Package | Contents | Run |
 |:---|:---|:---|
-| `shooterslog-macos-arm64.zip` | `shooterslog.app/` (Apple silicon) | double-click `shooterslog.app` |
+| `shooterslog-macos-arm64.zip`   | `shooterslog.app/` (Apple silicon) | double-click `shooterslog.app` |
 | `shooterslog-windows-amd64.zip` | `shooterslog.exe` | double-click `shooterslog.exe` |
-| `shooterslog-linux-amd64.zip` | `shooterslog` (amd64) | double-click (or run) `shooterslog` |
+| `shooterslog-linux-amd64.zip`   | `shooterslog` (amd64) | double-click (or run) `shooterslog` |
 
 ## Deploying into a folder (the logbook root)
 

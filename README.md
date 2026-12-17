@@ -1,4 +1,4 @@
-# Shooterslog Logbook
+# Shooterslog, a Logbook on storoids
 
 A shooter's record: one **entry** per day (date · location · shooter), each holding **target pages**
 (one photograph at one distance), each page holding its **targets** (a point of aim and the holes),
@@ -55,25 +55,46 @@ the program.
 
 | | |
 |:---|:---|
+| **`make prepare`** | prepares the host for building: installs the Go modules, the pinned Wails CLI and the platform build prerequisites (Xcode Command Line Tools on macOS, GTK3/WebKitGTK packages on Linux, WebView2 guidance on Windows) |
 | **`make run`** | builds macOS arm64 and starts it with `run.sh` |
 | **`make arm64`** / **`make linux`** / **`make win`** | builds `app/build/bin/shooterslog.app` (macOS arm64), `app/build/bin/shooterslog` (Linux amd64), `app/build/bin/shooterslog.exe` (Windows amd64) |
 | **`make deploy`** | builds all three platforms and writes the deployment packages to `deploy/` |
 | **`./run.sh`** | runs the built binary against this folder (macOS/Linux; on Windows run `app/build/bin/shooterslog.exe -root <folder>`) |
 | `./run.sh -root ~/shoots` | starts it against another logbook folder |
 
-Build requirements: Go, and the Wails CLI once
-(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`); macOS (Xcode command-line tools),
-Windows (WebView2), Linux (`libgtk-3-dev libwebkit2gtk-4.0-dev` or `4.1-dev`). Each platform builds on
-itself; the Wails build runs in `app/` and writes `app/build/bin/shooterslog.app` (`shooterslog.exe` on Windows,
-`shooterslog` on Linux). Wails cannot cross-compile Linux from macOS/Windows, so `make linux` uses Docker
+Build requirements: 
+- Go, and the 
+- Wails CLI once
+
+Install via 
+- `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2`; 
+- macOS (Xcode command-line tools),
+- Windows (WebView2), 
+- Linux (`libgtk-3-dev libwebkit2gtk-4.0-dev` or `4.1-dev`). 
+
+Each platform builds on itself; the Wails build runs in `app/` and writes `app/build/bin/shooterslog.app` (`shooterslog.exe` on Windows, `shooterslog` on Linux). 
+
+Wails cannot cross-compile Linux from macOS/Windows, so `make linux` uses Docker
 there (`packaging/Dockerfile.linux`: Go 1.26 + GTK 3 + WebKitGTK 4.0, image tagged `shooterslog-linux-builder`);
 the build itself still runs natively on Linux when `make linux` is used there.
 
-**Starting in an empty folder** is fine: on start the root is bootstrapped — `config.json` with the
-default settings, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`), and the `data/` and
-`photos/` folders are created when they are missing.
+**Starting in an empty folder** is fine: on start the root is bootstrapped:
+- `config.json` with the default settings created, 
+- `index.json` (`[]`), 
+- `rifles.json` (`{"format":1,"rifles":[]}`), and the 
+- `data/` and
+- `photos/` folders are created when they are missing.
 
 ---
+
+## Preparing, building and packaging (`packaging/README.md`)
+
+For the full step-by-step developer narrative — **preparing** a build host with `make prepare` (Go
+modules, Wails CLI, Xcode Command Line Tools / GTK3+WebKitGTK packages / WebView2 guidance),
+**building** the macOS, Linux and Windows binaries, and **packaging** them with `make deploy` — see
+[packaging/README.md](packaging/README.md). The self-deployment packages written to `deploy/` carry
+their own short install guide, [deploy/README.md](deploy/README.md). The summary below is the short
+version.
 
 ## Packaging and deploying (`logbook/deploy`)
 
@@ -86,12 +107,13 @@ default settings, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`
 | `shooterslog-windows-amd64.zip` | Windows on amd64 | `shooterslog.exe` | ~5 MB |
 | `shooterslog-linux-amd64.zip` | Linux on amd64 | `shooterslog` (ELF, executable) | ~4 MB |
 
-Each zip also contains `config.json` (the clean default settings from `config.Default()`), `License.md`,
-`logbook.md` and `README.md`, all at the top level of the archive — **no enclosing folder** — so extracting
-a package into a directory places the app and its documents directly there. Unpacked copies of the same
-three packages (`deploy/shooterslog-macos-arm64/`, `deploy/shooterslog-windows-amd64/`, `deploy/shooterslog-linux-amd64/`),
-`deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them.
-`deploy/` and the built binaries are ignored by git.
+Each zip also contains: 
+- `config.json` (the clean default settings from `config.Default()`), 
+- `License.md`,
+- `logbook.md` and 
+- `README.md`, 
+
+all at the top level of the archive — **no enclosing folder** — so extracting a package into a directory places the app and its documents directly there. Unpacked copies of the same three packages (`deploy/shooterslog-macos-arm64/`, `deploy/shooterslog-windows-amd64/`, `deploy/shooterslog-linux-amd64/`), `deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them. `deploy/` and the built binaries are ignored by git.
 
 **Self-deploying into a root directory:**
 

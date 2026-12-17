@@ -3123,6 +3123,54 @@ shots the target uses. Tests cover powder snapshot import (`loadfile`), propella
 (`loads_test.go`), flight time, spin and Mach 1 integration (`trajectory_test.go`) and derived shot fields
 (`derive_test.go`).
 
+#### 16.4.49 Overlay value selection per target; gun link alignment
+
+The two overlay cards' rows are now selectable: **Preferences ▸ Overlay** has tick boxes under
+**Group** and **Chronograph** (defaults `overlay.group` = `es, wh, mr, poi, cep`, `overlay.chrono` =
+`shots, average, sd, sdPop, spread` in `config.json`), with a clickable **(i)** beside each heading
+listing every value and its meaning. Right-clicking the Group or Chronograph box on the right (or
+the overlay box on the page) opens the same list for the current target; saving writes
+`target.overlay` to the entry's `logbook.json`, including an explicit empty list; **Use defaults**
+removes the override. The Go renderer (`GroupRowsFor`/`ChronoRowsFor`) and the page's canvas both
+filter rows in canonical order and size each box from its selected row count, so exports, reports and
+the page agree. The Load card's **gun** link now lines up on the left edge of the entry fields above
+and below instead of being right-aligned. Tests cover config defaults/partial overlay settings and
+row selection/override (`render_test.go`).
+
+#### 16.4.50 Page rotation, per-card overlay ticks, more overlay rows, File ▸ Export
+
+- **Rotate left 90°** sits on the toolbar where Overlay used to be (`btn-rotate-left`); **Export** moved to
+  **File ▸ Export Overlay** (menu action `export`). `POST /api/place-rotate/<entry>` decodes the page photo,
+  rotates its pixels 90° left, turns the stored reference points and aim in the image, hole offsets `(x_mm, y_mm)`
+  to `(-y_mm, x_mm)`, and placement fractions `(fx, fy)` to `(fy, 1-fx)`, then saves the entry. The page reloads the
+  rotated photo and refits the view.
+- **Per-card overlay ticks**: the Group and Chronograph headings in the right panel carry a tick box; ticked shows
+  that box on the target page (draggable, pinned at its stored panel placement), unticked hides it. Stored per target
+  as `target.overlayShow` in `logbook.json`; an older record without the map shows both boxes. The toolbar Overlay
+  button and its global `state.showCard` are gone.
+- **More overlay rows**: Group can also tick `holes` and `ATZ`; Chronograph can also tick `time to target`,
+  `supersonic→transonic` and `spin`, averaged over the target's shots like the right-hand Chronograph card. The Go
+  renderer takes the averages as `render.ChronoExtra` (computed from `derive` in export/report) and dynamically shifts
+  the value column for long labels in both Go and canvas.
+- **Hints**: the Group hint now explains ATZ (and holes); both Group and Chronograph hints end with a new line
+  `Right click to select/deselect which fields to include in the overlay box`; the right-click chooser hint drops the
+  “Saved in this… Preferences…” tail.
+- **Wheel zoom** is unticked by default; **Preferences ▸ Behaviour ▸ Wheel zoom by default** stores `wheelZoom` in
+  `config.json` (default false) and ticking the toolbar box updates that setting (never `logbook.json`).
+- Tests cover left rotation of pixels and page coordinates (`rotate_test.go`), wheel-zoom config persistence, and
+  ATZ/flight rows with per-card visibility (`render_test.go`).
+
+#### 16.4.51 Overlay labels, filtered card/report display
+
+- Group's mean-radius label is `MR` everywhere; the Group `holes` row is labelled `shots` (matching
+  Chronograph); Chronograph's two SD labels are lowercase (`sd (n−1)`, `sd (n)`); the overlay labels
+  `time to target` / `supersonic→transonic` are shortened to `tof` / `s-t-s`, with the hint spelling
+  them out (`tof (time to target)`, `s-t-s (supersonic→transonic)`).
+- The right-hand Group and Chronograph cards now render only the rows selected for the target (by
+  Preferences default or right-click override) — the same rows as its overlay box — and the report's
+  measurement tables follow the same selection. Unselected values remain untouched in `logbook.json`;
+  only the display is filtered.
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

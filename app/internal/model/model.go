@@ -293,11 +293,17 @@ type Target struct {
 	Number *Placement `json:"number,omitempty"`
 	// Units are this target's own unit choices, a deviation from the defaults in config.json: one
 	// target's calibre may be written in millimetres, another's in inches, on the same page.
-	Units   map[string]string `json:"units,omitempty"`
-	Style   string            `json:"panelStyle,omitempty"`
-	Outputs []string          `json:"outputs,omitempty"`
-	Ignored bool              `json:"ignored,omitempty"`
-	Remark  string            `json:"remark,omitempty"`
+	Units map[string]string `json:"units,omitempty"`
+	// Overlay overrides the rows one overlay card shows for this target, keyed "group" or "chrono";
+	// a missing key uses the config.json default. The value is the list of row ids in display order.
+	Overlay map[string][]string `json:"overlay,omitempty"`
+	// OverlayShow says whether each overlay card is shown on the page for this target, keyed
+	// "group" or "chrono"; a missing key keeps the card shown, so older records keep both cards.
+	OverlayShow map[string]bool `json:"overlayShow,omitempty"`
+	Style       string          `json:"panelStyle,omitempty"`
+	Outputs     []string        `json:"outputs,omitempty"`
+	Ignored     bool            `json:"ignored,omitempty"`
+	Remark      string          `json:"remark,omitempty"`
 }
 
 // ShotPlace is one piece of paper at one distance.

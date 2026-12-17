@@ -52,6 +52,7 @@ import (
 	"html"
 	"image"
 	"image/jpeg"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -79,6 +80,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 	units := s.unitsFor(doc)
 	e := doc.Entry
+	derived := derive(doc)
 	trajCond := conditionsFor(e.Conditions)
 	pageSize, orientation := "A4", "portrait"
 	if s.Config != nil {
@@ -267,7 +269,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 
 			// this target's own picture: the page's photograph with its marks and its two cards —
 			// a page of four targets is printed once per target, each with its own group and chrono
-			if src := s.inlineOverlay(dir, doc, place, t, group, session); src != "" {
+			if src := s.inlineOverlay(dir, doc, place, t, group, session, chronoExtraFor(derived, place.ID, t.ID)); src != "" {
 				fmt.Fprintf(&b, `<img src="%s" alt="%s">`, src, html.EscapeString(place.Label+" · "+t.Label))
 			}
 			b.WriteString(`</div>`)
@@ -280,27 +282,101 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(&b, `<h2>%s</h2>`, html.EscapeString(place.Label))
 		for _, t := range place.Targets {
 			group, session := stats(doc, place, t)
+			extras := chronoExtraFor(derived, place.ID, t.ID)
 			fmt.Fprintf(&b, `<h3>%s · %s</h3>`, html.EscapeString(t.Label), html.EscapeString(t.Caliber))
-			b.WriteString(`<table><tr><th class="l">holes</th><th class="l">ES</th><th class="l">W / H</th><th class="l">MR</th><th class="l">POI</th><th class="l">ATZ</th><th class="l">CEP</th></tr><tr>`)
-			fmt.Fprintf(&b, `<td class="l">%d</td>`, group.Count)
-			fmt.Fprintf(&b, `<td class="l">%s (%s)</td>`, s.lengthU(units, group.ESmm, "length"), s.angleU(units, group.GroupMoa, group.GroupMil))
-			fmt.Fprintf(&b, `<td class="l">%s / %s</td>`, s.lengthU(units, group.Wmm, "length"), s.lengthU(units, group.Hmm, "length"))
-			fmt.Fprintf(&b, `<td class="l">%s</td>`, s.lengthU(units, group.MRmm, "length"))
-			fmt.Fprintf(&b, `<td class="l">%s / %s</td>`, s.lengthU(units, group.POIX, "length"), s.lengthU(units, group.POIY, "length"))
-			fmt.Fprintf(&b, `<td class="l">U %s · R %s</td>`,
-				s.atzU(units, group.ATZUpMoa, group.ATZUpMil, group.ATZUpIn, group.ATZUpCm),
-				s.atzU(units, group.ATZRightMoa, group.ATZRightMil, group.ATZRightIn, group.ATZRightCm))
-			fmt.Fprintf(&b, `<td class="l">%s</td>`, s.lengthU(units, group.CEPmm, "length"))
-			b.WriteString(`</tr></table>`)
 
+			// the measurement tables follow the same row selection as the overlay boxes and the
+			// right-hand cards (config.json's overlay defaults, overridden per target in logbook.json);
+			// the document itself always keeps every stored value
+			groupSel := map[string]bool{}
+			for _, id := range render.OverlaySelection(t, s.Config, "group") {
+				groupSel[id] = true
+			}
+			type tableCell struct {
+				id, label string
+				value     func() string
+			}
+			groupDefs := []tableCell{
+				{"holes", "shots", func() string { return fmt.Sprintf("%d", group.Count) }},
+				{"es", "ES", func() string {
+					return fmt.Sprintf("%s (%s)", s.lengthU(units, group.ESmm, "length"), s.angleU(units, group.GroupMoa, group.GroupMil))
+				}},
+				{"wh", "W / H", func() string {
+					return fmt.Sprintf("%s / %s", s.lengthU(units, group.Wmm, "length"), s.lengthU(units, group.Hmm, "length"))
+				}},
+				{"mr", "MR", func() string { return s.lengthU(units, group.MRmm, "length") }},
+				{"poi", "POI", func() string {
+					return fmt.Sprintf("%s / %s", s.lengthU(units, group.POIX, "length"), s.lengthU(units, group.POIY, "length"))
+				}},
+				{"atz", "ATZ", func() string {
+					return fmt.Sprintf("U %s · R %s",
+						s.atzU(units, group.ATZUpMoa, group.ATZUpMil, group.ATZUpIn, group.ATZUpCm),
+						s.atzU(units, group.ATZRightMoa, group.ATZRightMil, group.ATZRightIn, group.ATZRightCm))
+				}},
+				{"cep", "CEP", func() string { return s.lengthU(units, group.CEPmm, "length") }},
+			}
+			head, row := `<tr>`, `<tr>`
+			for _, d := range groupDefs {
+				if !groupSel[d.id] {
+					continue
+				}
+				head += `<th class="l">` + html.EscapeString(d.label) + `</th>`
+				row += `<td class="l">` + html.EscapeString(d.value()) + `</td>`
+			}
+			if head != `<tr>` {
+				b.WriteString(`<table>` + head + `</tr>` + row + `</tr></table>`)
+			} else {
+				b.WriteString(`<p class="muted">no Group values selected</p>`)
+			}
+
+			chronoSel := map[string]bool{}
+			for _, id := range render.OverlaySelection(t, s.Config, "chrono") {
+				chronoSel[id] = true
+			}
+			secsOf := func(v *float64) string {
+				if v == nil {
+					return "—"
+				}
+				return fmt.Sprintf("%.3f s", *v)
+			}
+			chronoDefs := []tableCell{
+				{"shots", "shots", func() string { return fmt.Sprintf("%d", session.Count) }},
+				{"average", "average", func() string { return s.velocityU(units, session.Average) }},
+				{"sd", "sd (n−1)", func() string { return s.velocityU(units, session.SD) }},
+				{"sdPop", "sd (n)", func() string { return s.velocityU(units, session.SDPop) }},
+				{"spread", "spread", func() string { return s.velocityU(units, session.Spread) }},
+				{"tof", "tof", func() string { return secsOf(extras.TimeToTargetS) }},
+				{"supersonic", "s-t-s", func() string {
+					if extras.SupersonicDistanceM == nil {
+						return "—"
+					}
+					out := s.lengthU(units, *extras.SupersonicDistanceM, "distance")
+					if extras.SupersonicTimeS != nil {
+						out += fmt.Sprintf(" (%.3f s)", *extras.SupersonicTimeS)
+					}
+					return out
+				}},
+				{"spin", "spin", func() string {
+					if extras.SpinRpm == nil {
+						return "—"
+					}
+					return fmt.Sprintf("%.0f rpm", math.Round(*extras.SpinRpm))
+				}},
+			}
 			if session.Count > 0 {
-				b.WriteString(`<table><tr><th class="l">shots</th><th class="l">average</th><th class="l">SD (n−1)</th><th class="l">SD (n)</th><th class="l">spread</th></tr><tr>`)
-				fmt.Fprintf(&b, `<td class="l">%d</td>`, session.Count)
-				fmt.Fprintf(&b, `<td class="l">%s</td>`, s.velocityU(units, session.Average))
-				fmt.Fprintf(&b, `<td class="l">%s</td>`, s.velocityU(units, session.SD))
-				fmt.Fprintf(&b, `<td class="l">%s</td>`, s.velocityU(units, session.SDPop))
-				fmt.Fprintf(&b, `<td class="l">%s</td>`, s.velocityU(units, session.Spread))
-				b.WriteString(`</tr></table>`)
+				head, row = `<tr>`, `<tr>`
+				for _, d := range chronoDefs {
+					if !chronoSel[d.id] {
+						continue
+					}
+					head += `<th class="l">` + html.EscapeString(d.label) + `</th>`
+					row += `<td class="l">` + html.EscapeString(d.value()) + `</td>`
+				}
+				if head != `<tr>` {
+					b.WriteString(`<table>` + head + `</tr>` + row + `</tr></table>`)
+				} else {
+					b.WriteString(`<p class="muted">no Chronograph values selected</p>`)
+				}
 			}
 
 			if len(t.Impacts) > 0 {
@@ -601,7 +677,7 @@ const reportMaxPx = 1800
 // and group, and its two cards — as a data URI: the report always shows the holes as they are, never
 // as they looked when someone last pressed Export.
 func (s *Server) inlineOverlay(dir string, doc *model.Document, place model.ShotPlace, t model.Target,
-	group groupmath.Stats, session groupmath.Session) string {
+	group groupmath.Stats, session groupmath.Session, extra render.ChronoExtra) string {
 	if place.Photo == "" {
 		return ""
 	}
@@ -615,7 +691,7 @@ func (s *Server) inlineOverlay(dir string, doc *model.Document, place model.Shot
 		return ""
 	}
 	out := render.Target(img, place, t, doc.Entry, group, session, s.Config,
-		render.Options{Card: true, Numbers: true})
+		render.Options{Card: true, Numbers: true, Chrono: extra})
 	out = shrinkTo(out, reportMaxPx)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: 90}); err != nil {

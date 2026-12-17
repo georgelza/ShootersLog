@@ -8,7 +8,6 @@ const state = {
   clicks: [], image: null,
   view: { scale: 1, ox: 0, oy: 0 },
   hover: null, drag: null, cardDrag: null,
-  showCard: false,
   pendingShot: 0,      // a chronograph row picked for the next hole
   suppressShotClick: false, // a Mapping row just finished being dragged: its click is not a pick
   awaitingPhoto: null, // page id waiting for its photo
@@ -50,6 +49,7 @@ async function loadConfig() {
   state.quantities = res.quantities;
   state.version = res.version;
   applyTheme();
+  if (el('zoom-enable')) el('zoom-enable').checked = !!state.cfg.wheelZoom;
   if (res.version) setHint(`logbook ${res.version} · ready`);
 }
 
@@ -196,7 +196,9 @@ document.addEventListener('input', (ev) => {
   const t = ev.target;
   if (!t || !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
   if (t.type === 'file') return;
-  if (t.closest('dialog, #prefs')) return; // questions and settings are not the entry's data
+  // questions, settings and the view controls (the wheel-zoom tick box, mode buttons) are not the
+  // entry's data: toggling them must not mark the entry changed or reach logbook.json
+  if (t.closest('dialog, #prefs, .toolbar')) return;
   setDirty(true);
 });
 const ENTRY_TITLE = 'Click to rename the entry — the directory follows (date · location · shooter)';
@@ -389,6 +391,7 @@ async function bindWindow() {
     if (action === 'preferences') { openPreferences(); return; }
     if (action === 'rifles') { openRiflesDialog(); return; }
     if (action === 'report') { openReport(); return; }
+    if (action === 'export') { await exportOverlay(); return; }
     if (action === 'save-as') {
       await commitSave(); // the copy is of what is on disk, so write the record first
       try {
@@ -610,9 +613,34 @@ function prefsChoice(box, label, value, options, set) {
   return prefsRow(box, label, select);
 }
 
-// One screen, six pages: Logbook, Units, Load files, Programs, Behaviour and Report, as tabs across
-// the top. Each page is a pane of titled rows; Save writes config.json once for whichever page is
-// showing (and for the others, which are already filled).
+// prefsCheck is a row with the label on the left and its tick box on the right.
+function prefsCheck(box, label, checked, set) {
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = !!checked;
+  input.onchange = () => set(input.checked);
+  const row = document.createElement('label');
+  row.className = 'unit-row prefs-check';
+  const span = document.createElement('span');
+  span.textContent = label;
+  row.append(span, input);
+  box.appendChild(row);
+  return input;
+}
+
+// prefsHeading is a section heading inside a preferences pane, with an optional clickable (i).
+function prefsHeading(box, label, hintText = '') {
+  const h = document.createElement('h3');
+  h.className = 'prefs-section-head';
+  h.textContent = label;
+  if (hintText) h.appendChild(hintButton(hintText, `About ${label}`));
+  box.appendChild(h);
+  return h;
+}
+
+// One screen, seven pages: Logbook, Units, Load files, Programs, Behaviour, Overlay and Report, as
+// tabs across the top. Each page is a pane of titled rows; Save writes config.json once for whichever
+// page is showing (and for the others, which are already filled).
 function prefsPane(box, name) {
   const pane = document.createElement('section');
   pane.className = 'prefs-pane';
@@ -688,6 +716,7 @@ function openPreferences(page = 'logbook') {
     if (v >= 1.01 && v <= 3) cfg.zoomStep = v;
     else setHint('the zoom step is between 1.01 and 3');
   }, '0.01');
+  prefsCheck(behaviour, 'Wheel zoom by default', !!cfg.wheelZoom, (v) => { cfg.wheelZoom = v; });
   prefsChoice(behaviour, 'Statistics', cfg.statisticsConvention || 'sample',
     [['sample', 'sample SD (n−1)'], ['population', 'population SD (n)']],
     (v) => { cfg.statisticsConvention = v; });
@@ -700,6 +729,33 @@ function openPreferences(page = 'logbook') {
   prefsChoice(behaviour, 'Time format', cfg.timeFormat === '12h' ? '12h' : '24h',
     [['24h', '24h'], ['12h', '12h']],
     (v) => { cfg.timeFormat = v; });
+
+  const overlayPane = prefsPane(box, 'overlay');
+  const ov = cfg.overlay || (cfg.overlay = {});
+  if (!Array.isArray(ov.group)) ov.group = [...OVERLAY_DEFAULT_IDS.group];
+  if (!Array.isArray(ov.chrono)) ov.chrono = [...OVERLAY_DEFAULT_IDS.chrono];
+  const ovIntro = document.createElement('p');
+  ovIntro.className = 'hint prefs-intro';
+  ovIntro.textContent = 'These are the default values shown in the two overlay boxes. Right-click a '
+    + 'Group or Chronograph box on the right — or the overlay box on the page — to override them for '
+    + 'one target; the override is saved in that entry’s logbook.json.';
+  overlayPane.appendChild(ovIntro);
+  prefsHeading(overlayPane, 'Group', OVERLAY_HINTS.group);
+  for (const d of OVERLAY_GROUP_ROWS) {
+    prefsCheck(overlayPane, d.label, ov.group.includes(d.id), (on) => {
+      const set = new Set(ov.group);
+      if (on) set.add(d.id); else set.delete(d.id);
+      ov.group = OVERLAY_GROUP_ROWS.map(r => r.id).filter(id => set.has(id));
+    });
+  }
+  prefsHeading(overlayPane, 'Chronograph', OVERLAY_HINTS.chronograph);
+  for (const d of OVERLAY_CHRONO_ROWS) {
+    prefsCheck(overlayPane, d.label, ov.chrono.includes(d.id), (on) => {
+      const set = new Set(ov.chrono);
+      if (on) set.add(d.id); else set.delete(d.id);
+      ov.chrono = OVERLAY_CHRONO_ROWS.map(r => r.id).filter(id => set.has(id));
+    });
+  }
 
   const reportPane = prefsPane(box, 'report');
   const report = cfg.report || (cfg.report = { pageSize: 'A4', orientation: 'portrait' });
@@ -723,6 +779,7 @@ el('btn-prefs-save').onclick = async () => {
     });
     state.cfg = res.config;
     state.quantities = res.quantities;
+    if (el('zoom-enable')) el('zoom-enable').checked = !!state.cfg.wheelZoom;
     await loadPropellants();
     applyTheme();
     el('prefs-error').textContent = '';
@@ -1098,6 +1155,97 @@ function hideDragEnvelope() {
   if (dragEnvelope) dragEnvelope.hidden = true;
 }
 
+// overlayCardToggle is the tick box beside Group/Chronograph: ticked shows that overlay box on
+// this target's page (and pins it at its stored position; drag on the page moves it).
+function overlayCardToggle(t, which) {
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = overlayShown(t, which);
+  cb.title = `Show the ${which === 'group' ? 'Group' : 'Chronograph'} overlay on this target`;
+  cb.setAttribute('aria-label', cb.title);
+  cb.onchange = async (ev) => {
+    ev.stopPropagation();
+    t.overlayShow = t.overlayShow || {};
+    t.overlayShow[which] = cb.checked;
+    await save(true);
+    renderResults(); draw();
+    setHint(`${t.label}: ${which === 'group' ? 'Group' : 'Chronograph'} overlay ${cb.checked ? 'shown' : 'hidden'}`);
+  };
+  return cb;
+}
+
+// ---------- choosing which values a target's overlay box shows (right-click the box) ----------
+
+let overlayEdit = null;
+
+function openOverlayChooser(which) {
+  const t = currentTarget(), place = currentPlace();
+  if (!t) { setHint('pick a target first'); return; }
+  const defs = overlayRowDefs(which);
+  const chosen = new Set(overlaySelectedIds(t, which));
+  overlayEdit = { target: t, which };
+  el('overlay-chooser-title').textContent = `${which === 'group' ? 'Group' : 'Chronograph'} overlay values`;
+  el('overlay-chooser-hint').textContent = `${place?.label || ''} · ${t.label} — choose what this `
+    + `target’s overlay box shows.`;
+  const box = el('overlay-chooser-rows');
+  box.innerHTML = '';
+  for (const d of defs) {
+    const row = document.createElement('label');
+    row.className = 'overlay-choose-row';
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.value = d.id; input.checked = chosen.has(d.id);
+    const text = document.createElement('span');
+    text.textContent = d.label;
+    row.append(input, text);
+    box.appendChild(row);
+  }
+  hideHint();
+  el('overlay-chooser').showModal();
+}
+
+function closeOverlayChooser() {
+  const d = el('overlay-chooser');
+  if (d && d.open) d.close();
+  overlayEdit = null;
+}
+
+el('overlay-chooser-cancel').onclick = () => closeOverlayChooser();
+
+el('overlay-chooser-reset').onclick = async () => {
+  const edit = overlayEdit;
+  if (!edit) return;
+  const t = edit.target, which = edit.which;
+  if (t.overlay) {
+    delete t.overlay[which];
+    if (!Object.keys(t.overlay).length) delete t.overlay;
+  }
+  closeOverlayChooser();
+  await save(true); renderResults(); draw();
+  setHint(`${t.label}: ${which === 'group' ? 'Group' : 'Chronograph'} overlay back to the Preferences default`);
+};
+
+el('overlay-chooser-save').onclick = async () => {
+  const edit = overlayEdit;
+  if (!edit) return;
+  const t = edit.target, which = edit.which;
+  const checked = new Set([...el('overlay-chooser-rows').querySelectorAll('input[type=checkbox]')]
+    .filter(i => i.checked).map(i => i.value));
+  // keep the canonical display order, so the file stays readable
+  t.overlay = t.overlay || {};
+  t.overlay[which] = overlayRowDefs(which).map(d => d.id).filter(id => checked.has(id));
+  closeOverlayChooser();
+  await save(true); renderResults(); draw();
+  setHint(`${t.label}: ${which === 'group' ? 'Group' : 'Chronograph'} overlay saved in logbook.json`);
+};
+
+// right-click the Group and Chronograph boxes in the results panel
+for (const [id, which] of [['card-group', 'group'], ['card-chrono', 'chrono']]) {
+  el(id).addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    openOverlayChooser(which);
+  });
+}
+
 // ---------- the little card that shows a shot's energy and power factor on hover ----------
 
 // The shot table keeps its compact columns; hovering a shot record shows the figures computed from
@@ -1129,11 +1277,11 @@ function showShotPop(tr, sv) {
   const pfLine = info.powerFactor != null ? `power factor ${Math.round(info.powerFactor * 10) / 10}` : 'power factor —';
   let targetLine;
   if (info.targetVelocity_mps != null) {
-    targetLine = `at target ${fmt('velocity', info.targetVelocity_mps)}${info.bcModel ? ` (${info.bcModel})` : ''}`;
+    targetLine = `speed at target ${fmt('velocity', info.targetVelocity_mps)}${info.bcModel ? ` (${info.bcModel})` : ''}`;
   } else if (info.velocity_mps != null) {
-    targetLine = 'at target — (needs G1 or G7 BC)';
+    targetLine = 'speed at target — (needs G1 or G7 BC)';
   } else {
-    targetLine = 'at target —';
+    targetLine = 'speed at target —';
   }
   const secs = (v) => v == null ? '—' : `${Number(v).toFixed(Number(v) >= 10 ? 2 : 3)} s`;
   const areaDist = currentPlace()?.distance_m;
@@ -1141,21 +1289,21 @@ function showShotPop(tr, sv) {
   // time of flight over the target page's distance (drag-integrated when a BC is present,
   // otherwise the muzzle velocity at constant speed)
   if (info.timeToTarget_s != null) {
-    lines.push(`time to target ${secs(info.timeToTarget_s)}`
+    lines.push(`time of flight ${secs(info.timeToTarget_s)}`
       + (areaDist > 0 ? ` over ${fmt('distance', areaDist)}` : ''));
   } else if (info.velocity_mps != null) {
-    lines.push('time to target — (needs a page distance)');
+    lines.push('time of flight — (needs a page distance)');
   }
   // the supersonic → transonic boundary: where and when the bullet's speed falls to Mach 1
   if (info.supersonicDistance_m != null) {
     if (info.supersonicDistance_m > 0) {
-      lines.push(`supersonic→transonic (Mach 1) ${fmt('distance', info.supersonicDistance_m)}`
+      lines.push(`s-t-s (Mach 1) ${fmt('distance', info.supersonicDistance_m)}`
         + (info.supersonicTime_s != null ? ` (${secs(info.supersonicTime_s)})` : ''));
     } else {
-      lines.push('supersonic→transonic at the muzzle (already transonic)');
+      lines.push('s-t-s at the muzzle (already transonic)');
     }
   } else if (info.velocity_mps != null) {
-    lines.push('supersonic→transonic — (needs G1 or G7 BC)');
+    lines.push('s-t-s — (needs G1 or G7 BC)');
   }
   if (info.spinRpm != null) lines.push(`spin ${Math.round(info.spinRpm).toLocaleString('en-US')} rpm`);
   pop.querySelector('.shot-pop-head').textContent = head || 'no shot';
@@ -1373,7 +1521,7 @@ async function loadImage() {
   state.image = null;
   if (!place || !place.photo) return;
   const img = new Image();
-  img.src = `/media/${encodeURIComponent(state.dir)}/${place.photo}`;
+  img.src = `/media/${encodeURIComponent(state.dir)}/${place.photo}?t=${Date.now()}`;
   await new Promise((res) => { img.onload = res; img.onerror = res; });
   state.image = img.naturalWidth ? img : null;
 }
@@ -1444,7 +1592,7 @@ function draw() {
   drawNumbers();
   drawGhost();
   drawRubberBand();
-  if (state.showCard) drawCards();
+  drawCards();
 }
 
 // ---------- the targets' numbers ----------
@@ -1667,6 +1815,109 @@ const CARD_W_FRACTION = 0.30;
 const cardPadFrac = 0.045, cardTitleFrac = 0.055, cardRowFrac = 0.05, cardStepFrac = 0.078;
 const cardHeight = (w, rows) => 2 * cardPadFrac * w + cardTitleFrac * w * 1.3 + rows * cardStepFrac * w;
 
+// The rows the two overlay cards can show. Their ids are the keys stored in config.json
+// (overlay.group / overlay.chrono) and in a target's logbook.json override (target.overlay).
+const OVERLAY_GROUP_ROWS = [
+  { id: 'holes', label: 'shots' },
+  { id: 'es', label: 'ES' },
+  { id: 'wh', label: 'W / H' },
+  { id: 'mr', label: 'MR' },
+  { id: 'poi', label: 'POI' },
+  { id: 'atz', label: 'ATZ' },
+  { id: 'cep', label: 'CEP' },
+];
+const OVERLAY_CHRONO_ROWS = [
+  { id: 'shots', label: 'shots' },
+  { id: 'average', label: 'average' },
+  { id: 'sd', label: 'sd (n−1)' },
+  { id: 'sdPop', label: 'sd (n)' },
+  { id: 'spread', label: 'spread' },
+  { id: 'tof', label: 'tof' },
+  { id: 'supersonic', label: 's-t-s' },
+  { id: 'spin', label: 'spin' },
+];
+// keep in step with config.go's defaultOverlayGroup/defaultOverlayChrono: the rows shown when the
+// settings file does not say (the new holes/ATZ and flight rows are opt-in)
+const OVERLAY_DEFAULT_IDS = {
+  group: ['es', 'wh', 'mr', 'poi', 'cep'],
+  chrono: ['shots', 'average', 'sd', 'sdPop', 'spread'],
+};
+const overlayRowDefs = (which) => which === 'group' ? OVERLAY_GROUP_ROWS : OVERLAY_CHRONO_ROWS;
+
+// overlaySelectedIds resolves the rows one target's overlay card shows: its own override from
+// logbook.json when present (an empty list is a real choice), else config.json's default.
+function overlaySelectedIds(t, which) {
+  if (t && t.overlay && Array.isArray(t.overlay[which])) return t.overlay[which];
+  const fromCfg = state.cfg?.overlay?.[which];
+  return Array.isArray(fromCfg) ? fromCfg : (OVERLAY_DEFAULT_IDS[which] || []);
+}
+
+function overlayRowsFor(which, t) {
+  const chosen = new Set(overlaySelectedIds(t, which));
+  return overlayRowDefs(which).filter(d => chosen.has(d.id));
+}
+
+// overlayShown says whether a target's overlay box is displayed; an older record without
+// overlayShow keeps both boxes shown.
+function overlayShown(t, which) {
+  if (t && t.overlayShow && typeof t.overlayShow[which] === 'boolean') return t.overlayShow[which];
+  return true;
+}
+
+function atzText(s) {
+  const u = unitOf('atz').id;
+  const pick = (axis) => u === 'moa' ? s[`atz_${axis}_moa`] : u === 'mil' ? s[`atz_${axis}_mil`]
+    : u === 'in' ? s[`atz_${axis}_in`] : s[`atz_${axis}_cm`];
+  const up = pick('up'), right = pick('right');
+  return `${up > 0 ? 'U' : 'D'} ${Math.abs(up).toFixed(2)} · ${right > 0 ? 'R' : 'L'} ${Math.abs(right).toFixed(2)} ${u}`;
+}
+
+function groupOverlayValue(id, s) {
+  switch (id) {
+    case 'holes': return String(s.count);
+    case 'es': return `${fmt('length', s.es_mm)} (${angleText(s.group_moa, s.group_mil)})`;
+    case 'wh': return `${fmt('length', s.width_mm, false)} / ${fmt('length', s.height_mm)}`;
+    case 'mr': return fmt('length', s.mr_mm);
+    case 'poi': return `${fmt('length', s.poi_x_mm, false)} / ${fmt('length', s.poi_y_mm)}`;
+    case 'atz': return atzText(s);
+    case 'cep': return fmt('length', s.cep_mm);
+  }
+  return '';
+}
+
+function fmtSecs(v) {
+  return v == null ? '—' : `${Number(v).toFixed(Number(v) >= 10 ? 2 : 3)} s`;
+}
+
+function shotAverage(speeds, key) {
+  const vals = (speeds || []).map(s => s[key]).filter(v => v != null && Number.isFinite(Number(v)));
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}
+
+function chronoExtrasFor(dv) {
+  return {
+    tt: shotAverage(dv?.speeds, 'timeToTarget_s'),
+    supD: shotAverage(dv?.speeds, 'supersonicDistance_m'),
+    supT: shotAverage(dv?.speeds, 'supersonicTime_s'),
+    rpm: shotAverage(dv?.speeds, 'spinRpm'),
+  };
+}
+
+function chronoOverlayValue(id, ss, extras) {
+  switch (id) {
+    case 'shots': return String(ss.count);
+    case 'average': return ss.average_mps ? fmt('velocity', ss.average_mps) : '—';
+    case 'sd': return ss.sd_mps ? fmt('velocity', ss.sd_mps) : '—';
+    case 'sdPop': return ss.sd_population_mps ? fmt('velocity', ss.sd_population_mps) : '—';
+    case 'spread': return ss.spread_mps ? fmt('velocity', ss.spread_mps) : '—';
+    case 'tof': return extras.tt != null ? fmtSecs(extras.tt) : '—';
+    case 'supersonic': return extras.supD != null
+      ? `${fmt('distance', extras.supD)}${extras.supT != null ? ` (${fmtSecs(extras.supT)})` : ''}` : '—';
+    case 'spin': return extras.rpm != null ? `${Math.round(extras.rpm).toLocaleString('en-US')} rpm` : '—';
+  }
+  return '';
+}
+
 function panelOf(t, which) {
   if (which === 'chrono') {
     if (!t.panelChrono || (!t.panelChrono.x && !t.panelChrono.y)) {
@@ -1680,11 +1931,11 @@ function panelOf(t, which) {
 
 function cardRect(which = 'group') {
   const t = currentTarget(), img = state.image;
-  if (!t || !img) return null;
+  if (!t || !img || !overlayShown(t, which)) return null;
   const panel = panelOf(t, which);
   const p = toScreen({ x: (panel.x || 0) * img.naturalWidth, y: (panel.y || 0) * img.naturalHeight });
   const w = Math.max(160, CARD_W_FRACTION * img.naturalWidth * state.view.scale);
-  return { x: p.x, y: p.y, w, h: cardHeight(w, 5) };
+  return { x: p.x, y: p.y, w, h: cardHeight(w, overlayRowsFor(which, t).length) };
 }
 
 function drawBox(r, title) {
@@ -1711,10 +1962,17 @@ function drawRows(r, rows) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   const step = cardStepFrac * r.w;
   const startY = r.y + pad + cardTitleFrac * r.w * 1.3;
+  let maxLabel = 0;
+  for (const [k] of rows) maxLabel = Math.max(maxLabel, ctx.measureText(k).width);
+  let valueOffset = 0.30;
+  if (rows.length) {
+    const needed = (maxLabel + pad * 1.2) / r.w;
+    if (needed > valueOffset) valueOffset = Math.min(0.62, needed);
+  }
   rows.forEach(([k, v], i) => {
     const y = startY + i * step;
     ctx.fillStyle = '#8a94a0'; ctx.fillText(k, r.x + pad, y);
-    ctx.fillStyle = '#dde3ea'; ctx.fillText(v, r.x + pad + 0.30 * r.w, y);
+    ctx.fillStyle = '#dde3ea'; ctx.fillText(v, r.x + pad + valueOffset * r.w, y);
   });
   ctx.restore();
 }
@@ -1727,27 +1985,14 @@ function drawCards() {
   const rg = cardRect('group');
   if (rg) {
     drawBox(rg, t.label);
-    const s = dv.group;
-    drawRows(rg, [
-      ['Group', `${fmt('length', s.es_mm)} (${angleText(s.group_moa, s.group_mil)})`],
-      ['W / H', `${fmt('length', s.width_mm, false)} / ${fmt('length', s.height_mm)}`],
-      ['MR', fmt('length', s.mr_mm)],
-      ['POI', `${fmt('length', s.poi_x_mm, false)} / ${fmt('length', s.poi_y_mm)}`],
-      ['CEP', fmt('length', s.cep_mm)],
-    ]);
+    drawRows(rg, overlayRowsFor('group', t).map(d => [d.label, groupOverlayValue(d.id, dv.group)]));
   }
 
   const rc = cardRect('chrono');
   if (rc) {
     drawBox(rc, 'Chronograph');
-    const ss = dv.session;
-    drawRows(rc, [
-      ['shots', String(ss.count)],
-      ['average', ss.average_mps ? fmt('velocity', ss.average_mps) : '—'],
-      ['SD (n−1)', ss.sd_mps ? fmt('velocity', ss.sd_mps) : '—'],
-      ['SD (n)', ss.sd_population_mps ? fmt('velocity', ss.sd_population_mps) : '—'],
-      ['spread', ss.spread_mps ? fmt('velocity', ss.spread_mps) : '—'],
-    ]);
+    const extras = chronoExtrasFor(dv);
+    drawRows(rc, overlayRowsFor('chrono', t).map(d => [d.label, chronoOverlayValue(d.id, dv.session, extras)]));
   }
 }
 
@@ -1806,7 +2051,7 @@ canvas.addEventListener('mousemove', (ev) => {
 });
 
 canvas.addEventListener('mousedown', (ev) => {
-  if (!state.image) return;
+  if (ev.button !== 0 || !state.image) return;
   const r = canvas.getBoundingClientRect();
   const sp = { x: ev.clientX - r.left, y: ev.clientY - r.top };
   if (state.mode === 'none') {
@@ -1822,14 +2067,12 @@ canvas.addEventListener('mousedown', (ev) => {
       selectNumber(badge);
       return;
     }
-    if (state.showCard) {
-      for (const which of ['group', 'chrono']) {
-        const card = cardRect(which);
-        if (card && sp.x >= card.x && sp.x <= card.x + card.w && sp.y >= card.y && sp.y <= card.y + card.h) {
-          state.cardDrag = { target: currentTarget(), which, dx: sp.x - card.x, dy: sp.y - card.y };
-          canvas.style.cursor = 'grabbing';
-          return;
-        }
+    for (const which of ['group', 'chrono']) {
+      const card = cardRect(which);
+      if (card && sp.x >= card.x && sp.x <= card.x + card.w && sp.y >= card.y && sp.y <= card.y + card.h) {
+        state.cardDrag = { target: currentTarget(), which, dx: sp.x - card.x, dy: sp.y - card.y };
+        canvas.style.cursor = 'grabbing';
+        return;
       }
     }
     state.drag = { from: sp, ox: state.view.ox, oy: state.view.oy };
@@ -1840,6 +2083,21 @@ canvas.addEventListener('mousedown', (ev) => {
 window.addEventListener('mouseup', async () => {
   if (state.cardDrag) { state.cardDrag = null; canvas.style.cursor = 'grab'; await save(); }
   if (state.drag) { state.drag = null; setModeCursor(); }
+});
+
+// right-click an overlay box on the page to choose what this target's box shows
+canvas.addEventListener('contextmenu', (ev) => {
+  if (!state.image) return;
+  const r = canvas.getBoundingClientRect();
+  const sp = { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  for (const which of ['group', 'chrono']) {
+    const card = cardRect(which);
+    if (card && sp.x >= card.x && sp.x <= card.x + card.w && sp.y >= card.y && sp.y <= card.y + card.h) {
+      ev.preventDefault();
+      openOverlayChooser(which);
+      return;
+    }
+  }
 });
 
 window.addEventListener('keydown', (ev) => {
@@ -1918,21 +2176,9 @@ document.querySelectorAll('.mode').forEach(b => {
   };
 });
 
-el('btn-overlay').onclick = async () => {
-  state.showCard = !state.showCard;
-  const t = currentTarget();
-  if (state.showCard && t && (!t.panelChrono || (!t.panelChrono.x && !t.panelChrono.y))) {
-    // give the chronograph block a position of its own now, or it would keep stacking under the
-    // group block and appear to move with it
-    const g = t.panel || { x: 0.62, y: 0.06 };
-    t.panelChrono = { x: g.x, y: Math.min(0.8, g.y + 0.22), scale: 1 };
-    await save(true);
-  }
-  draw();
-};
-
-// Export writes the picture, not the data: one PNG per target into output_artefacts/.
-el('btn-export').onclick = async () => {
+// Export writes the picture, not the data: one PNG per target into output_artefacts/. It is in
+// the File menu in the window (there is no Export button on the toolbar any more).
+async function exportOverlay() {
   const place = currentPlace(), t = currentTarget();
   if (!place || !t) { setHint('pick a page and a target first'); return; }
   if (!t.aim || (!t.aim.x && !t.aim.y)) { setHint('set the point of aim on ' + t.label + ' first'); return; }
@@ -1940,13 +2186,41 @@ el('btn-export').onclick = async () => {
   if (!place.pxPerMm) { setHint('set the reference scale on this page first'); return; }
   const res = await api('/api/export/' + encodeURIComponent(state.dir), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    // the export is the overlay: the card goes in whether or not it is being previewed
     body: JSON.stringify({ place: place.id, target: t.id, card: true }),
   });
   state.doc = res.document; state.derived = res.derived || {};
   renderLists(); renderResults();
   setHint('saved ' + res.files.join(', '));
+}
+
+// Rotate the page's photograph 90° left; the server turns the stored points with the picture.
+el('btn-rotate-left').onclick = async () => {
+  const place = currentPlace(), label = place?.label || 'page';
+  if (!state.dir || !place || !place.photo) { setHint('pick a target page with a photo first'); return; }
+  try {
+    const res = await api('/api/place-rotate/' + encodeURIComponent(state.dir), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ place: place.id, direction: 'left' }),
+    });
+    state.doc = res.document; state.derived = res.derived || {};
+    await loadImage(); fitView(); draw(); renderLists(); renderResults();
+    setHint(`rotated ${label} 90° left`);
+  } catch (e) { setHint('could not rotate the photo: ' + e.message); }
 };
+
+// the wheel tick box is a preference: its default lives in config.json (Behaviour ▸ Wheel zoom by
+// default), and ticking it here updates config.json — never logbook.json.
+el('zoom-enable').onchange = async () => {
+  if (!state.cfg) return;
+  state.cfg.wheelZoom = el('zoom-enable').checked;
+  try {
+    const res = await api('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(state.cfg) });
+    if (res.config) state.cfg = res.config;
+    if (res.quantities) state.quantities = res.quantities;
+  } catch (e) { setHint('could not save the wheel-zoom setting: ' + e.message); }
+};
+
 el('zoom-in').onclick = () => zoomAt(canvas.width / 2, canvas.height / 2, state.cfg.zoomStep || 1.15);
 el('zoom-out').onclick = () => zoomAt(canvas.width / 2, canvas.height / 2, 1 / (state.cfg.zoomStep || 1.15));
 el('zoom-fit').onclick = () => { fitView(); draw(); };
@@ -2781,7 +3055,7 @@ function renderLoad() {
   // the gun name is a link to the rifle profile (the entry keeps its copied values if it changes)
   {
     const dt = document.createElement('dt'); dt.textContent = 'gun';
-    const dd = document.createElement('dd');
+    const dd = document.createElement('dd'); dd.className = 'gun-row';
     const a = document.createElement('a'); a.className = 'gun-link'; a.href = '#';
     const linked = t.gun?.id ? rifleBy(t.gun.id) : null;
     a.textContent = linked ? (linked.name || 'Rifle') : (t.gun?.name || '—');
@@ -2967,40 +3241,31 @@ function renderResults() {
   if (!dv) {
     g.innerHTML = '<h3>Group</h3><p class="hint">no target selected</p>';
   } else {
-    const s = dv.group, ss = dv.session;
-    const u = unitOf('atz').id;
-    const pick = (axis) => u === 'moa' ? s[`atz_${axis}_moa`] : u === 'mil' ? s[`atz_${axis}_mil`]
-      : u === 'in' ? s[`atz_${axis}_in`] : s[`atz_${axis}_cm`];
-    const up = pick('up'), right = pick('right');
-    g.innerHTML = `<h3>Group · ${t.label}</h3><dl>
-      <dt>holes</dt><dd>${s.count}</dd>
-      <dt>ES</dt><dd>${fmt('length', s.es_mm)} (${angleText(s.group_moa, s.group_mil)})</dd>
-      <dt>W / H</dt><dd>${fmt('length', s.width_mm, false)} / ${fmt('length', s.height_mm)}</dd>
-      <dt>mean radius</dt><dd>${fmt('length', s.mr_mm)}</dd>
-      <dt>POI</dt><dd>${fmt('length', s.poi_x_mm, false)} / ${fmt('length', s.poi_y_mm)}</dd>
-      <dt>ATZ</dt><dd>${up > 0 ? 'U' : 'D'} ${Math.abs(up).toFixed(2)} · ${right > 0 ? 'R' : 'L'} ${Math.abs(right).toFixed(2)} ${u}</dd>
-      <dt>CEP</dt><dd>${fmt('length', s.cep_mm)}</dd></dl>`;
-    const shotVals = (key) => (dv.speeds || []).map(s => s[key]).filter(v => v != null && Number.isFinite(Number(v)));
-    const avgOf = (key) => {
-      const vals = shotVals(key);
-      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-    };
-    const avgTt = avgOf('timeToTarget_s');
-    const avgSupD = avgOf('supersonicDistance_m');
-    const avgSupT = avgOf('supersonicTime_s');
-    const avgRpm = avgOf('spinRpm');
-    const secsText = (v) => `${Number(v).toFixed(Number(v) >= 10 ? 2 : 3)} s`;
-    el('card-chrono').innerHTML = `<h3>Chronograph</h3><dl>
-      <dt>shots</dt><dd>${ss.count}</dd>
-      <dt>average</dt><dd>${ss.average_mps ? fmt('velocity', ss.average_mps) : '—'}</dd>
-      <dt>SD (n−1)</dt><dd>${ss.sd_mps ? fmt('velocity', ss.sd_mps) : '—'}</dd>
-      <dt>SD (n)</dt><dd>${ss.sd_population_mps ? fmt('velocity', ss.sd_population_mps) : '—'}</dd>
-      <dt>spread</dt><dd>${ss.spread_mps ? fmt('velocity', ss.spread_mps) : '—'}</dd>
-      <dt>time to target</dt><dd>${avgTt != null ? secsText(avgTt) : '—'}</dd>
-      <dt>supersonic→transonic</dt><dd>${avgSupD != null ? `${fmt('distance', avgSupD)}${avgSupT != null ? ` · ${secsText(avgSupT)}` : ''}` : '—'}</dd>
-      <dt>spin</dt><dd>${avgRpm != null ? `${Math.round(avgRpm).toLocaleString('en-US')} rpm` : '—'}</dd></dl>`;
+    // the right-hand Group and Chronograph cards show the values the right-click tick boxes
+    // select for this target — the same rows as the overlay boxes on the page
+    const groupRows = overlayRowsFor('group', t)
+      .map(d => `<dt>${d.label}</dt><dd>${groupOverlayValue(d.id, dv.group)}</dd>`).join('');
+    g.innerHTML = `<h3>Group · ${t.label}</h3>`
+      + (groupRows ? `<dl>${groupRows}</dl>` : '<p class="hint">no values selected — right-click to choose</p>');
+    const extras = chronoExtrasFor(dv);
+    const chronoRows = overlayRowsFor('chrono', t)
+      .map(d => `<dt>${d.label}</dt><dd>${chronoOverlayValue(d.id, dv.session, extras)}</dd>`).join('');
+    el('card-chrono').innerHTML = `<h3>Chronograph</h3>`
+      + (chronoRows ? `<dl>${chronoRows}</dl>` : '<p class="hint">no values selected — right-click to choose</p>');
   }
   if (!dv) el('card-chrono').innerHTML = '<h3>Chronograph</h3><p class="hint">—</p>';
+
+  // (i) on the two headings explains the values; right-clicking the box overrides the overlay
+  // selection for this target
+  const addCardHeaderTools = (head, tgt, which, hintText) => {
+    if (!head || !tgt) return;
+    const tick = overlayCardToggle(tgt, which);
+    head.insertBefore(tick, head.firstChild);
+    head.appendChild(hintButton(hintText, `About ${which === 'group' ? 'Group' : 'Chronograph'} values`));
+    head.title = `Right-click to choose which values this target\'s ${which === 'group' ? 'Group' : 'Chronograph'} overlay shows`;
+  };
+  addCardHeaderTools(g.querySelector('h3'), t, 'group', OVERLAY_HINTS.group);
+  addCardHeaderTools(el('card-chrono').querySelector('h3'), t, 'chrono', OVERLAY_HINTS.chronograph);
 
   renderConditions();
 
@@ -3112,7 +3377,7 @@ function renderResults() {
     };
     tb.appendChild(tr);
   }
-  if (state.showCard) draw();
+  if (t && (overlayShown(t, 'group') || overlayShown(t, 'chrono'))) draw();
 }
 
 function renderConditions() {
@@ -3274,6 +3539,34 @@ Intentional Cant (MOA / MRAD Mounts & Rails)
 };
 
 // Hints for Load card fields (clickable i beside the label)
+// OVERLAY_HINTS explains the two overlay cards' values — shown from the (i) next to the Group and
+// Chronograph sections in Preferences ▸ Overlay and the right-hand cards themselves.
+const OVERLAY_HINTS = {
+  group: `The Group overlay box shows the statistics of the shots counted on this target:
+
+• shots: the number of shots (holes) counted on this target.
+• ES (extreme spread): the largest centre-to-centre distance between two counted holes, and the same group size as an angle at the target distance (MOA or mil).
+• W / H (width / height): the group's horizontal width and vertical height.
+• MR (mean radius): the average distance of each counted hole from the group's centre.
+• POI (point of impact): the group centre's position relative to the point of aim (x right/left, y high/low).
+• ATZ (adjustment to zero): the direction and amount to dial (up/down and right/left) in the chosen ATZ unit.
+• CEP (circular error probable): the radius around the group centre that would contain half the holes — a 50 % hit-radius estimate.
+
+Right click to select/deselect which fields to include in the overlay box`,
+  chronograph: `The Chronograph overlay box shows the speed statistics of the shots this target uses:
+
+• shots: how many shot speeds are counted on this target.
+• average: the mean of those speeds (average velocity).
+• sd (n−1) (sample standard deviation): the spread around the average using n − 1; the usual chronograph SD.
+• sd (n) (population standard deviation): the same spread treating the shots as the whole population (divide by n).
+• spread (extreme spread): the fastest shot minus the slowest shot.
+• tof (time to target): average flight time over the target page's distance.
+• s-t-s (supersonic→transonic): average distance and time from the muzzle to Mach 1.
+• spin (muzzle RPM): average muzzle spin in revolutions per minute.
+
+Right click to select/deselect which fields to include in the overlay box`,
+};
+
 const LOAD_HINTS = {
   neckWall: `When turning neck brass, the primary measurement is the neck wall thickness (also called case neck thickness or wall thickness)—how thick the brass wall is around the case neck.
 Reloaders also track a couple of related measurements around it:
@@ -3291,12 +3584,10 @@ How the Ogive Is Measured
 
 • Cartridge Base to Ogive (CBTO): Measured from the flat head of the cartridge case to the spot where a bullet comparator insert contacts the ogive.
 • Shoulder to Ogive (STO): An alternative reference using the case shoulder instead of the base, giving essentially the same seating consistency.
-• Bullet-only comparator checks: Measuring an unseated bullet from its base to a comparator insert to sort lots or catch manufacturing variation.
-• Curve radius (design spec): Engineers also describe the ogive's arc radius in calibers (for example, an 8-caliber ogive scales proportionally across diameters).
 Why Ogive Measurement Matters
 
-• Beats tip-to-base inconsistency: Bullet tips and hollow-point meplats vary even within the same box, so Cartridge Overall Length (COAL) bounces around while CBTO stays far more uniform
-Controls jump and engraving: The ogive dictates where the bullet meets the rifling lands; seating closer to or touching the lands affects pressure spikes, chambering, and group sizes`,
+• Beats tip-to-base inconsistency: Bullet tips and hollow-point meplats vary even within the same box, so Cartridge Overall Length (COAL) is not reliable/consistent and bounces around while CBTO stays far more uniform and thus a more reliable measure point.
+• The CBTO also defines bullet jump and engraving: The ogive dictates where the bullet meets the rifling lands; seating closer to or touching the lands affects pressure spikes, chambering, and group sizes.`,
   caseHeadspace: `In metallic cartridge reloading, shoulder measurement (usually referred to as case headspace or base-to-shoulder length) is the distance from the flat base of a bottleneck rifle cartridge to a specific point—called the datum line—on its angled shoulder.
 Controlling this measurement—a process known as shoulder bumping—is critical for safe chambering, accuracy, and maximizing brass life.
 Why It Matters
@@ -3304,7 +3595,7 @@ Why It Matters
 When you fire a bottleneck rifle cartridge, high pressure expands the brass outward and forward until it fits the exact dimensions of your rifle's chamber ("fire-forming"). Before you can reload and fire that brass again, you must resize it so it fits smoothly back into the chamber.
 • Too little shoulder bump (Case too long). The bolt will be stiff or impossible to close, risking a dangerous out-of-battery firing or damaging your rifle's locking lugs.
 • Too much shoulder bump (Case too short). Over-sizing pushes the shoulder too far back. When fired again, the brass stretches excessively to bridge the gap in the chamber, which rapidly causes case head separation (the brass splits in half) and ruins accuracy.
-• The "Goldilocks" Zone. Pushing the shoulder back just enough to allow effortless chambering while keeping the brass snug against the chamber walls`,
+• The "Goldilocks" Zone. Pushing the shoulder back just enough to allow effortless chambering while keeping the brass snug against the chamber walls.`,
   bc: `A ballistic coefficient (BC) measures how well a bullet resists air drag in flight, an higher BC means less velocity loss (it slips through the air easier), resulting less speed loss and less drop, less wind drift, and more retained energy downrange.
 G1 and G7 are simply two different reference-projectile drag models (old and new) used to calculate that BC, with G7 matching more modern designed long-range boat-tail bullets better and G1 serving as the older traditional baseline (especially for flat-base or stubby projectiles).
 
@@ -3314,9 +3605,10 @@ How G1 and G7 Differ
 • G7 reference model: Based on a sleeker, long boat-tail projectile with a pointed ogive. Because its shape is closer to modern match/long-range rifle bullets, its BC stays much more consistent across a wide velocity band.
 • Why the numbers don't match: A G7 BC is numerically lower than a G1 BC for the exact same bullet because they are scaled against different reference shapes—not because the bullet is "worse"`,
   coal: `COAL stands for Cartridge Overall Length (also commonly called COL), the total length of a loaded round measured from the base of the cartridge case to the tip of the bullet
-In reloading, it's a baseline spec used to check magazine fit, follow load data, and keep seating depth in a safe range.
-Why COAL Matters
 
+In reloading, it's a baseline spec used to check magazine fit, follow load data, and keep seating depth in a safe range.
+
+Why COAL Matters
 • Feeding & magazine fit: For rounds that are too long can fail to reliably feed from a magazine or action.
 • Chamber pressure & safety: Seating deeper decreases internal case volume, which can increase pressures; seating long against the barrel's rifling (the lands) creates immediate engraving resistance that can also increase pressure.
 • Load-data reference: Manuals list a published COAL for a specific bullet make/models and charge weights so you have a starting point for seating depth.`,
@@ -3334,10 +3626,21 @@ function hintEl() {
     hintPop.hidden = true;
   }
   // inside the modal dialog when one is open (so it sits above the dialog's top layer), else body
-  const dlg = el('rifles-dialog');
-  const host = dlg && dlg.open ? dlg : document.body;
+  const dlg = document.querySelector('dialog[open]');
+  const host = dlg || document.body;
   if (hintPop.parentElement !== host) host.appendChild(hintPop);
   return hintPop;
+}
+
+// hintButton makes the clickable (i) beside a heading or field label: clicking it shows `text`
+// in the hint popover.
+function hintButton(text, ariaLabel = 'More information') {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'info-btn'; b.textContent = 'i';
+  b.title = 'More information';
+  b.setAttribute('aria-label', ariaLabel);
+  b.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); toggleHint(b, text); };
+  return b;
 }
 
 function hideHint() {

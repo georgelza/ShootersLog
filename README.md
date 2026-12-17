@@ -118,8 +118,8 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 ├ sidebar (left) ─┬ canvas (middle) ──────────────────┬ cards (right)─────────────────────────┤
 │ Entry           │ toolbar: Look · Set reference ·   │ Entry                                 │
 │ Target Page     │ Point of aim · Mark impact ·      │ Conditions                            │
-│ Targets         │ zoom − % + Fit wheel · Overlay ·  │ Page                                  │
-│ Photos          │ Export                            │ Load                                  │ 
+│ Targets         │ zoom − % + Fit wheel · rotate ↺90°│ Page                                  │
+│ Photos          │                                   │ Load                                  │ 
 │ Chronograph     │                                   │ Group                                 │
 │ Mapping         │ the photograph of the page        │ Chronograph                           │
 ├─────────────────┴───────────────────────────────────┴───────────────────────────────────────┤
@@ -460,6 +460,28 @@ Empty when the target has no session.
 | `supersonic→transonic` | average distance to Mach 1 and average time to reach it (`—` without a BC) |
 | `spin` | average muzzle spin in rpm |
 
+### Overlay cards (Group and Chronograph)
+
+The two boxes drawn on the page — and included in the exported picture and report when their tick is
+on — show the **Group** values (`shots`, `ES` and angle, `W / H`, `MR`, `POI`, `ATZ`, `CEP`)
+and the **Chronograph** values (`shots`, `average`, `sd (n−1)`, `sd (n)`, `spread`, `tof`, `s-t-s`,
+`spin`). The right-hand Group/Chronograph cards and the report measurement tables show the same
+selected rows as the overlays — all values always stay stored in `logbook.json`. Which values appear
+is set as a default in **Preferences ▸ Overlay**
+(a tick box per value, saved in `config.json` as `overlay.group` / `overlay.chrono`). The **(i)**
+beside **Group** and **Chronograph** explains each value; the Group hint includes **ATZ**.
+
+**A tick mark beside the Group and Chronograph headings** in the right panel shows or hides that
+overlay box on the open target's page. A shown box keeps its stored position and can be dragged
+around the page; its position is pinned per target when the drag ends. The choice is saved in
+`logbook.json` as `target.overlayShow` (both cards are shown when an older record has no flag).
+
+**Right-click the Group or Chronograph box on the right — or its overlay box on the page —** to
+choose the values for the open target only. The choice is saved on that target as
+`target.overlay` (e.g. `{"group":["es","wh"],"chrono":["shots","average"]}`) in the entry's
+`logbook.json`, so the entry carries its own configuration; **Use defaults** there removes the
+override and returns to `config.json`.
+
 The speeds are stored in m/s and displayed in the chosen velocity unit (`Preferences ▸ Units`); the
 statistics are computed on the m/s values, so the unit only changes how they are shown. The report's
 session table prints the same five figures.
@@ -474,12 +496,12 @@ session table prints the same five figures.
 | **Set reference** | click the two ends of a known length on the paper, then type that length in millimetres — the scale is computed from the two points |
 | **Point of aim** | one click where the rifle was pointed; uses the selected target, and makes a new one if none is selected; then returns to *Look* |
 | **Mark impact** | one click per hole, numbered in the order you click; needs a target, a scale and an aim, and binds the hole to the shot chosen in *Mapping* if one is |
-| zoom `−` `%` `+` **Fit**, **wheel** | the view; *wheel* enables the mouse wheel for zoom |
-| **Overlay** | shows the two statistic cards on the page (draggable); their placement is remembered per target |
-| **Export** | writes the **selected target's** overlay — the page's photograph with that target's marks and both cards — to `output_artefacts/` (`<page>_t<n>_<calibre>_<powder>_<charge>_overlay.png`, e.g. `page1_50_m_t1_6.5CM_Vihtavuori_N555_42.5_overlay.png`); needs a page and a target selected, with an aim, holes and a scale, and always includes the cards. The file appears under Photos with an `export` badge |
+| zoom `−` `%` `+` **Fit**, **wheel** | the view; *wheel* enables the mouse wheel for zoom (unticked by default; **Preferences ▸ Behaviour ▸ Wheel zoom by default** sets the starting state and stores it as `wheelZoom` in `config.json`) |
+| **↺ 90°** | rotates the page's photograph 90° left after it was added (or replaced), turning the reference points, aim, holes, number placement and overlay boxes with it. Useful when a portrait/landscape phone photo came in sideways |
+| **File ▸ Export Overlay** | writes the **selected target's** overlay — the page's photograph with that target's marks and the ticked cards — to `output_artefacts/` (`<page>_t<n>_<calibre>_<powder>_<charge>_overlay.png`); needs a page and a target selected, with an aim, holes and a scale. The file appears under Photos with an `export` badge |
 
 `Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group
-circle; the selected target's cards are drawn when *Overlay* is on.
+circle; the selected target's cards are drawn when their Group/Chronograph ticks are on.
 
 **Every target also carries its number** — the same number the *Targets* list shows beside it — in a
 small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows
@@ -547,8 +569,8 @@ format; chronograph times in the Mapping list, drag envelope, hover card, time c
 the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
 
 **Preferences is the one place settings are edited.** Every setting in `config.json` has a field here — the
-file is only where they are stored. The screen has **six tabs** — Logbook, Units, Load files, Programs,
-Behaviour, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
+file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs,
+Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
 one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top
 right. *Help ▸ About Shooterslog Logbook* shows the version and what the record is — not the folder or a
 count.

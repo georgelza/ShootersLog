@@ -100,11 +100,19 @@ type Config struct {
 		Orientation string `json:"orientation"`
 	} `json:"report"`
 
+	// Overlay selects the rows each overlay card shows by default, as row ids in display order.
+	// A target may override either card in the entry's logbook.json (target.overlay).
+	Overlay struct {
+		Group  []string `json:"group"`
+		Chrono []string `json:"chrono"`
+	} `json:"overlay"`
+
 	ReferenceLengthMm float64 `json:"referenceLength_mm"`
 	// ReferenceLengthUnit is how that default is shown in Preferences: "mm" or "in". The value itself
 	// is always stored in millimetres, so the scale never depends on the display choice.
 	ReferenceLengthUnit  string  `json:"referenceLengthUnit"`
-	ZoomStep             float64 `json:"zoomStep"` // one wheel notch multiplies the view by this
+	ZoomStep             float64 `json:"zoomStep"`  // one wheel notch multiplies the view by this
+	WheelZoom            bool    `json:"wheelZoom"` // the page's wheel-zoom tick box starts ticked
 	StatisticsConvention string  `json:"statisticsConvention"`
 	GroupBasis           string  `json:"groupBasis"`
 	// DateFormat is how dates are shown: "dd/mm/yyyy" or "mm/dd/yyyy". TimeFormat is "24h" or "12h".
@@ -191,6 +199,11 @@ func (c *Config) UnitFor(quantity string) Unit {
 }
 
 // Default is the file written on first run.
+var (
+	defaultOverlayGroup  = []string{"es", "wh", "mr", "poi", "cep"}
+	defaultOverlayChrono = []string{"shots", "average", "sd", "sdPop", "spread"}
+)
+
 func Default() *Config {
 	c := &Config{
 		Root:                 ".",
@@ -211,6 +224,8 @@ func Default() *Config {
 	}
 	c.Report.PageSize = "A4"
 	c.Report.Orientation = "portrait"
+	c.Overlay.Group = append([]string(nil), defaultOverlayGroup...)
+	c.Overlay.Chrono = append([]string(nil), defaultOverlayChrono...)
 	c.Loads.Extensions = []string{".csrload", ".grtload"}
 	c.Loads.MaxDepth = 4
 	return c
@@ -235,6 +250,12 @@ func Load(root string) (*Config, error) {
 	}
 	if c.Units == nil {
 		c.Units = map[string]string{}
+	}
+	if c.Overlay.Group == nil {
+		c.Overlay.Group = append([]string(nil), defaultOverlayGroup...)
+	}
+	if c.Overlay.Chrono == nil {
+		c.Overlay.Chrono = append([]string(nil), defaultOverlayChrono...)
 	}
 	for _, q := range quantities {
 		if _, ok := c.Units[q.ID]; !ok {

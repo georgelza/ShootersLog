@@ -936,6 +936,9 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, map[string]any{"files": written, "document": doc, "derived": derive(doc)})
 	})
 
+	// rotate a target page's photograph 90° left and turn its stored points with it
+	mux.HandleFunc("/api/place-rotate/", s.handlePlaceRotate)
+
 	mux.HandleFunc("/media/", func(w http.ResponseWriter, r *http.Request) {
 		rest := strings.TrimPrefix(r.URL.Path, "/media/")
 		parts := strings.SplitN(rest, "/", 2)
@@ -949,10 +952,39 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
+// chronoExtraFor averages the per-shot flight values the chronograph overlay can show.
+func chronoExtraFor(derived map[string]map[string]TargetView, placeID, targetID string) render.ChronoExtra {
+	var out render.ChronoExtra
+	view, ok := derived[placeID][targetID]
+	if !ok {
+		return out
+	}
+	avg := func(pick func(ShotView) *float64) *float64 {
+		sum, n := 0.0, 0
+		for _, s := range view.Speeds {
+			if v := pick(s); v != nil {
+				sum += *v
+				n++
+			}
+		}
+		if n == 0 {
+			return nil
+		}
+		v := sum / float64(n)
+		return &v
+	}
+	out.TimeToTargetS = avg(func(s ShotView) *float64 { return s.TimeToTargetS })
+	out.SupersonicDistanceM = avg(func(s ShotView) *float64 { return s.SupersonicDistanceM })
+	out.SupersonicTimeS = avg(func(s ShotView) *float64 { return s.SupersonicTimeS })
+	out.SpinRpm = avg(func(s ShotView) *float64 { return s.SpinRpm })
+	return out
+}
+
 // export renders one target (or every target of a page when target is empty) into
 // output_artefacts/ and records the paths on the target.
 func (s *Server) export(dir string, doc *model.Document, placeID, targetID string, card bool) ([]string, error) {
 	var written []string
+	derived := derive(doc)
 	for pi := range doc.Entry.Places {
 		place := &doc.Entry.Places[pi]
 		if place.ID != placeID {
@@ -978,7 +1010,8 @@ func (s *Server) export(dir string, doc *model.Document, placeID, targetID strin
 			}
 			group, session := stats(doc, *place, *t)
 			out := render.Target(img, *place, *t, doc.Entry, group, session, s.Config,
-				render.Options{Card: card, Numbers: true, Footer: false})
+				render.Options{Card: card, Numbers: true, Footer: false,
+					Chrono: chronoExtraFor(derived, place.ID, t.ID)})
 			name := render.FileName(*place, *t, ti)
 			rel := filepath.ToSlash(filepath.Join("output_artefacts", name))
 			abs := s.Store.Abs(dir, rel)

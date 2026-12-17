@@ -69,10 +69,9 @@
       <span id="zoom-level" class="hint">100 %</span>
       <button id="zoom-in" title="Zoom in">+</button>
       <button id="zoom-fit">Fit</button>
-      <label class="check" title="Enable the mouse wheel for zoom"><input type="checkbox" id="zoom-enable" checked> wheel</label>
+      <label class="check" title="Enable the mouse wheel for zoom"><input type="checkbox" id="zoom-enable"> wheel</label>
       <span class="sep"></span>
-      <button id="btn-overlay" title="Show the group card on the page">Overlay</button>
-      <button id="btn-export" class="primary" title="Write the overlay to output_artefacts/">Export</button>
+      <button id="btn-rotate-left" title="Rotate this page's photo 90° left">↺ 90°</button>
       <span class="spacer"></span>
     </div>
     <div class="canvas-wrap" id="stage">
@@ -202,6 +201,7 @@
     <button class="tab" data-prefs="loads">Load files</button>
     <button class="tab" data-prefs="programs">Programs</button>
     <button class="tab" data-prefs="behaviour">Behaviour</button>
+    <button class="tab" data-prefs="overlay">Overlay</button>
     <button class="tab" data-prefs="report">Report</button>
   </nav>
   <div id="prefs-body" class="settings prefs-body"></div>
@@ -210,6 +210,19 @@
     <button id="btn-prefs-close">Close</button>
     <button id="btn-prefs-save" class="primary">Save</button>
   </div>
+</dialog>
+
+<dialog id="overlay-chooser">
+  <form method="dialog">
+    <h2 id="overlay-chooser-title">Overlay values</h2>
+    <p class="hint" id="overlay-chooser-hint"></p>
+    <div id="overlay-chooser-rows" class="overlay-choose"></div>
+    <div class="dialog-actions">
+      <button id="overlay-chooser-cancel" type="button">Cancel</button>
+      <button id="overlay-chooser-reset" type="button">Use defaults</button>
+      <button id="overlay-chooser-save" type="button" class="primary">Save</button>
+    </div>
+  </form>
 </dialog>
 
 <footer id="status" class="statusbar"><span id="hint"></span></footer>

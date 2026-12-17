@@ -68,6 +68,9 @@ func (a *App) menu() *menu.Menu {
 		menu.Text("Rifles…", nil, func(*menu.CallbackData) {
 			a.emit("rifles")
 		}),
+		menu.Text("Export Overlay", nil, func(*menu.CallbackData) {
+			a.emit("export")
+		}),
 		menu.Separator(),
 		menu.Text("Save", keys.CmdOrCtrl("s"), func(*menu.CallbackData) {
 			a.emit("save")

@@ -97,3 +97,47 @@ func TestSaveTextWritesWhatLoadReadsBack(t *testing.T) {
 		t.Errorf("the file is there: %v", err)
 	}
 }
+
+// The overlay cards have defaults in config.json, and an older file without them still opens with
+// the full default lists; a file naming one list keeps the default for the other.
+func TestOverlayDefaultsAndPartialSettings(t *testing.T) {
+	c := Default()
+	if len(c.Overlay.Group) != 5 || c.Overlay.Group[0] != "es" || c.Overlay.Group[4] != "cep" {
+		t.Errorf("default group overlay = %v", c.Overlay.Group)
+	}
+	if len(c.Overlay.Chrono) != 5 || c.Overlay.Chrono[0] != "shots" || c.Overlay.Chrono[4] != "spread" {
+		t.Errorf("default chrono overlay = %v", c.Overlay.Chrono)
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"overlay":{"group":["mr","cep"]}}`)); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Overlay.Group) != 2 || loaded.Overlay.Group[0] != "mr" || loaded.Overlay.Group[1] != "cep" {
+		t.Errorf("saved group overlay = %v", loaded.Overlay.Group)
+	}
+	if len(loaded.Overlay.Chrono) != 5 {
+		t.Errorf("missing chrono overlay should keep defaults, got %v", loaded.Overlay.Chrono)
+	}
+}
+
+// Wheel zoom is off unless the settings say otherwise.
+func TestWheelZoomDefaultsOffAndPersists(t *testing.T) {
+	if Default().WheelZoom {
+		t.Error("wheel zoom should default off")
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"wheelZoom":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.WheelZoom {
+		t.Error("wheelZoom true should persist")
+	}
+}

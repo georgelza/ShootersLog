@@ -524,3 +524,30 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 #card-load dd.fill-value.compressed { color: var(--bad); font-weight: 600; }
 #card-load dd.fill-value .fill-flag { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; font-size: 11px; }
 #card-load dd.file-row { padding-top: 2px; }
+
+/* Preferences ▸ Overlay: the tick lists for the two overlay cards */
+.prefs-intro { margin: 0 0 4px; line-height: 1.4; }
+.prefs-section-head {
+  display: flex; align-items: center; gap: 6px; margin: 8px 0 0; padding-bottom: 2px;
+  font-size: 12px; color: var(--placeholder); text-transform: uppercase; letter-spacing: .06em;
+  border-bottom: 1px solid var(--mid);
+}
+.prefs-pane .prefs-check { grid-template-columns: minmax(160px, 1fr) auto; }
+.prefs-pane .prefs-check input[type="checkbox"] { width: 17px; height: 17px; min-height: 0; justify-self: end; cursor: pointer; }
+
+/* the per-target overlay chooser (right-click a Group/Chronograph box) */
+.overlay-choose { display: grid; gap: 8px; margin: 12px 0 4px; }
+.overlay-choose-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.overlay-choose-row input[type="checkbox"] { width: 17px; height: 17px; min-height: 0; margin: 0; cursor: pointer; }
+
+/* the heading (i) buttons in the results cards sit inline with the heading */
+.card h3 .info-btn { margin-left: 5px; vertical-align: middle; }
+/* the gun row's rifle name reads from the same left edge as the fields above and below */
+#card-load dd.gun-row { justify-content: flex-start; text-align: left; }
+
+/* the Group and Chronograph heading tick: ticked shows that overlay box on the page */
+.card h3 { display: flex; align-items: center; gap: 5px; }
+.card h3 input[type="checkbox"] {
+  width: 14px; height: 14px; min-height: 0; margin: 0; flex: 0 0 14px; vertical-align: middle; cursor: pointer;
+}
+.card h3 .info-btn { margin-left: 1px; }

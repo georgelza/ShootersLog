@@ -96,9 +96,18 @@ var (
 
 // Options says what the exported picture contains.
 type Options struct {
-	Card    bool // the statistics box, at the target's stored placement
-	Numbers bool // the shot number beside each hole
-	Footer  bool // app name and entry date
+	Card    bool        // the statistics boxes, at the target's stored placements
+	Numbers bool        // the shot number beside each hole
+	Footer  bool        // app name and entry date
+	Chrono  ChronoExtra // averages of the per-shot flight values (time to target, Mach 1, spin)
+}
+
+// ChronoExtra is the average of the per-shot flight values the chronograph overlay can show.
+type ChronoExtra struct {
+	TimeToTargetS       *float64
+	SupersonicDistanceM *float64
+	SupersonicTimeS     *float64
+	SpinRpm             *float64
 }
 
 // Target draws one target's overlay on the photograph and returns a new image.
@@ -111,7 +120,7 @@ func Target(photo image.Image, place model.ShotPlace, t model.Target, entry mode
 	}
 	drawMarks(img, place, t, st, opts.Numbers, ordinalOf(place, t))
 	if opts.Card {
-		drawCards(img, t, st, ss, cfg)
+		drawCards(img, t, st, ss, cfg, opts.Chrono)
 	}
 	if opts.Footer {
 		drawText(img, 10, img.Bounds().Dy()-8, "logbook · "+entry.Date, mutedColor)
@@ -229,15 +238,56 @@ func measureTTF(text string, px int) int {
 	return font.MeasureString(face, text).Ceil()
 }
 
+// overlaySelection resolves the row ids one overlay card shows: the target's own override from
+// logbook.json when it has one, otherwise the config.json default.
+func OverlaySelection(t model.Target, cfg *config.Config, which string) []string {
+	if t.Overlay != nil {
+		if ids, ok := t.Overlay[which]; ok {
+			return ids
+		}
+	}
+	if cfg != nil {
+		if which == "group" {
+			return cfg.Overlay.Group
+		}
+		return cfg.Overlay.Chrono
+	}
+	return nil
+}
+
+// overlayShown says whether a target's overlay card is shown; an older record without the map shows
+// both cards.
+func overlayShown(t model.Target, which string) bool {
+	if t.OverlayShow != nil {
+		if v, ok := t.OverlayShow[which]; ok {
+			return v
+		}
+	}
+	return true
+}
+
+func idSet(ids []string) map[string]bool {
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out
+}
+
 // drawCards paints a target's two blocks, each where the user put it; the chronograph card stacks
 // under the group card until it is dragged somewhere else.
-func drawCards(img *image.RGBA, t model.Target, st groupmath.Stats, ss groupmath.Session, cfg *config.Config) {
-	gh := drawGroupCard(img, t, st, ss, cfg)
+func drawCards(img *image.RGBA, t model.Target, st groupmath.Stats, ss groupmath.Session, cfg *config.Config, extra ChronoExtra) {
+	gh := 0.0
+	if overlayShown(t, "group") {
+		gh = drawGroupCard(img, t, GroupRowsFor(cfg, st, OverlaySelection(t, cfg, "group")))
+	}
 	cy := t.PanelChrono.Y
 	if cy == 0 && t.PanelChrono.X == 0 {
 		cy = t.Panel.Y + (gh+8)/float64(img.Bounds().Dy())
 	}
-	drawChronoCard(img, t, ss, cfg, t.PanelChrono.X, cy)
+	if overlayShown(t, "chrono") {
+		drawChronoCard(img, t, ChronoRowsFor(cfg, ss, OverlaySelection(t, cfg, "chrono"), extra), t.PanelChrono.X, cy)
+	}
 }
 
 // Card geometry, as fractions of the card's width. The page draws its card with the same numbers,
@@ -255,11 +305,37 @@ func cardHeight(w float64, rows int) float64 {
 	return 2*pad + cardTitleFrac*w*1.3 + float64(rows)*cardStepFrac*w
 }
 
+// drawCardRows paints a card's rows. The value column starts after the widest label (but never
+// before the usual 30%/32% split), so long labels like supersonic→transonic do not run into their
+// value.
+func drawCardRows(img *image.RGBA, r image.Rectangle, w float64, rows [][2]string, baseFrac float64) {
+	pad := cardPadFrac * w
+	fontPx := int(cardRowFrac * w)
+	maxLabel := 0
+	for _, row := range rows {
+		if mw := measureTTF(row[0], fontPx); mw > maxLabel {
+			maxLabel = mw
+		}
+	}
+	valueOffset := baseFrac
+	if len(rows) > 0 {
+		if needed := (float64(maxLabel) + pad*1.2) / w; needed > valueOffset {
+			valueOffset = math.Min(0.62, needed)
+		}
+	}
+	startY := r.Min.Y + int(pad+cardTitleFrac*w*1.3)
+	for i, row := range rows {
+		yy := startY + int(float64(i)*cardStepFrac*w)
+		drawTTF(img, r.Min.X+int(pad), yy, row[0], fontPx, mutedColor, false)
+		drawTTF(img, r.Min.X+int(pad+valueOffset*w), yy, row[1], fontPx, textColor, false)
+	}
+}
+
 // drawGroupCard paints the group box at the target's stored placement, and returns its height in px.
-func drawGroupCard(img *image.RGBA, t model.Target, st groupmath.Stats, ss groupmath.Session, cfg *config.Config) float64 {
+func drawGroupCard(img *image.RGBA, t model.Target, rows [][2]string) float64 {
 	b := img.Bounds()
 	w := math.Max(230, float64(b.Dx())*0.30)
-	h := cardHeight(w, 5)
+	h := cardHeight(w, len(rows))
 	x := t.Panel.X * float64(b.Dx())
 	y := t.Panel.Y * float64(b.Dy())
 	// the position is the user's: no clamping to the frame, or the card lands somewhere else
@@ -275,21 +351,15 @@ func drawGroupCard(img *image.RGBA, t model.Target, st groupmath.Stats, ss group
 
 	pad := cardPadFrac * w
 	drawTTF(img, r.Min.X+int(pad), r.Min.Y+int(pad), t.Label, int(cardTitleFrac*w), textColor, true)
-	rows := GroupRows(cfg, st)
-	startY := r.Min.Y + int(pad+cardTitleFrac*w*1.3)
-	for i, row := range rows {
-		yy := startY + int(float64(i)*cardStepFrac*w)
-		drawTTF(img, r.Min.X+int(pad), yy, row[0], int(cardRowFrac*w), mutedColor, false)
-		drawTTF(img, r.Min.X+int(pad+0.30*w), yy, row[1], int(cardRowFrac*w), textColor, false)
-	}
+	drawCardRows(img, r, w, rows, 0.30)
 	return h
 }
 
 // drawChronoCard paints the chronograph block at its own placement.
-func drawChronoCard(img *image.RGBA, t model.Target, ss groupmath.Session, cfg *config.Config, fx, fy float64) {
+func drawChronoCard(img *image.RGBA, t model.Target, rows [][2]string, fx, fy float64) {
 	b := img.Bounds()
 	w := math.Max(230, float64(b.Dx())*0.30)
-	h := cardHeight(w, 5)
+	h := cardHeight(w, len(rows))
 	x, y := fx*float64(b.Dx()), fy*float64(b.Dy())
 	if x < 0 {
 		x = 0
@@ -303,36 +373,122 @@ func drawChronoCard(img *image.RGBA, t model.Target, ss groupmath.Session, cfg *
 
 	pad := cardPadFrac * w
 	drawTTF(img, r.Min.X+int(pad), r.Min.Y+int(pad), "Chronograph", int(cardTitleFrac*w), textColor, true)
-	rows := ChronoRows(cfg, ss)
-	startY := r.Min.Y + int(pad+cardTitleFrac*w*1.3)
-	for i, row := range rows {
-		yy := startY + int(float64(i)*cardStepFrac*w)
-		drawTTF(img, r.Min.X+int(pad), yy, row[0], int(cardRowFrac*w), mutedColor, false)
-		drawTTF(img, r.Min.X+int(pad+0.32*w), yy, row[1], int(cardRowFrac*w), textColor, false)
-	}
+	drawCardRows(img, r, w, rows, 0.32)
 }
 
-// GroupRows is the statistics card's content: the exported picture, the page and the report all
-// show these lines, so the three cannot drift apart.
+// GroupRows is the statistics card's full content in canonical order.
 func GroupRows(cfg *config.Config, st groupmath.Stats) [][2]string {
-	return [][2]string{
-		{"Group", fmt.Sprintf("%s (%s)", val(cfg, "length", st.ESmm), angle(cfg, st.GroupMoa, st.GroupMil))},
-		{"W / H", fmt.Sprintf("%s / %s", valNoUnit(cfg, "length", st.Wmm), val(cfg, "length", st.Hmm))},
-		{"MR", val(cfg, "length", st.MRmm)},
-		{"POI", fmt.Sprintf("%s / %s", valNoUnit(cfg, "length", st.POIX), val(cfg, "length", st.POIY))},
-		{"CEP", val(cfg, "length", st.CEPmm)},
-	}
+	return GroupRowsFor(cfg, st, []string{"holes", "es", "wh", "mr", "poi", "atz", "cep"})
 }
 
-// ChronoRows is the chronograph card's content, in the same order as the card.
-func ChronoRows(cfg *config.Config, ss groupmath.Session) [][2]string {
-	return [][2]string{
-		{"shots", fmt.Sprintf("%d", ss.Count)},
-		{"average", valOrDash(cfg, "velocity", ss.Average)},
-		{"SD (n−1)", valOrDash(cfg, "velocity", ss.SD)},
-		{"SD (n)", valOrDash(cfg, "velocity", ss.SDPop)},
-		{"spread", valOrDash(cfg, "velocity", ss.Spread)},
+// GroupRowsFor selects the group card's rows by id, in canonical display order. Unknown ids are
+// ignored; an empty selection gives an empty card body.
+func GroupRowsFor(cfg *config.Config, st groupmath.Stats, ids []string) [][2]string {
+	selected := idSet(ids)
+	defs := []struct {
+		id, label string
+		value     func() string
+	}{
+		{"holes", "shots", func() string { return fmt.Sprintf("%d", st.Count) }},
+		{"es", "ES", func() string {
+			return fmt.Sprintf("%s (%s)", val(cfg, "length", st.ESmm), angle(cfg, st.GroupMoa, st.GroupMil))
+		}},
+		{"wh", "W / H", func() string {
+			return fmt.Sprintf("%s / %s", valNoUnit(cfg, "length", st.Wmm), val(cfg, "length", st.Hmm))
+		}},
+		{"mr", "MR", func() string { return val(cfg, "length", st.MRmm) }},
+		{"poi", "POI", func() string {
+			return fmt.Sprintf("%s / %s", valNoUnit(cfg, "length", st.POIX), val(cfg, "length", st.POIY))
+		}},
+		{"atz", "ATZ", func() string { return atzValue(cfg, st) }},
+		{"cep", "CEP", func() string { return val(cfg, "length", st.CEPmm) }},
 	}
+	out := make([][2]string, 0, len(ids))
+	for _, d := range defs {
+		if selected[d.id] {
+			out = append(out, [2]string{d.label, d.value()})
+		}
+	}
+	return out
+}
+
+// ChronoRows is the chronograph card's full content in canonical order.
+func ChronoRows(cfg *config.Config, ss groupmath.Session) [][2]string {
+	return ChronoRowsFor(cfg, ss, []string{"shots", "average", "sd", "sdPop", "spread", "tof", "supersonic", "spin"})
+}
+
+// ChronoRowsFor selects the chronograph card's rows by id, in canonical display order.
+func ChronoRowsFor(cfg *config.Config, ss groupmath.Session, ids []string, extras ...ChronoExtra) [][2]string {
+	selected := idSet(ids)
+	var extra ChronoExtra
+	if len(extras) > 0 {
+		extra = extras[0]
+	}
+	secs := func(v *float64) string {
+		if v == nil {
+			return "—"
+		}
+		return fmt.Sprintf("%.3f s", *v)
+	}
+	defs := []struct {
+		id, label string
+		value     func() string
+	}{
+		{"shots", "shots", func() string { return fmt.Sprintf("%d", ss.Count) }},
+		{"average", "average", func() string { return valOrDash(cfg, "velocity", ss.Average) }},
+		{"sd", "sd (n−1)", func() string { return valOrDash(cfg, "velocity", ss.SD) }},
+		{"sdPop", "sd (n)", func() string { return valOrDash(cfg, "velocity", ss.SDPop) }},
+		{"spread", "spread", func() string { return valOrDash(cfg, "velocity", ss.Spread) }},
+		{"tof", "tof", func() string { return secs(extra.TimeToTargetS) }},
+		{"supersonic", "s-t-s", func() string {
+			if extra.SupersonicDistanceM == nil {
+				return "—"
+			}
+			out := val(cfg, "distance", *extra.SupersonicDistanceM)
+			if extra.SupersonicTimeS != nil {
+				out += fmt.Sprintf(" (%.3f s)", *extra.SupersonicTimeS)
+			}
+			return out
+		}},
+		{"spin", "spin", func() string {
+			if extra.SpinRpm == nil {
+				return "—"
+			}
+			return fmt.Sprintf("%.0f rpm", math.Round(*extra.SpinRpm))
+		}},
+	}
+	out := make([][2]string, 0, len(ids))
+	for _, d := range defs {
+		if selected[d.id] {
+			out = append(out, [2]string{d.label, d.value()})
+		}
+	}
+	return out
+}
+
+// atzValue is the adjustment-to-zero line the Group card shows: the direction and magnitude in the
+// chosen atz unit.
+func atzValue(cfg *config.Config, st groupmath.Stats) string {
+	u := cfg.UnitFor("atz")
+	var up, right float64
+	switch u.ID {
+	case "mil":
+		up, right = st.ATZUpMil, st.ATZRightMil
+	case "in":
+		up, right = st.ATZUpIn, st.ATZRightIn
+	case "cm":
+		up, right = st.ATZUpCm, st.ATZRightCm
+	default:
+		up, right = st.ATZUpMoa, st.ATZRightMoa
+	}
+	ud, rd := "D", "L"
+	if up > 0 {
+		ud = "U"
+	}
+	if right > 0 {
+		rd = "R"
+	}
+	return fmt.Sprintf("%s %.2f · %s %.2f %s", ud, math.Abs(up), rd, math.Abs(right), u.ID)
 }
 
 func valOrDash(cfg *config.Config, quantity string, v *float64) string {

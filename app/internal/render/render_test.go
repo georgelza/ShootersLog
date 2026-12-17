@@ -139,3 +139,70 @@ func TestExportFileNameNamesThePage(t *testing.T) {
 }
 
 func ptr(v float64) *float64 { return &v }
+
+// The overlay rows follow config.json's selection by default; a target's own logbook.json override
+// replaces that card's list (including an empty list), while the other card keeps its default.
+func TestOverlayRowsSelectionAndTargetOverride(t *testing.T) {
+	cfg := config.Default()
+	st := groupmath.Stats{Count: 3, ESmm: 10, Wmm: 5, Hmm: 6, MRmm: 2, POIX: 1, POIY: -1, CEPmm: 4, GroupMoa: 1, GroupMil: 0.3}
+	rows := GroupRowsFor(cfg, st, []string{"cep", "es"})
+	if len(rows) != 2 || rows[0][0] != "ES" || rows[1][0] != "CEP" {
+		t.Errorf("selected group rows should keep canonical order: %v", rows)
+	}
+	ss := groupmath.Session{Count: 3}
+	ss.Average, ss.SD, ss.SDPop, ss.Spread = ptr(800), ptr(2), ptr(1.6), ptr(4)
+	tgt := model.Target{}
+	if rows := ChronoRowsFor(cfg, ss, OverlaySelection(tgt, cfg, "chrono")); len(rows) != 5 || rows[0][0] != "shots" {
+		t.Errorf("default chrono rows = %v", rows)
+	}
+	// config default changed for the group only
+	cfg.Overlay.Group = []string{"mr"}
+	if rows := GroupRowsFor(cfg, st, OverlaySelection(tgt, cfg, "group")); len(rows) != 1 || rows[0][0] != "MR" {
+		t.Errorf("config group selection = %v", rows)
+	}
+	// target override replaces one card; the other still follows config
+	tgt.Overlay = map[string][]string{"chrono": {"average", "sd"}}
+	if rows := ChronoRowsFor(cfg, ss, OverlaySelection(tgt, cfg, "chrono")); len(rows) != 2 || rows[0][0] != "average" || rows[1][0] != "sd (n−1)" {
+		t.Errorf("target chrono override = %v", rows)
+	}
+	if rows := GroupRowsFor(cfg, st, OverlaySelection(tgt, cfg, "group")); len(rows) != 1 {
+		t.Errorf("group should still follow config: %v", rows)
+	}
+	// an explicit empty override shows no rows, not the default
+	tgt.Overlay = map[string][]string{"group": {}}
+	if rows := GroupRowsFor(cfg, st, OverlaySelection(tgt, cfg, "group")); len(rows) != 0 {
+		t.Errorf("empty target group override = %v", rows)
+	}
+}
+
+// The Group card lists ATZ, holes and the chronograph card lists the flight averages, and a target
+// can hide one overlay box without hiding the other.
+func TestOverlayAtzAndFlightRowsAndVisibility(t *testing.T) {
+	cfg := config.Default()
+	st := groupmath.Stats{Count: 4, ESmm: 10, Wmm: 5, Hmm: 6, MRmm: 2, POIX: 1, POIY: -1, CEPmm: 4,
+		ATZUpMoa: 1.25, ATZRightMoa: -2.5}
+	rows := GroupRowsFor(cfg, st, []string{"atz", "holes"})
+	if len(rows) != 2 || rows[0][0] != "shots" || rows[1][0] != "ATZ" {
+		t.Fatalf("group rows = %v", rows)
+	}
+	if !strings.Contains(rows[1][1], "1.25") || !strings.Contains(rows[1][1], "L 2.50 moa") {
+		t.Errorf("ATZ value = %q", rows[1][1])
+	}
+	ss := groupmath.Session{Count: 3}
+	tt, supD, supT, rpm := 0.123, 650.0, 0.9, 238434.0
+	extra := ChronoExtra{TimeToTargetS: &tt, SupersonicDistanceM: &supD, SupersonicTimeS: &supT, SpinRpm: &rpm}
+	rows = ChronoRowsFor(cfg, ss, []string{"spin", "tof", "supersonic"}, extra)
+	if len(rows) != 3 || rows[0][0] != "tof" || rows[1][0] != "s-t-s" || rows[2][0] != "spin" {
+		t.Fatalf("chrono flight rows = %v", rows)
+	}
+	if rows[0][1] != "0.123 s" || !strings.Contains(rows[2][1], "238434 rpm") {
+		t.Errorf("chrono flight values = %v", rows)
+	}
+	tgt := model.Target{OverlayShow: map[string]bool{"chrono": false}}
+	if !overlayShown(tgt, "group") || overlayShown(tgt, "chrono") {
+		t.Errorf("visibility = group %v chrono %v", overlayShown(tgt, "group"), overlayShown(tgt, "chrono"))
+	}
+	if !overlayShown(model.Target{}, "group") || !overlayShown(model.Target{}, "chrono") {
+		t.Error("an older target without overlayShow should show both boxes")
+	}
+}

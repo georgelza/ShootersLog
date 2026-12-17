@@ -3093,6 +3093,36 @@ Specifically: bullet lot moved directly above powder make; powder lot moved abov
 make; `charge` was renamed **powder charge** (also in the report load table); and case headspace and ogive swapped
 order. Field keys on disk are unchanged.
 
+#### 16.4.48 Propellant library, powder fill %, spin and supersonic flight
+
+**Propellant library as a powder picker.** `apps.chambersim` is a locator, not a running program: Shooterslog walks
+up its path for `data/propellants/*.json` (fallback: `../data/propellants` beside the logbook) and `GET /api/propellants`
+returns the records (`mname`, `pname`, `pcd`, `pc`, `Qex`, `Ba`, `k`, …). The Load card's **powder make** and
+**powder model** are dropdowns when the library is found (make filters models; a stored value not in the library
+stays selectable; **Custom…** restores free text). Picking a model snapshots the record into `load.powder` with
+`source: "ChamberSim library"`; no ChamberSim process is started and no network is used. A `.csrload`'s
+`<propellant>` block is now read in full too (`pcd`, `pc`, `Qex`, `Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`,
+`tcc`, `tch`) and copied on Load import.
+
+**Powder fill % above load source** `LoadRef` has `powderFill` derived in the page, not stored:
+`powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; the available volume is the user's brass case volume
+(`load.caseVolume_ml`) less the bullet volume seated inside the case; `fill % = powder volume / available × 100`.
+Seating depth is `caseLength_mm + bulletLength_mm − coal_mm` (fallback `seatingDepth_mm`/`gdepth`); the seated
+bullet volume accounts for a boat-tail frustum or hollow-base cavity, the full-diameter shank, and — when the
+ogive comparator reading (`headspace_mm`, CBTO) locates where the ogive begins — any tangent-ogive nose that reaches
+into the case. >100% shows `… mL over` with **Compressed** to the right, otherwise `… mL free`; without bullet geometry it says
+`(case volume only)`. Hovering shows the inputs (`powder … mL of … mL available (case … − bullet …, seated … mm …)`,
+including whether the ogive was reached).
+
+**Per-shot hover card and Chronograph card.** Alongside energy, power factor and speed at target, the hover card
+shows `time to target` (drag-integrated over the page's distance with a G7/G1 BC, constant speed without),
+`supersonic→transonic (Mach 1) <distance> (<time>)` (drag integration from the muzzle to the local sound speed; no BC
+gives a note; already subsonic is shown at the muzzle) and muzzle spin `rpm = v × 60 / (twist_mm / 1000)` from
+`twistLength_mm`. The Chronograph card adds the averages of time to target, supersonic distance/time and spin over the
+shots the target uses. Tests cover powder snapshot import (`loadfile`), propellant library discovery/loading
+(`loads_test.go`), flight time, spin and Mach 1 integration (`trajectory_test.go`) and derived shot fields
+(`derive_test.go`).
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

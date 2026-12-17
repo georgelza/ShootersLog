@@ -17,6 +17,9 @@
 //       func TestAirDensityStandardAtmosphere()
 //       func TestSpeedAtTargetG7AndG1Agree()
 //       func TestSpeedAtTargetNeedsBC()
+//       func TestSpinRPM()
+//       func TestFlightToDistanceTime()
+//       func TestFlightToMachOne()
 //
 //   License:
 //       See <project root>/License.md
@@ -81,5 +84,65 @@ func TestSpeedAtTargetNeedsBC(t *testing.T) {
 	}
 	if bc, m := chosenBC(&model.LoadRef{G1BC: fptr(0.5), G7BC: fptr(0.25)}); bc != 0.25 || m != "G7" {
 		t.Errorf("G7 preferred when both present: %v %q", bc, m)
+	}
+}
+
+// Muzzle spin: one turn per twist length, in revolutions per minute.
+func TestSpinRPM(t *testing.T) {
+	const v, twist = 807.5, 203.2 // m/s, mm (1:8 in)
+	want := v * 60 / (twist / 1000)
+	if got := spinRPM(v, twist); math.Abs(got-want) > 1e-6 {
+		t.Errorf("spinRPM = %v, want %v", got, want)
+	}
+	if got := spinRPM(v, 0); got != 0 {
+		t.Errorf("no twist should give no spin: %v", got)
+	}
+	if got := spinRPM(0, twist); got != 0 {
+		t.Errorf("no velocity should give no spin: %v", got)
+	}
+}
+
+// Flight time over distance grows with distance and lags the constant-speed time because drag
+// slows the bullet; without a BC it is not derivable.
+func TestFlightToDistanceTime(t *testing.T) {
+	c := conditionsFor(model.Conditions{})
+	const v, bc = 807.5, 0.442
+	at50, t50 := flightToDistance(v, 50, bc, "G7", c)
+	at100, t100 := flightToDistance(v, 100, bc, "G7", c)
+	if !(t100 > t50 && t50 > 0) {
+		t.Errorf("flight times should grow: 50 m %.4f s, 100 m %.4f s", t50, t100)
+	}
+	if at100 >= at50 || at50 >= v {
+		t.Errorf("retained speeds should fall: 50 m %.1f, 100 m %.1f", at50, at100)
+	}
+	if t100 <= 100/v {
+		t.Errorf("drag flight time %.4f s should exceed the vacuum time %.4f s", t100, 100/v)
+	}
+	if got, secs := flightToDistance(v, 100, 0, "G7", c); got != v || secs != 0 {
+		t.Errorf("no BC should give constant speed and no time: %v %v", got, secs)
+	}
+}
+
+// The supersonic → transonic boundary (Mach 1) is reached some distance from the muzzle, its
+// time growing with that distance; denser air shortens the run.
+func TestFlightToMachOne(t *testing.T) {
+	c := conditionsFor(model.Conditions{})
+	const v, bc = 807.5, 0.442
+	dist, secs, ok := flightToMachOne(v, bc, "G7", c)
+	if !ok || dist <= 100 || secs <= 0.1 {
+		t.Fatalf("supersonic distance = %.1f m, %.3f s, ok=%v", dist, secs, ok)
+	}
+	if dist > 3000 || secs > 5 {
+		t.Errorf("supersonic distance/time out of range: %.1f m, %.3f s", dist, secs)
+	}
+	if d, s, ok := flightToMachOne(300, bc, "G7", c); !ok || d != 0 || s != 0 {
+		t.Errorf("subsonic muzzle should be at the boundary already: %v %v %v", d, s, ok)
+	}
+	if _, _, ok := flightToMachOne(v, 0, "G7", c); ok {
+		t.Error("no BC must not produce a supersonic distance")
+	}
+	dense := conditionsFor(model.Conditions{PressureHpa: fptr(1100.0)})
+	if dDense, _, ok := flightToMachOne(v, bc, "G7", dense); ok && dDense >= dist {
+		t.Errorf("denser air should shorten the supersonic run: %.1f m vs %.1f m", dDense, dist)
 	}
 }

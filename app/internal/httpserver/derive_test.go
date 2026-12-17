@@ -17,6 +17,7 @@
 //       func TestUnlinkedHoleReadsNoShot()
 //       func TestImpactShotNamesTheFileAndShot()
 //       func TestEnergyAndPower()
+//       func TestDeriveSpinSupersonicAndFlightTime()
 //
 //   License:
 //       See <project root>/License.md
@@ -162,5 +163,44 @@ func TestEnergyAndPower(t *testing.T) {
 	// no mass and no file figures: nothing to show
 	if e, pf = energyAndPower(nil, &v, 0); e != nil || pf != nil {
 		t.Errorf("no mass should give nil: %v %v", e, pf)
+	}
+}
+
+// A target with a load's twist, BC and the page's distance derives muzzle spin, the supersonic
+// boundary and flight time; the fallback without a BC still gives constant-speed flight time.
+func TestDeriveSpinSupersonicAndFlightTime(t *testing.T) {
+	v := 807.5
+	doc := &model.Document{}
+	doc.Entry.Places = []model.ShotPlace{{
+		ID: "P-1", DistanceM: 100,
+		Targets: []model.Target{
+			{
+				ID:      "T-1",
+				Load:    &model.LoadRef{G7BC: fptr(0.442), TwistLengthMm: fptr(203.2)},
+				Impacts: []model.Impact{{N: 1, Velocity: &v}},
+			},
+			{
+				ID: "T-2", Load: &model.LoadRef{TwistLengthMm: fptr(203.2)},
+				Impacts: []model.Impact{{N: 1, Velocity: &v}},
+			},
+		},
+	}}
+	got := derive(doc)["P-1"]
+	sv := got["T-1"].Speeds[0]
+	if sv.SpinRpm == nil || math.Abs(*sv.SpinRpm-807.5*60/(203.2/1000)) > 1e-6 {
+		t.Errorf("spin rpm = %v", sv.SpinRpm)
+	}
+	if sv.SupersonicDistanceM == nil || *sv.SupersonicDistanceM <= 0 || sv.SupersonicTimeS == nil || *sv.SupersonicTimeS <= 0 {
+		t.Errorf("supersonic fields = %v / %v", sv.SupersonicDistanceM, sv.SupersonicTimeS)
+	}
+	if sv.TimeToTargetS == nil || *sv.TimeToTargetS <= 100/807.5 {
+		t.Errorf("time to target = %v", sv.TimeToTargetS)
+	}
+	fallback := got["T-2"].Speeds[0]
+	if fallback.SupersonicDistanceM != nil {
+		t.Errorf("no BC must not give a supersonic distance: %v", fallback.SupersonicDistanceM)
+	}
+	if fallback.TimeToTargetS == nil || math.Abs(*fallback.TimeToTargetS-100/807.5) > 1e-9 {
+		t.Errorf("constant-speed time to target = %v", fallback.TimeToTargetS)
 	}
 }

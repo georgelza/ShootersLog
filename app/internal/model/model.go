@@ -103,6 +103,32 @@ type Label struct {
 	Colour string    `json:"colour,omitempty"`
 }
 
+// PowderData is a propellant record snapshotted from a ChamberSim .csrload propellant block or
+// from ChamberSim's data/propellants library. The JSON keys are the library's own (pcd = bulk
+// density kg/m³, pc = material density, Qex = energy content kJ/kg, ...).
+type PowderData struct {
+	MName               string   `json:"mname,omitempty"`
+	PName               string   `json:"pname,omitempty"`
+	BulkDensityKgM3     *float64 `json:"pcd,omitempty"`
+	MaterialDensityKgM3 *float64 `json:"pc,omitempty"`
+	EnergyKJkg          *float64 `json:"Qex,omitempty"`
+	Ba                  *float64 `json:"Ba,omitempty"`
+	K                   *float64 `json:"k,omitempty"`
+	A0                  *float64 `json:"a0,omitempty"`
+	A1                  *float64 `json:"a1,omitempty"`
+	Z1                  *float64 `json:"z1,omitempty"`
+	Z2                  *float64 `json:"z2,omitempty"`
+	Eta                 *float64 `json:"eta,omitempty"`
+	Pt                  *float64 `json:"pt,omitempty"`
+	Tcc                 *float64 `json:"tcc,omitempty"`
+	Tch                 *float64 `json:"tch,omitempty"`
+	Qlty                *float64 `json:"Qlty,omitempty"`
+	CDate               string   `json:"cdate,omitempty"`
+	Origin              string   `json:"origin,omitempty"`
+	Descr               string   `json:"descr,omitempty"`
+	Source              string   `json:"source,omitempty"` // where this snapshot came from
+}
+
 // LoadRef is a pointer to a load that lives somewhere else — or nowhere.
 type LoadRef struct {
 	Source      string `json:"source"` // chambersim | grt | quickload | manual | other | ""
@@ -114,10 +140,11 @@ type LoadRef struct {
 	// Propellant is the powder as a load file wrote it ("Vihtavuori N555"); the card edits
 	// PowderMake and PowderModel separately, like bullet make/model. An old record that only has
 	// Propellant still reads as a powder name.
-	Propellant  string   `json:"propellant,omitempty"`
-	PowderMake  string   `json:"powderMake,omitempty"`
-	PowderModel string   `json:"powderModel,omitempty"`
-	COALMm      *float64 `json:"coal_mm,omitempty"`
+	Propellant  string      `json:"propellant,omitempty"`
+	PowderMake  string      `json:"powderMake,omitempty"`
+	PowderModel string      `json:"powderModel,omitempty"`
+	Powder      *PowderData `json:"powder,omitempty"` // library / load-file snapshot (bulk density etc.)
+	COALMm      *float64    `json:"coal_mm,omitempty"`
 	// HeadspaceMm is measured with a headspace comparator, or the same way with an ogive comparator
 	// (the "ogive" reading): whichever comparator was on the case, it is one length.
 	HeadspaceMm         *float64 `json:"headspace_mm,omitempty"`

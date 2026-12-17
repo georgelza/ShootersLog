@@ -33,13 +33,133 @@
 package httpserver
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
+
+	"logbook/internal/model"
 )
+
+// PropellantLibrary is the ChamberSim propellant records found on disk (data/propellants/*.json),
+// read directly — the ChamberSim app does not need to be running. Source is the directory found.
+type PropellantLibrary struct {
+	Source      string             `json:"source"`
+	Propellants []model.PowderData `json:"propellants"`
+}
+
+// hasPropellantJSON says whether dir holds at least one *.json propellant file.
+func hasPropellantJSON(dir string) bool {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range ents {
+		if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".json") {
+			return true
+		}
+	}
+	return false
+}
+
+// propellantsDir locates ChamberSim's data/propellants folder. The configured ChamberSim command
+// (apps.chambersim) points at the app or binary; walking up its ancestors finds data/propellants
+// in the project layout. A folder beside the logbook (../data/propellants) is the fallback.
+func (s *Server) propellantsDir() string {
+	var starts []string
+	if s.Config != nil {
+		for _, tok := range splitCommand(s.Config.Apps.ChamberSim) {
+			if tok == "" || strings.HasPrefix(tok, "-") {
+				continue
+			}
+			switch tok {
+			case "open", "start", "rundll32", "explorer", "xdg-open":
+				continue
+			}
+			if strings.Contains(tok, "{load}") {
+				continue
+			}
+			p := expandPath(tok, s.Store.Root)
+			if _, err := os.Stat(p); err == nil {
+				starts = append(starts, p)
+			}
+		}
+	}
+	starts = append(starts, filepath.Join(s.Store.Root, "..", "data", "propellants"))
+	for _, start := range starts {
+		dir := start
+		if info, err := os.Stat(dir); err == nil && !info.IsDir() {
+			dir = filepath.Dir(dir)
+		}
+		if hasPropellantJSON(dir) {
+			return dir
+		}
+		for i := 0; i < 8; i++ {
+			for _, sub := range []string{
+				filepath.Join(dir, "data", "propellants"),
+				filepath.Join(dir, "propellants"),
+				filepath.Join(dir, "Contents", "Resources", "data", "propellants"),
+				filepath.Join(dir, "resources", "data", "propellants"),
+			} {
+				if hasPropellantJSON(sub) {
+					return sub
+				}
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return ""
+}
+
+// loadPropellantLibrary reads every propellant record from the library folder.
+func loadPropellantLibrary(dir string) []model.PowderData {
+	out := []model.PowderData{}
+	if dir == "" {
+		return out
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return out
+	}
+	for _, e := range ents {
+		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".json") {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		var arr []model.PowderData
+		if err := json.Unmarshal(b, &arr); err != nil {
+			var wrapped struct {
+				Propellants []model.PowderData `json:"propellants"`
+			}
+			if json.Unmarshal(b, &wrapped) == nil {
+				arr = wrapped.Propellants
+			}
+		}
+		for i := range arr {
+			if arr[i].Source == "" {
+				arr[i].Source = "ChamberSim library"
+			}
+			out = append(out, arr[i])
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a := strings.ToLower(out[i].MName + " " + out[i].PName)
+		b := strings.ToLower(out[j].MName + " " + out[j].PName)
+		return a < b
+	})
+	return out
+}
 
 // LoadEntry is one load file the picker offers.
 type LoadEntry struct {

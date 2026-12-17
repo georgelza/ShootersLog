@@ -267,7 +267,7 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | bullet G1/G7 BC | G1 and G7 ballistic coefficients, two equal boxes either side of a `/` (label `bullet G1/G7 BC`), with a clickable **(i)** hint explaining BC and the G1/G7 models | `load.g1BC` / `load.g7BC` |
 | bullet length | projectile overall length (a length with its unit picker) | `load.bulletLength_mm` |
 | bullet lot | projectile lot number, listed right above powder make | `load.bulletLot` |
-| powder make / model | propellant make and model (an older `propellant` string is split into the two) | `load.powderMake` / `powderModel` |
+| powder make / model | propellant make and model. When ChamberSim's `data/propellants/*.json` library can be found from `apps.chambersim` (or `../data/propellants` beside the logbook), these are dropdowns of its makes and models; picking one snapshots the powder record (`pcd` bulk density, `pc`, `Qex`, burn parameters, source) into `load.powder`. Custom… and an older `propellant` string still work | `load.powderMake` / `powderModel` / `powder` |
 | powder charge | charge weight (gr / g) | `load.charge_gr` |
 | powder lot | propellant lot or serial, listed above COAL | `load.powderLot` |
 | COAL | cartridge overall length, with a clickable **(i)** hint on COAL, feeding, pressure and load data | `load.coal_mm` |
@@ -281,6 +281,7 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | primer make / model | primer make and model | `load.primerMake` / `primerModel` |
 | primer lot | primer lot | `load.primerLot` |
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
+| powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% shows the amount over and **Compressed** to the right; hover the value for the inputs | derived (not stored) |
 | file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
@@ -293,7 +294,17 @@ and also keeps a few details the card does not show: case length (`caselen`), se
 barrel length (`xe`), twist length (`twistlen`), bullet tail height/diameters/type (`gtailh`,
 `gTailDiaA`, `gTailDiaB`, `gTailType`), UBCS code, material and the bullet/powder lot ids (`lotid`),
 stored as `caseLength_mm`, `seatingDepth_mm`, `barrelLength_mm`, `twistLength_mm`, `bulletTail_mm`,
-`bulletTailDiaA_mm`, `bulletTailDiaB_mm`, `bulletTailType`, `bulletUBCS`, `bulletMaterial`.
+`bulletTailDiaA_mm`, `bulletTailDiaB_mm`, `bulletTailType`, `bulletUBCS`, `bulletMaterial`. It also reads the
+`<propellant>` block beside make/model/lot — `pcd` (bulk density, kg/m³), `pc` (material density), `Qex`
+(energy content, kJ/kg) and the burn parameters (`Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`, `tcc`, `tch`) —
+and snapshots them into `load.powder` (`mname`, `pname`, `pcd`, `pc`, `Qex`, …, `source: "load file"`).
+
+The **ChamberSim propellant library** is read straight from `data/propellants/*.json` — the ChamberSim
+application does not need to be running. `apps.chambersim` is used only as a locator: Shooterslog walks up
+its path for a folder holding `data/propellants/*.json` (and also checks `../data/propellants` beside the
+logbook). The `/api/propellants` endpoint returns the records; picking a powder from the dropdown imports
+its record with `source: "ChamberSim library"` into `load.powder`. Because the snapshot is stored on the
+load, later edits to ChamberSim's library do not change an old entry.
 
 **Each target may show its load in units of its own.** The unit picker beside a load value normally
 follows the settings (`Preferences ▸ Units`); changing it here is saved **for that target only**, in the
@@ -401,11 +412,12 @@ Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity
   and velocity go; click it again to read the target's range once more.
 - **time** and **velocity** are editable. Typing one stores it on that hole (and the hole stops reading
   the session — the number is yours now).
-- **Hover a shot record** to see a small card with the shot line and **three lines** below it:
-  **energy**, **power factor** and **speed at target** — each in the unit chosen for that quantity
-  (energy in J or ft·lb, velocity in fps or m/s, …). Energy and power factor are the values the
-  chronograph file itself carries when it has them (Garmin CSV/XLSX), otherwise calculated from the
-  velocity and the target's bullet mass: `energy = ½·m·v²` (mass converted grains → kg), and
+- **Hover a shot record** to see a small card with the shot line and the per-shot derivatives below it:
+  **energy**, **power factor**, **speed at target**, **time to target**, **supersonic→transonic** and
+  **spin** — each in the unit chosen for that quantity (energy in J or ft·lb, velocity in fps or m/s,
+  distance in m/yd/ft, …). Energy and power factor are the values the chronograph file itself carries
+  when it has them (Garmin CSV/XLSX), otherwise calculated from the velocity and the target's bullet
+  mass: `energy = ½·m·v²` (mass converted grains → kg), and
   `power factor = bullet mass (gr) × velocity (fps) / 1000`. A value with no bullet mass and no file
   value shows `—`. The table itself keeps its compact columns.
 - **Speed at target** is the retained velocity at the target page's distance, calculated from the
@@ -415,6 +427,15 @@ Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity
   integrates the standard G7/G1 Mach-CD drag function as a point-mass over the distance; the drop,
   crosswind and inclination do not change the speed at these ranges. Without a G1/G7 BC the card shows
   `at target — (needs G1 or G7 BC)`.
+- **Time to target** is the flight time over the target page's distance from the shot's muzzle velocity:
+  the same drag integration when a G7/G1 BC is present, otherwise `distance / muzzle velocity` at
+  constant speed. It shows `time to target — (needs a page distance)` when the page has no distance.
+- **Supersonic→transonic** is where and when the bullet's speed drops to the local speed of sound
+  (Mach 1) from the muzzle, integrating the G7/G1 drag function through the day's air; shown as
+  `supersonic→transonic (Mach 1) <distance> (<time>)`. Without a BC it shows `— (needs G1 or G7 BC)`;
+  a muzzle velocity already at or below Mach 1 is noted as at the muzzle.
+- **Spin** is muzzle rotation in rpm: `velocity (m/s) × 60 / (twist length (mm) / 1000)` from the load's
+  barrel twist (`twistLength_mm`, copied from the rifle or the load file).
 - **Drag a row from Mapping onto a row** to make that hole read that shot. **One shot, one hole**: a shot
   already read by another hole is refused with the message *"shot 6 already belongs to hole 1 — unlink it
   in the shot table first"*.
@@ -435,6 +456,9 @@ Empty when the target has no session.
 | `SD (n−1)` | sample standard deviation: `√( Σ(vᵢ − average)² / (n − 1) )` — the usual "SD" of a chronograph, shown only when `n ≥ 2` |
 | `SD (n)` | population standard deviation: `√( Σ(vᵢ − average)² / n )` — the same spread treated as the whole population, shown only when `n ≥ 2` |
 | `spread` | extreme spread: `max(vᵢ) − min(vᵢ)` |
+| `time to target` | average of the shots' flight times over the target page's distance |
+| `supersonic→transonic` | average distance to Mach 1 and average time to reach it (`—` without a BC) |
+| `spin` | average muzzle spin in rpm |
 
 The speeds are stored in m/s and displayed in the chosen velocity unit (`Preferences ▸ Units`); the
 statistics are computed on the m/s values, so the unit only changes how they are shown. The report's

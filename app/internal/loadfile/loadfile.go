@@ -35,6 +35,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"logbook/internal/model"
 )
 
 const (
@@ -47,35 +49,36 @@ const (
 // Info is what a load file told us. The names on the left are the logbook's; the names in the
 // comments are the ones the file actually uses, taken from a real `.csrload`.
 type Info struct {
-	Source         string   `json:"source"` // "chambersim" | "grt"
-	Path           string   `json:"path"`
-	Title          string   `json:"title,omitempty"`
-	Caliber        string   `json:"caliber,omitempty"`           // CaliberName
-	GunName        string   `json:"gunName,omitempty"`           // GunName
-	BulletMake     string   `json:"bulletMake,omitempty"`        // projectile/mname
-	BulletType     string   `json:"bulletModel,omitempty"`       // projectile/pname
-	BulletMass     *float64 `json:"projectileMass_gr,omitempty"` // caliber/ps (grains) or projectile/mp (grams)
-	Propellant     string   `json:"propellant,omitempty"`        // propellant/mname + pname
-	Charge         *float64 `json:"charge_gr,omitempty"`         // propellant/mc (grams)
-	Diameter       *float64 `json:"bulletDiameter_mm,omitempty"` // caliber/Dz or projectile/Dbul
-	COALMm         *float64 `json:"coal_mm,omitempty"`           // caliber/oal
-	CaseVolumeMl   *float64 `json:"caseVolume_ml,omitempty"`     // caliber/casevol (cm3)
-	CaseLengthMm   *float64 `json:"caseLength_mm,omitempty"`     // caliber/caselen (mm)
-	BarrelLengthMm *float64 `json:"barrelLength_mm,omitempty"`   // gun/xe (mm)
-	TwistLengthMm  *float64 `json:"twistLength_mm,omitempty"`    // gun/twistlen (mm)
-	SeatingDepthMm *float64 `json:"seatingDepth_mm,omitempty"`   // projectile/gdepth (mm)
-	BulletLengthMm *float64 `json:"bulletLength_mm,omitempty"`   // projectile/glen (mm)
-	G1BC           *float64 `json:"g1BC,omitempty"`              // projectile/g1bc
-	G7BC           *float64 `json:"g7BC,omitempty"`              // projectile/g7bc
-	BulletTailMm   *float64 `json:"bulletTail_mm,omitempty"`     // projectile/gtailh (mm)
-	TailDiaAMm     *float64 `json:"bulletTailDiaA_mm,omitempty"` // projectile/gTailDiaA (mm)
-	TailDiaBMm     *float64 `json:"bulletTailDiaB_mm,omitempty"` // projectile/gTailDiaB (mm)
-	TailType       *float64 `json:"bulletTailType,omitempty"`    // projectile/gTailType
-	BulletUBCS     string   `json:"bulletUBCS,omitempty"`        // projectile/gUBCS
-	BulletMaterial string   `json:"bulletMaterial,omitempty"`    // projectile/gmaterial
-	BulletLot      string   `json:"bulletLot,omitempty"`         // projectile/lotid
-	PowderLot      string   `json:"powderLot,omitempty"`         // propellant/lotid
-	Fields         int      `json:"fields"`                      // how many inputs the file carried
+	Source         string            `json:"source"` // "chambersim" | "grt"
+	Path           string            `json:"path"`
+	Title          string            `json:"title,omitempty"`
+	Caliber        string            `json:"caliber,omitempty"`           // CaliberName
+	GunName        string            `json:"gunName,omitempty"`           // GunName
+	BulletMake     string            `json:"bulletMake,omitempty"`        // projectile/mname
+	BulletType     string            `json:"bulletModel,omitempty"`       // projectile/pname
+	BulletMass     *float64          `json:"projectileMass_gr,omitempty"` // caliber/ps (grains) or projectile/mp (grams)
+	Propellant     string            `json:"propellant,omitempty"`        // propellant/mname + pname
+	Charge         *float64          `json:"charge_gr,omitempty"`         // propellant/mc (grams)
+	Diameter       *float64          `json:"bulletDiameter_mm,omitempty"` // caliber/Dz or projectile/Dbul
+	COALMm         *float64          `json:"coal_mm,omitempty"`           // caliber/oal
+	CaseVolumeMl   *float64          `json:"caseVolume_ml,omitempty"`     // caliber/casevol (cm3)
+	CaseLengthMm   *float64          `json:"caseLength_mm,omitempty"`     // caliber/caselen (mm)
+	BarrelLengthMm *float64          `json:"barrelLength_mm,omitempty"`   // gun/xe (mm)
+	TwistLengthMm  *float64          `json:"twistLength_mm,omitempty"`    // gun/twistlen (mm)
+	SeatingDepthMm *float64          `json:"seatingDepth_mm,omitempty"`   // projectile/gdepth (mm)
+	BulletLengthMm *float64          `json:"bulletLength_mm,omitempty"`   // projectile/glen (mm)
+	G1BC           *float64          `json:"g1BC,omitempty"`              // projectile/g1bc
+	G7BC           *float64          `json:"g7BC,omitempty"`              // projectile/g7bc
+	BulletTailMm   *float64          `json:"bulletTail_mm,omitempty"`     // projectile/gtailh (mm)
+	TailDiaAMm     *float64          `json:"bulletTailDiaA_mm,omitempty"` // projectile/gTailDiaA (mm)
+	TailDiaBMm     *float64          `json:"bulletTailDiaB_mm,omitempty"` // projectile/gTailDiaB (mm)
+	TailType       *float64          `json:"bulletTailType,omitempty"`    // projectile/gTailType
+	BulletUBCS     string            `json:"bulletUBCS,omitempty"`        // projectile/gUBCS
+	BulletMaterial string            `json:"bulletMaterial,omitempty"`    // projectile/gmaterial
+	BulletLot      string            `json:"bulletLot,omitempty"`         // projectile/lotid
+	PowderLot      string            `json:"powderLot,omitempty"`         // propellant/lotid
+	Powder         *model.PowderData `json:"powder,omitempty"`            // propellant block snapshot (pcd, pc, Qex, ...)
+	Fields         int               `json:"fields"`                      // how many inputs the file carried
 }
 
 const grainsPerGram = 15.4323584
@@ -140,6 +143,9 @@ func Read(path string) (*Info, error) {
 	}
 	walk(root, nil)
 	info.Fields = fields
+	if info.Powder != nil {
+		info.Powder.Source = "load file"
+	}
 	return info, nil
 }
 
@@ -290,14 +296,28 @@ func applyField(info *Info, path []string, name, value string) {
 		}
 	case "mname":
 		switch {
-		case in("propellant") && info.Propellant == "":
-			info.Propellant = text
+		case in("propellant"):
+			if info.Powder == nil {
+				info.Powder = &model.PowderData{}
+			}
+			if info.Powder.MName == "" {
+				info.Powder.MName = text
+			}
+			if info.Propellant == "" {
+				info.Propellant = text
+			}
 		case in("projectile") && info.BulletMake == "":
 			info.BulletMake = text
 		}
 	case "pname":
 		switch {
 		case in("propellant"):
+			if info.Powder == nil {
+				info.Powder = &model.PowderData{}
+			}
+			if info.Powder.PName == "" {
+				info.Powder.PName = text
+			}
 			if info.Propellant == "" {
 				info.Propellant = text
 			} else if !strings.Contains(info.Propellant, text) {
@@ -305,6 +325,48 @@ func applyField(info *Info, path []string, name, value string) {
 			}
 		case in("projectile") && info.BulletType == "":
 			info.BulletType = text
+		}
+	case "pcd", "pc", "qex", "ba", "k", "a0", "a1", "z1", "z2", "eta", "pt", "tcc", "tch", "qlty":
+		if !in("propellant") {
+			return
+		}
+		v, ok := num()
+		if !ok {
+			return
+		}
+		if info.Powder == nil {
+			info.Powder = &model.PowderData{}
+		}
+		p := info.Powder
+		switch name {
+		case "pcd":
+			p.BulkDensityKgM3 = &v
+		case "pc":
+			p.MaterialDensityKgM3 = &v
+		case "qex":
+			p.EnergyKJkg = &v
+		case "ba":
+			p.Ba = &v
+		case "k":
+			p.K = &v
+		case "a0":
+			p.A0 = &v
+		case "a1":
+			p.A1 = &v
+		case "z1":
+			p.Z1 = &v
+		case "z2":
+			p.Z2 = &v
+		case "eta":
+			p.Eta = &v
+		case "pt":
+			p.Pt = &v
+		case "tcc":
+			p.Tcc = &v
+		case "tch":
+			p.Tch = &v
+		case "qlty":
+			p.Qlty = &v
 		}
 	}
 }

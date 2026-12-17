@@ -122,15 +122,15 @@ func chosenBC(l *model.LoadRef) (float64, string) {
 	return 0, ""
 }
 
-// speedAtTarget integrates the G1/G7 drag function over distanceM metres and returns the retained
-// velocity in m/s. It is the magnitude of velocity (the drop, wind and inclination do not change the
-// drag distance materially at small-arms ranges).
-func speedAtTarget(vMps, distanceM, bc float64, modelName string, c trajConditions) float64 {
+// flightToDistance integrates the G1/G7 drag function over distanceM metres and returns the
+// retained velocity in m/s and the time of flight in seconds. It is the magnitude of velocity
+// (the drop, wind and inclination do not change the drag distance materially at these ranges).
+func flightToDistance(vMps, distanceM, bc float64, modelName string, c trajConditions) (float64, float64) {
 	if distanceM <= 0 || vMps <= 0 || bc <= 0 || modelName == "" {
-		return vMps
+		return vMps, 0
 	}
 	targetFt := distanceM * ftPerM
-	x, v := 0.0, vMps*ftPerM
+	x, v, t := 0.0, vMps*ftPerM, 0.0
 	const dt = 0.001 // s
 	for x < targetFt && v > 1 {
 		h := dt
@@ -147,6 +147,7 @@ func speedAtTarget(vMps, distanceM, bc float64, modelName string, c trajConditio
 		k4x, k4v := v+h*k3v, a(v+h*k3v)
 		x += h / 6 * (k1x + 2*k2x + 2*k3x + k4x)
 		v += h / 6 * (k1v + 2*k2v + 2*k3v + k4v)
+		t += h
 		if x >= targetFt-1e-9 {
 			break
 		}
@@ -154,7 +155,62 @@ func speedAtTarget(vMps, distanceM, bc float64, modelName string, c trajConditio
 	if v < 0 {
 		v = 0
 	}
-	return v / ftPerM
+	return v / ftPerM, t
+}
+
+// speedAtTarget is flightToDistance's retained velocity alone.
+func speedAtTarget(vMps, distanceM, bc float64, modelName string, c trajConditions) float64 {
+	v, _ := flightToDistance(vMps, distanceM, bc, modelName, c)
+	return v
+}
+
+// spinRPM is the bullet's rotation rate at the muzzle: one turn per twistMm millimetres, so
+// revolutions per minute = v(m/s) × 60 ÷ (twistMm/1000).
+func spinRPM(vMps, twistMm float64) float64 {
+	if vMps <= 0 || twistMm <= 0 {
+		return 0
+	}
+	return vMps * 60 / (twistMm / 1000)
+}
+
+// flightToMachOne integrates the drag function from the muzzle until the bullet's speed falls to
+// the local speed of sound (Mach 1, the supersonic → transonic boundary) and returns the distance
+// in metres and the time in seconds. ok is false without a usable coefficient or when the bullet
+// is already at/below Mach 1 at the muzzle (zero distance and time, ok true).
+func flightToMachOne(vMps, bc float64, modelName string, c trajConditions) (distanceM, timeS float64, ok bool) {
+	if vMps <= 0 || bc <= 0 || modelName == "" || c.soundFPS <= 0 {
+		return 0, 0, false
+	}
+	soundMps := c.soundFPS / ftPerM
+	if vMps <= soundMps {
+		return 0, 0, true
+	}
+	x, v, t := 0.0, vMps*ftPerM, 0.0
+	sound := c.soundFPS
+	const dt = 0.001 // s
+	for i := 0; i < 200000 && v > sound; i++ {
+		h := dt
+		a := func(vv float64) float64 { return -dragDecel(vv, bc, modelName, c) }
+		k1x, k1v := v, a(v)
+		k2x, k2v := v+0.5*h*k1v, a(v+0.5*h*k1v)
+		k3x, k3v := v+0.5*h*k2v, a(v+0.5*h*k2v)
+		k4x, k4v := v+h*k3v, a(v+h*k3v)
+		xPrev, vPrev, tPrev := x, v, t
+		x += h / 6 * (k1x + 2*k2x + 2*k3x + k4x)
+		v += h / 6 * (k1v + 2*k2v + 2*k3v + k4v)
+		t += h
+		if v <= sound && vPrev > v {
+			frac := (vPrev - sound) / (vPrev - v)
+			if frac < 0 {
+				frac = 0
+			}
+			if frac > 1 {
+				frac = 1
+			}
+			return (xPrev + frac*(x-xPrev)) / ftPerM, tPrev + frac*h, true
+		}
+	}
+	return x / ftPerM, t, v <= sound
 }
 
 // targetVelocity resolves a shot's speed at the page's distance: nil unless the load carries a

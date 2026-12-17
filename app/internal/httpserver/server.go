@@ -92,6 +92,13 @@ type ShotView struct {
 	// model it used ("G7" or "G1"); both absent without a ballistic coefficient.
 	TargetVelocity *float64 `json:"targetVelocity_mps,omitempty"`
 	BCModel        string   `json:"bcModel,omitempty"`
+	// SpinRpm is the bullet's rotation at the muzzle from speed and the barrel twist length;
+	// SupersonicDistanceM / SupersonicTimeS are where and when its speed falls to Mach 1 (the
+	// supersonic → transonic boundary); TimeToTargetS is flight time over the target page distance.
+	SpinRpm             *float64 `json:"spinRpm,omitempty"`
+	SupersonicDistanceM *float64 `json:"supersonicDistance_m,omitempty"`
+	SupersonicTimeS     *float64 `json:"supersonicTime_s,omitempty"`
+	TimeToTargetS       *float64 `json:"timeToTarget_s,omitempty"`
 }
 
 // EntryResponse is the document plus what the app derives from it, and the units this entry uses
@@ -212,6 +219,16 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		writeJSON(w, map[string]any{"dir": dir, "document": doc})
+	})
+
+	// the ChamberSim propellant library (data/propellants/*.json) found from apps.chambersim
+	mux.HandleFunc("/api/propellants", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := s.propellantsDir()
+		writeJSON(w, PropellantLibrary{Source: dir, Propellants: loadPropellantLibrary(dir)})
 	})
 
 	mux.HandleFunc("/api/entries", func(w http.ResponseWriter, r *http.Request) {
@@ -1137,6 +1154,26 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 				}
 				sv.EnergyJ, sv.PowerFactor = energyAndPower(linked, sv.Velocity, massGr)
 				sv.TargetVelocity, sv.BCModel = targetVelocity(t, place.DistanceM, sv.Velocity, cond)
+				if sv.Velocity != nil && t.Load != nil {
+					if t.Load.TwistLengthMm != nil && *t.Load.TwistLengthMm > 0 {
+						rpm := spinRPM(*sv.Velocity, *t.Load.TwistLengthMm)
+						sv.SpinRpm = &rpm
+					}
+					bc, modelName := chosenBC(t.Load)
+					if bc > 0 && modelName != "" {
+						if dist, secs, ok := flightToMachOne(*sv.Velocity, bc, modelName, cond); ok {
+							sv.SupersonicDistanceM = &dist
+							sv.SupersonicTimeS = &secs
+						}
+						if place.DistanceM > 0 {
+							_, secs := flightToDistance(*sv.Velocity, place.DistanceM, bc, modelName, cond)
+							sv.TimeToTargetS = &secs
+						}
+					} else if place.DistanceM > 0 && *sv.Velocity > 0 {
+						secs := place.DistanceM / *sv.Velocity
+						sv.TimeToTargetS = &secs
+					}
+				}
 				shots = append(shots, sv)
 			}
 			view := TargetView{Group: groupmath.Compute(pts, place.DistanceM), Session: groupmath.Velocities(speeds), Speeds: shots}

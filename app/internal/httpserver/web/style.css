@@ -514,3 +514,13 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 
 /* clickable (i) on card labels (Load card fields) */
 .card dt span.with-hint { display: inline-flex; align-items: center; gap: 5px; }
+
+/* the powder fill row above Load…, and the library powder dropdowns */
+#card-load dl { gap: 6px 10px; }
+#card-load dd select.powder-select {
+  flex: 1 1 auto; width: 100%; max-width: none; text-align: left; padding: 4px 6px;
+}
+#card-load dd.fill-value { white-space: normal; font-size: 12.5px; line-height: 1.35; padding: 2px 0; gap: 6px; }
+#card-load dd.fill-value.compressed { color: var(--bad); font-weight: 600; }
+#card-load dd.fill-value .fill-flag { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; font-size: 11px; }
+#card-load dd.file-row { padding-top: 2px; }

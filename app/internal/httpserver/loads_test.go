@@ -15,6 +15,7 @@
 //   Functions/Types:
 //       func TestSplitCommand()
 //       func TestRunCommandReportsFailure()
+//       func TestPropellantLibraryFromChamberSimData()
 //
 //   License:
 //       See <project root>/License.md
@@ -24,8 +25,12 @@
 package httpserver
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
+
+	"logbook/internal/config"
+	"logbook/internal/store"
 )
 
 func TestSplitCommand(t *testing.T) {
@@ -79,5 +84,52 @@ func TestRunCommandReportsFailure(t *testing.T) {
 	parts, note = argvFor("chambersim {load}", "/tmp/x.csrload", "/tmp")
 	if len(parts) != 2 || parts[1] != "/tmp/x.csrload" || note != "" {
 		t.Errorf("a {load} placeholder must be substituted: %v %q", parts, note)
+	}
+}
+
+// ChamberSim's propellant library is read straight from data/propellants/*.json, located by walking
+// up from the configured apps.chambersim path (the app does not have to be running).
+func TestPropellantLibraryFromChamberSimData(t *testing.T) {
+	tmp := t.TempDir()
+	repo := filepath.Join(tmp, "ChamberSim-Reloaded")
+	appFile := filepath.Join(repo, "build", "debug", "ChamberSimReloaded.app")
+	dataDir := filepath.Join(repo, "data", "propellants")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(appFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(appFile, []byte("app"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := `[{"mname":"Vihtavuori","pname":"N568","pcd":907,"pc":1580,"Qex":3850,"Ba":0.4754,"k":1.23}]`
+	if err := os.WriteFile(filepath.Join(dataDir, "vihtavuori.json"), []byte(lib), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(tmp, "logbook-root")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Apps.ChamberSim = "open " + appFile
+	srv := &Server{Store: store.New(root), Config: cfg}
+	got := srv.propellantsDir()
+	if got != dataDir {
+		t.Fatalf("propellantsDir = %q, want %q", got, dataDir)
+	}
+	list := loadPropellantLibrary(got)
+	if len(list) != 1 {
+		t.Fatalf("library records = %d: %+v", len(list), list)
+	}
+	r := list[0]
+	if r.MName != "Vihtavuori" || r.PName != "N568" || r.BulkDensityKgM3 == nil || *r.BulkDensityKgM3 != 907 {
+		t.Errorf("record = %+v", r)
+	}
+	if r.MaterialDensityKgM3 == nil || *r.MaterialDensityKgM3 != 1580 || r.EnergyKJkg == nil || *r.EnergyKJkg != 3850 {
+		t.Errorf("record densities/energy = %+v", r)
+	}
+	if r.Source != "ChamberSim library" {
+		t.Errorf("record source = %q", r.Source)
 	}
 }

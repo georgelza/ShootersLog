@@ -12,6 +12,8 @@ const state = {
   pendingShot: 0,      // a chronograph row picked for the next hole
   suppressShotClick: false, // a Mapping row just finished being dragged: its click is not a pick
   awaitingPhoto: null, // page id waiting for its photo
+  propellants: [],     // ChamberSim's propellant library (data/propellants/*.json), read from disk
+  propellantSource: '',
   rifles: [],          // the rifle library (rifles.json next to config.json/index.json)
   rifleId: null,       // the rifle selected in the Rifles dialog
   rifleTab: 'rifle',
@@ -398,12 +400,14 @@ async function bindWindow() {
   rt.EventsOn('config', async () => {
     // config.json was edited in the platform's editor and the menu asked for it to be read again
     await loadConfig();
+    await loadPropellants();
     renderResults();
     draw();
     setHint('configuration reloaded — units, loads and programs');
   });
   rt.EventsOn('open-entry', async (dir) => {
     try {
+      await loadPropellants();
       await loadRifles(); // the rifle library lives beside the logbook's config/index files
       await loadEntries(); // the folder opened may be a different logbook entirely
       if (!dir) { state.doc = null; state.dir = ''; renderLists(); setHint('opened a logbook with no entries yet'); return; }
@@ -719,6 +723,7 @@ el('btn-prefs-save').onclick = async () => {
     });
     state.cfg = res.config;
     state.quantities = res.quantities;
+    await loadPropellants();
     applyTheme();
     el('prefs-error').textContent = '';
     el('prefs').close();
@@ -1130,10 +1135,33 @@ function showShotPop(tr, sv) {
   } else {
     targetLine = 'at target —';
   }
+  const secs = (v) => v == null ? '—' : `${Number(v).toFixed(Number(v) >= 10 ? 2 : 3)} s`;
+  const areaDist = currentPlace()?.distance_m;
+  const lines = [energyLine, pfLine, targetLine];
+  // time of flight over the target page's distance (drag-integrated when a BC is present,
+  // otherwise the muzzle velocity at constant speed)
+  if (info.timeToTarget_s != null) {
+    lines.push(`time to target ${secs(info.timeToTarget_s)}`
+      + (areaDist > 0 ? ` over ${fmt('distance', areaDist)}` : ''));
+  } else if (info.velocity_mps != null) {
+    lines.push('time to target — (needs a page distance)');
+  }
+  // the supersonic → transonic boundary: where and when the bullet's speed falls to Mach 1
+  if (info.supersonicDistance_m != null) {
+    if (info.supersonicDistance_m > 0) {
+      lines.push(`supersonic→transonic (Mach 1) ${fmt('distance', info.supersonicDistance_m)}`
+        + (info.supersonicTime_s != null ? ` (${secs(info.supersonicTime_s)})` : ''));
+    } else {
+      lines.push('supersonic→transonic at the muzzle (already transonic)');
+    }
+  } else if (info.velocity_mps != null) {
+    lines.push('supersonic→transonic — (needs G1 or G7 BC)');
+  }
+  if (info.spinRpm != null) lines.push(`spin ${Math.round(info.spinRpm).toLocaleString('en-US')} rpm`);
   pop.querySelector('.shot-pop-head').textContent = head || 'no shot';
   const body = pop.querySelector('.shot-pop-body');
   body.innerHTML = '';
-  for (const line of [energyLine, pfLine, targetLine]) {
+  for (const line of lines) {
     const row = document.createElement('div');
     row.textContent = line;
     body.appendChild(row);
@@ -2068,10 +2096,19 @@ async function chooseLoad(f) {
     t.load.source = info.source;
     t.load.path = info.path;
     if (info.title) t.load.title = info.title;
-    if (info.propellant) {
+    if (info.powder) {
+      // the propellant block snapshot (bulk density pcd, material density pc, Qex, burn model)
+      t.load.powder = info.powder;
+      if (info.powder.mname) t.load.powderMake = info.powder.mname;
+      if (info.powder.pname) t.load.powderModel = info.powder.pname;
+      delete t.load.propellant;
+    } else if (info.propellant) {
       t.load.propellant = info.propellant;
       delete t.load.powderMake;
       delete t.load.powderModel;
+      delete t.load.powder;
+    } else {
+      delete t.load.powder;
     }
     // what else a ChamberSim load file tells us: coefficients, bullet length and the rest that
     // travels with the record even when the card does not show it
@@ -2406,6 +2443,193 @@ function migrateTargetUnits(t) {
   }
 }
 
+// tangentOgiveVolumeMm3 is the volume (mm³) of the first depth mm of a tangent ogive whose
+// base radius is R and whole nose length is nose. It is the same profile ChamberSim uses in its
+// physical model (nose volume ≈ 0.54 · its cylinder), minus any meplat.
+function tangentOgiveVolumeMm3(depth, R, nose) {
+  if (!(depth > 0 && R > 0 && nose > 0)) return 0;
+  const s = Math.min(depth, nose);
+  const rho = (R * R + nose * nose) / (2 * R);
+  const x = Math.max(-1, Math.min(1, s / rho));
+  const root = Math.sqrt(Math.max(rho * rho - s * s, 0));
+  const integral = (rho * rho + (R - rho) * (R - rho)) * s - s * s * s / 3
+    + 2 * (R - rho) * (0.5 * s * root + 0.5 * rho * rho * Math.asin(x));
+  return Math.PI * integral;
+}
+
+// powderFillData computes how full the brass case is for the current load:
+//   powder volume (mL) = charge_gr · 64.79891 / pcd_kg_m3
+//   available volume (mL) = caseVolume_ml − bullet volume seated inside the case (mL)
+//   fill % = powder volume / available volume × 100
+// Seating depth is case length + bullet length − COAL (or the load file's gdepth when COAL is
+// absent). The bullet volume inside the case is its boat tail / hollow base, its cylindrical
+// shank and — when the ogive comparator reading (CBTO, the Load card's "ogive") lets us locate
+// where the ogive starts on the bullet — any ogive that reaches down into the case. A deeply
+// seated bullet therefore displaces less than a full-diameter cylinder.
+function powderFillData(t, L) {
+  if (!L) return null;
+  const parts = powderParts(L);
+  const rec = (L.powder && L.powder.pcd > 0) ? L.powder : powderLibraryRecord(parts.make, parts.model);
+  const pcd = rec && rec.pcd > 0 ? Number(rec.pcd) : 0;
+  const charge = Number(L.charge_gr);
+  const caseMl = Number(L.caseVolume_ml);
+  if (!(pcd > 0 && charge > 0 && caseMl > 0)) {
+    return { missing: !(pcd > 0) ? 'pcd' : 'inputs', pcd, rec };
+  }
+  const powderVolMl = charge * 64.79891 / pcd;
+  const diam = t && t.bulletDiameter_mm > 0 ? Number(t.bulletDiameter_mm) : 0;
+  const num = (v) => (v != null && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  const caseLen = num(L.caseLength_mm);
+  const bulletLen = num(L.bulletLength_mm);
+  const coal = num(L.coal_mm);
+  const ogive = num(L.headspace_mm); // CBTO: cartridge base to comparator contact on the ogive, mm
+
+  // how far the bullet's base sits inside the case
+  let seat = 0, seatSource = '';
+  if (caseLen > 0 && bulletLen > 0 && coal > 0) {
+    seat = caseLen + bulletLen - coal;
+    seatSource = 'case length + bullet length − COAL';
+  } else if (num(L.seatingDepth_mm) > 0) {
+    seat = num(L.seatingDepth_mm);
+    seatSource = 'seating depth (gdepth)';
+  }
+  if (seat <= 0) seat = 0;
+  if (bulletLen > 0) seat = Math.min(seat, bulletLen);
+
+  // where the full-diameter shank ends and the ogive begins, measured from the bullet's base
+  let ogiveStart = 0, ogiveKnown = false;
+  if (ogive > 0) {
+    if (bulletLen > 0 && coal > 0) {
+      const tipToOgive = coal - ogive; // distance from bullet tip down to the comparator contact
+      if (tipToOgive > 0 && tipToOgive < bulletLen) {
+        ogiveStart = bulletLen - tipToOgive;
+        ogiveKnown = true;
+      }
+    } else if (caseLen > 0 && seat > 0) {
+      const baseToOgive = ogive - (caseLen - seat);
+      if (baseToOgive > 0 && baseToOgive < bulletLen) {
+        ogiveStart = baseToOgive;
+        ogiveKnown = true;
+      }
+    }
+  }
+
+  let bulletVolMl = 0;
+  let geometry = false;
+  let ogiveInside = 0;
+  if (seat > 0 && diam > 0) {
+    geometry = true;
+    const R = diam / 2;
+    const fullArea = Math.PI * R * R; // mm²
+    const tailH = num(L.bulletTail_mm);
+    const tailType = Number(L.bulletTailType || 0);
+    const diaA = num(L.bulletTailDiaA_mm) || diam;
+    const diaB = num(L.bulletTailDiaB_mm) || diam;
+    let pos = 0, remaining = seat;
+    // base: boat tail (a missing frustum) or hollow base (a cavity that adds volume)
+    if ((tailType === 1 || tailType === 2) && tailH > 0 && remaining > 0) {
+      const h = Math.min(remaining, tailH);
+      const topD = diaB + (diaA - diaB) * (h / tailH);
+      const frustum = Math.PI * h * (diaB * diaB + diaB * topD + topD * topD) / 12; // mm³
+      if (tailType === 2) bulletVolMl += frustum / 1000;
+      else bulletVolMl += (fullArea * h - frustum) / 1000;
+      pos += h; remaining -= h;
+    }
+    // full-diameter shank, up to the ogive if its start is known
+    let shankEnd = pos + remaining;
+    if (ogiveKnown && ogiveStart >= pos) shankEnd = Math.min(shankEnd, ogiveStart);
+    if (shankEnd > pos) {
+      const h = shankEnd - pos;
+      bulletVolMl += fullArea * h / 1000;
+      pos = shankEnd; remaining -= h;
+    }
+    // any ogive / nose that reaches into the case
+    if (remaining > 0) {
+      if (ogiveKnown) {
+        const noseLen = Math.max(bulletLen - Math.max(ogiveStart, pos), 0);
+        if (noseLen > 0) {
+          const d = Math.min(remaining, noseLen);
+          bulletVolMl += tangentOgiveVolumeMm3(d, R, noseLen) / 1000;
+          ogiveInside = d;
+        } else {
+          bulletVolMl += fullArea * remaining / 1000;
+        }
+      } else {
+        bulletVolMl += fullArea * remaining / 1000;
+      }
+    }
+  }
+  const availableMl = caseMl - bulletVolMl;
+  if (availableMl <= 0) return {
+    pct: null, powderVolMl, availableMl, bulletVolMl, seat, seatSource, geometry,
+    ogive, ogiveStart, ogiveKnown, ogiveInside, pcd, rec, caseMl,
+  };
+  const pct = powderVolMl / availableMl * 100;
+  return {
+    pct, powderVolMl, availableMl, bulletVolMl, seat, seatSource, geometry,
+    ogive, ogiveStart, ogiveKnown, ogiveInside, pcd, rec, caseMl, charge,
+    compressed: pct > 100,
+  };
+}
+
+function refreshPowderFill(t = currentTarget()) {
+  const cell = document.getElementById('load-fill');
+  if (!cell || !t) return;
+  const L = t.load;
+  const f = powderFillData(t, L);
+  if (!f) {
+    cell.textContent = '—';
+    cell.classList.remove('compressed');
+    cell.title = '';
+    return;
+  }
+  if (f.missing === 'pcd') {
+    cell.textContent = '— (pick a powder with bulk density)';
+    cell.classList.remove('compressed');
+    cell.title = 'Select a powder from the ChamberSim library or load a ChamberSim file that carries pcd (bulk density).';
+    return;
+  }
+  if (f.missing === 'inputs') {
+    cell.textContent = '— (needs powder charge and brass case volume)';
+    cell.classList.remove('compressed');
+    cell.title = 'Enter the powder charge and the brass case volume to estimate powder fill.';
+    return;
+  }
+  if (f.pct == null) {
+    cell.textContent = '— (no space for powder after the seated bullet)';
+    cell.classList.add('compressed');
+    cell.title = `case ${f.caseMl.toFixed(2)} mL − bullet ${f.bulletVolMl.toFixed(2)} mL = ${f.availableMl.toFixed(2)} mL`;
+    return;
+  }
+  const free = f.availableMl - f.powderVolMl;
+  const compressed = f.pct > 100;
+  cell.classList.toggle('compressed', compressed);
+  cell.textContent = `${f.pct.toFixed(2)}% · ` + (compressed
+    ? `${Math.abs(free).toFixed(2)} mL over`
+    : `${free.toFixed(2)} mL free`)
+    + (f.geometry ? '' : ' (case volume only)');
+  if (compressed) {
+    const flag = document.createElement('strong');
+    flag.className = 'fill-flag';
+    flag.textContent = 'Compressed';
+    cell.appendChild(flag);
+  }
+  let title = `powder ${f.powderVolMl.toFixed(2)} mL (${f.charge} gr, bulk density ${f.pcd} kg/m³) of `
+    + `${f.availableMl.toFixed(2)} mL available (case ${f.caseMl.toFixed(2)} mL − bullet ${f.bulletVolMl.toFixed(2)} mL`;
+  if (f.geometry) {
+    title += `, seated ${f.seat.toFixed(2)} mm${f.seatSource ? ` from ${f.seatSource}` : ''}`;
+    if (f.ogiveKnown) {
+      title += `; ogive starts ${f.ogiveStart.toFixed(2)} mm from the bullet base (CBTO ${f.ogive.toFixed(2)} mm)`;
+      title += f.ogiveInside > 0 ? `, ${f.ogiveInside.toFixed(2)} mm inside the case` : ', not reached by the case';
+    } else if (f.ogive > 0) {
+      title += `; ogive reading ${f.ogive.toFixed(2)} mm not used without bullet length + COAL + case length`;
+    }
+  } else {
+    title += ', no bullet geometry)';
+  }
+  cell.title = title + (f.rec && f.rec.source ? ` · ${f.rec.source}` : '');
+}
+
 // what the selected target was shot with
 function renderLoad() {
   const t = currentTarget();
@@ -2463,7 +2687,7 @@ function renderLoad() {
     const dd = document.createElement('dd');
     const inp = document.createElement('input'); inp.type = 'text';
     inp.value = get() ?? '';
-    inp.onchange = async () => { set(inp.value || ''); if (onEdit) onEdit(); await save(true); };
+    inp.onchange = async () => { set(inp.value || ''); if (onEdit) onEdit(); await save(true); refreshPowderFill(t); };
     dd.appendChild(inp); dl.append(dt, dd);
     return inp;
   };
@@ -2495,6 +2719,7 @@ function renderLoad() {
       set(Number.isNaN(v) ? null : (v - (u.offset || 0)) / u.factor);
       if (onEdit) onEdit();
       await save(true);
+      refreshPowderFill(t);
     };
     const sel = document.createElement('select');
     for (const c of quantityById(quantity).choices) {
@@ -2603,17 +2828,87 @@ function renderLoad() {
   }
   num('bullet length', 'length', () => L.bulletLength_mm, (v) => { L.bulletLength_mm = v ?? undefined; }, touch, 'bulletLength');
   text('bullet lot', () => L.bulletLot, (v) => { L.bulletLot = v; }, touch);
-  // powder is split into make and model like the bullet, brass and primer; an old record with
-  // only `propellant` ("Vihtavuori N555") reads as its first word + the rest and is rewritten as
-  // the two fields on the first edit
-  text('powder make', () => powderParts(L).make, (v) => {
-    const cur = powderParts(L);
-    L.powderMake = v; L.powderModel = cur.model; delete L.propellant;
-  }, touch);
-  text('powder model', () => powderParts(L).model, (v) => {
-    const cur = powderParts(L);
-    L.powderMake = cur.make; L.powderModel = v; delete L.propellant;
-  }, touch);
+  // powder make/model: dropdowns from ChamberSim's data/propellants library when it is locatable
+  // (selected record is snapshotted into load.powder); otherwise the original text fields. A
+  // current value not in the library stays selectable, and Custom… still allows free text.
+  if (!powderLibrary().length) {
+    text('powder make', () => powderParts(L).make, (v) => {
+      const cur = powderParts(L);
+      L.powderMake = v; L.powderModel = cur.model; delete L.propellant; delete L.powder;
+      touch();
+    });
+    text('powder model', () => powderParts(L).model, (v) => {
+      const cur = powderParts(L);
+      L.powderMake = cur.make; L.powderModel = v; delete L.propellant; delete L.powder;
+      touch();
+    });
+  } else {
+    const parts = powderParts(L);
+    const makeSel = document.createElement('select'); makeSel.className = 'powder-select';
+    makeSel.title = `ChamberSim propellant library: ${state.propellantSource || 'data/propellants'}`;
+    const mkPlaceholder = document.createElement('option'); mkPlaceholder.value = ''; mkPlaceholder.textContent = '— choose make —';
+    makeSel.appendChild(mkPlaceholder);
+    const makes = powderLibraryMakes();
+    if (parts.make && !makes.includes(parts.make)) {
+      const o = document.createElement('option'); o.value = parts.make; o.textContent = parts.make + ' (current)'; makeSel.appendChild(o);
+      makes.unshift(parts.make);
+    }
+    for (const mk of makes) {
+      const o = document.createElement('option'); o.value = mk; o.textContent = mk;
+      if (mk === parts.make) o.selected = true; makeSel.appendChild(o);
+    }
+    const mkCustom = document.createElement('option'); mkCustom.value = '__custom__'; mkCustom.textContent = 'Custom…';
+    makeSel.appendChild(mkCustom);
+    makeSel.onchange = async () => {
+      if (makeSel.value === '__custom__') {
+        const v = await askText('Powder make', 'Type the powder manufacturer', parts.make, 'Use');
+        if (v && v.trim()) { L.powderMake = v.trim(); L.powderModel = ''; delete L.propellant; delete L.powder; touch(); await save(true); }
+        renderLoad(); return;
+      }
+      L.powderMake = makeSel.value; L.powderModel = ''; delete L.propellant; delete L.powder;
+      touch(); await save(true); renderLoad();
+    };
+
+    const modelSel = document.createElement('select'); modelSel.className = 'powder-select';
+    modelSel.title = `ChamberSim propellant library: ${state.propellantSource || 'data/propellants'}`;
+    const mdPlaceholder = document.createElement('option'); mdPlaceholder.value = '';
+    mdPlaceholder.textContent = parts.make ? '— choose model —' : '— choose make first —';
+    modelSel.appendChild(mdPlaceholder);
+    const models = parts.make ? powderLibraryModels(parts.make) : [];
+    if (parts.model && !models.includes(parts.model)) {
+      const o = document.createElement('option'); o.value = parts.model; o.textContent = parts.model + ' (current)'; modelSel.appendChild(o);
+      models.unshift(parts.model);
+    }
+    for (const md of models) {
+      const o = document.createElement('option'); o.value = md; o.textContent = md;
+      if (md === parts.model) o.selected = true; modelSel.appendChild(o);
+    }
+    const mdCustom = document.createElement('option'); mdCustom.value = '__custom__'; mdCustom.textContent = 'Custom…';
+    modelSel.appendChild(mdCustom);
+    modelSel.disabled = !parts.make && !models.length;
+    modelSel.onchange = async () => {
+      if (modelSel.value === '__custom__') {
+        const v = await askText('Powder model', 'Type the powder model', parts.model, 'Use');
+        if (v && v.trim()) { L.powderMake = parts.make; L.powderModel = v.trim(); delete L.propellant; delete L.powder; touch(); await save(true); }
+        renderLoad(); return;
+      }
+      const rec = powderLibraryRecord(parts.make, modelSel.value);
+      L.powderMake = rec && rec.mname ? rec.mname : parts.make;
+      L.powderModel = rec && rec.pname ? rec.pname : modelSel.value;
+      delete L.propellant;
+      if (rec) L.powder = { ...rec, source: 'ChamberSim library' }; else delete L.powder;
+      touch(); await save(true); renderLoad();
+      if (rec) setHint(`${L.powderModel}: powder data imported from ChamberSim${rec.pcd ? ` · bulk density ${rec.pcd} kg/m³` : ''}`);
+    };
+
+    const addRow = (label, control) => {
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd'); dd.appendChild(control);
+      dl.append(dt, dd);
+    };
+    addRow('powder make', makeSel);
+    addRow('powder model', modelSel);
+  }
   num('powder charge', 'charge', () => L.charge_gr, (v) => { L.charge_gr = v; }, touch);
   text('powder lot', () => L.powderLot, (v) => { L.powderLot = v; }, touch);
   num('COAL', 'coal', () => L.coal_mm, (v) => { L.coal_mm = v ?? undefined; }, touch, 'coal', LOAD_HINTS.coal);
@@ -2627,6 +2922,15 @@ function renderLoad() {
   text('primer make', () => L.primerMake, (v) => { L.primerMake = v; }, touch);
   text('primer model', () => L.primerModel, (v) => { L.primerModel = v; }, touch);
   text('primer lot', () => L.primerLot, (v) => { L.primerLot = v; }, touch);
+
+  // the powder fill value, directly above load source / the Load… buttons. It is filled once the
+  // list is attached below (refreshPowderFill looks the cell up by id).
+  {
+    const dt = document.createElement('dt'); dt.textContent = 'powder fill';
+    const dd = document.createElement('dd'); dd.id = 'load-fill'; dd.className = 'fill-value';
+    dl.append(dt, dd);
+  }
+
   sourceInput = text('load source', () => L.source, (v) => { L.source = v; });
 
   const dt = document.createElement('dt'); dt.textContent = 'file';
@@ -2648,6 +2952,7 @@ function renderLoad() {
   dl.append(dt, dd);
 
   box.appendChild(dl);
+  refreshPowderFill(t);
 }
 
 function renderResults() {
@@ -2675,12 +2980,25 @@ function renderResults() {
       <dt>POI</dt><dd>${fmt('length', s.poi_x_mm, false)} / ${fmt('length', s.poi_y_mm)}</dd>
       <dt>ATZ</dt><dd>${up > 0 ? 'U' : 'D'} ${Math.abs(up).toFixed(2)} · ${right > 0 ? 'R' : 'L'} ${Math.abs(right).toFixed(2)} ${u}</dd>
       <dt>CEP</dt><dd>${fmt('length', s.cep_mm)}</dd></dl>`;
+    const shotVals = (key) => (dv.speeds || []).map(s => s[key]).filter(v => v != null && Number.isFinite(Number(v)));
+    const avgOf = (key) => {
+      const vals = shotVals(key);
+      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    };
+    const avgTt = avgOf('timeToTarget_s');
+    const avgSupD = avgOf('supersonicDistance_m');
+    const avgSupT = avgOf('supersonicTime_s');
+    const avgRpm = avgOf('spinRpm');
+    const secsText = (v) => `${Number(v).toFixed(Number(v) >= 10 ? 2 : 3)} s`;
     el('card-chrono').innerHTML = `<h3>Chronograph</h3><dl>
       <dt>shots</dt><dd>${ss.count}</dd>
       <dt>average</dt><dd>${ss.average_mps ? fmt('velocity', ss.average_mps) : '—'}</dd>
       <dt>SD (n−1)</dt><dd>${ss.sd_mps ? fmt('velocity', ss.sd_mps) : '—'}</dd>
       <dt>SD (n)</dt><dd>${ss.sd_population_mps ? fmt('velocity', ss.sd_population_mps) : '—'}</dd>
-      <dt>spread</dt><dd>${ss.spread_mps ? fmt('velocity', ss.spread_mps) : '—'}</dd></dl>`;
+      <dt>spread</dt><dd>${ss.spread_mps ? fmt('velocity', ss.spread_mps) : '—'}</dd>
+      <dt>time to target</dt><dd>${avgTt != null ? secsText(avgTt) : '—'}</dd>
+      <dt>supersonic→transonic</dt><dd>${avgSupD != null ? `${fmt('distance', avgSupD)}${avgSupT != null ? ` · ${secsText(avgSupT)}` : ''}` : '—'}</dd>
+      <dt>spin</dt><dd>${avgRpm != null ? `${Math.round(avgRpm).toLocaleString('en-US')} rpm` : '—'}</dd></dl>`;
   }
   if (!dv) el('card-chrono').innerHTML = '<h3>Chronograph</h3><p class="hint">—</p>';
 
@@ -2875,6 +3193,27 @@ const rifleBy = (id) => (state.rifles || []).find(r => r.id === id) || null;
 async function loadRifles() {
   try { state.rifles = await api('/api/rifles'); } catch { state.rifles = []; }
   if (!Array.isArray(state.rifles)) state.rifles = [];
+}
+
+// loadPropellants reads ChamberSim's data/propellants library (located from apps.chambersim on
+// disk; the ChamberSim app does not need to run). No library just leaves the powder fields as text.
+async function loadPropellants() {
+  try {
+    const res = await api('/api/propellants');
+    state.propellants = Array.isArray(res.propellants) ? res.propellants : [];
+    state.propellantSource = res.source || '';
+  } catch { state.propellants = []; state.propellantSource = ''; }
+}
+
+const powderLibrary = () => state.propellants || [];
+const powderLibraryMakes = () => [...new Set(powderLibrary().map(p => p.mname).filter(Boolean))]
+  .sort((a, b) => String(a).localeCompare(String(b)));
+const powderLibraryModels = (make) => [...new Set(powderLibrary()
+  .filter(p => String(p.mname || '').toLowerCase() === String(make || '').toLowerCase())
+  .map(p => p.pname).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
+function powderLibraryRecord(make, model) {
+  const m = String(make || '').toLowerCase(), n = String(model || '').toLowerCase();
+  return powderLibrary().find(p => String(p.mname || '').toLowerCase() === m && String(p.pname || '').toLowerCase() === n) || null;
 }
 
 // configUnit is the unit Preferences sets as the default for a quantity (the rifle library is not
@@ -3767,6 +4106,7 @@ document.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggl
 
 (async () => {
   await loadConfig();
+  await loadPropellants();
   await loadRifles();
   await loadEntries();
   setModeCursor();

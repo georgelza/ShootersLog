@@ -22,3 +22,6 @@ are missing. That folder is now a self-contained logbook: back it up or move it 
 
 The unpacked `shooterslog-*` folders beside the zips are the same packages ready to inspect or run
 directly from `logbook/deploy`.
+
+---
+*End of Document*

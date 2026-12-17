@@ -68,6 +68,19 @@ func TestReadChamberSimLoadDetails(t *testing.T) {
 <input name="pname" value="N568"/>
 <input name="lotid" value="P9"/>
 <input name="mc" value="4.69792097498188"/>
+<input name="Ba" value="0.4754"/>
+<input name="Qex" value="3850"/>
+<input name="k" value="1.23"/>
+<input name="a0" value="0"/>
+<input name="a1" value="0"/>
+<input name="z1" value="0.3"/>
+<input name="z2" value="0.6"/>
+<input name="eta" value="0"/>
+<input name="pc" value="1580"/>
+<input name="pcd" value="907"/>
+<input name="pt" value="21"/>
+<input name="tcc" value="0"/>
+<input name="tch" value="0"/>
 </propellant>
 </load></ChamberSimReloaded>`
 	path := filepath.Join(t.TempDir(), "load.csrload")
@@ -105,6 +118,19 @@ func TestReadChamberSimLoadDetails(t *testing.T) {
 	if info.Propellant != "Vihtavuori N568" {
 		t.Errorf("propellant = %q", info.Propellant)
 	}
+	if info.Powder == nil {
+		t.Fatal("propellant block snapshot missing")
+	}
+	if info.Powder.MName != "Vihtavuori" || info.Powder.PName != "N568" {
+		t.Errorf("powder names = %q %q", info.Powder.MName, info.Powder.PName)
+	}
+	check("bulk density", *info.Powder.BulkDensityKgM3, 907)
+	check("material density", *info.Powder.MaterialDensityKgM3, 1580)
+	check("energy content", *info.Powder.EnergyKJkg, 3850)
+	check("vivacity", *info.Powder.Ba, 0.4754)
+	if info.Powder.Source != "load file" {
+		t.Errorf("powder source = %q", info.Powder.Source)
+	}
 }
 
 // The real 300 PRC load file in the repository exposes the same figures.
@@ -125,5 +151,8 @@ func TestReadRealChamberSimLoad(t *testing.T) {
 	}
 	if info.CaseVolumeMl == nil || *info.CaseVolumeMl < 6.3 {
 		t.Errorf("case volume = %v", info.CaseVolumeMl)
+	}
+	if info.Powder == nil || info.Powder.BulkDensityKgM3 == nil || *info.Powder.BulkDensityKgM3 != 907 {
+		t.Errorf("powder snapshot = %+v", info.Powder)
 	}
 }

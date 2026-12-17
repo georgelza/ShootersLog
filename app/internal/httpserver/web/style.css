@@ -551,3 +551,10 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
   width: 14px; height: 14px; min-height: 0; margin: 0; flex: 0 0 14px; vertical-align: middle; cursor: pointer;
 }
 .card h3 .info-btn { margin-left: 1px; }
+
+/* About Shooterslog */
+#about-dialog { width: min(560px, 92vw); }
+.about-version { margin: 0 0 10px; color: var(--placeholder); font-size: 12px; }
+.about-desc { margin: 0 0 12px; line-height: 1.45; }
+.about-by { margin: 0; line-height: 1.5; }
+#about-dialog a { color: var(--link); text-decoration: underline; cursor: pointer; }

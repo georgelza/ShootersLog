@@ -392,6 +392,7 @@ async function bindWindow() {
     if (action === 'rifles') { openRiflesDialog(); return; }
     if (action === 'report') { openReport(); return; }
     if (action === 'export') { await exportOverlay(); return; }
+    if (action === 'about') { openAbout(); return; }
     if (action === 'save-as') {
       await commitSave(); // the copy is of what is on disk, so write the record first
       try {
@@ -428,6 +429,24 @@ if (typeof window !== 'undefined') {
   window.addEventListener('wails:ready', bindWindow);
   if (document.readyState !== 'loading') setTimeout(bindWindow, 200);
   else document.addEventListener('DOMContentLoaded', () => setTimeout(bindWindow, 200));
+}
+
+// About Shooterslog: the Help ▸ About Shooterslog menu item opens this dialog so the repo and
+// contact links are clickable.
+function openExternal(url) {
+  const api = napi();
+  if (api?.OpenURL) { api.OpenURL(url); return; }
+  window.open(url, '_blank', 'noopener');
+}
+
+function openAbout() {
+  const dlg = el('about-dialog');
+  const ver = el('about-version');
+  if (ver) ver.textContent = state.version || '';
+  dlg.querySelectorAll('a').forEach((a) => {
+    a.onclick = (ev) => { ev.preventDefault(); openExternal(a.getAttribute('href')); };
+  });
+  dlg.showModal();
 }
 
 // ---------- tabs ----------
@@ -3528,7 +3547,9 @@ How MRAD Works
 • Definition: Short for milliradian (often called "mils"), 1 MRAD is 1/1,000th of a radian and runs on a base-10 decimal system.
 • Size at distance: It is 10 cm at 100 meters (1 meter at 1,000 meters), and ~3.6 inches at 100 yards.
 • Turret clicks: Most MRAD scopes click in 0.1 MRAD increments—which equals 1 cm at 100 meters (or ~0.36 inches at 100 yards).
-• Best fit: Metric environments, precision and long-range shooting, quick mental math, and holding over or calling corrections with a spotter.`,
+• Best fit: Metric environments, precision and long-range shooting, quick mental math, and holding over or calling corrections with a spotter.
+
+Both are angular units: 1 MRAD is about 3.44 MOA, so the choice changes the turret numbers, not the shot.`,
   scopeMountCant_moa: `Scope mount cant refers to either an intentional downward tilt (MOA/MIL cant) built into a base or mount for long-range elevation, or an unintentional side-to-side tilt of the rifle/scope that shifts shots left or right. 
 Intentional Cant (MOA / MRAD Mounts & Rails)
 
@@ -3885,9 +3906,9 @@ function renderRifleForm() {
   numFixed(action, 'picatinny angle', 'picatinnyAngle_moa', 'MOA', 'e.g. 20');
   text(action, 'barrel make', 'barrelMake');
   num(action, 'barrel length', 'barrelLength_mm', 'length');
-  num(action, 'barrel twist rate', 'twistRate_mm', 'length');
-  sel(action, 'barrel twist direction', 'barrelTwistDirection', [['', '—'], ['right', 'right'], ['left', 'left']]);
   intNum(action, 'barrel grooves', 'barrelGrooves', 'e.g. 6');
+  sel(action, 'barrel twist direction', 'barrelTwistDirection', [['', '—'], ['right', 'right'], ['left', 'left']]);
+  num(action, 'barrel twist rate', 'twistRate_mm', 'length');
   text(action, 'barrel contour', 'barrelContour', 'e.g. heavy palma');
 
   // ---- Photos tab: all rifle photos; the star overlays a thumbnail to make it the primary
@@ -4102,9 +4123,9 @@ async function printRifleReport(r) {
   add('action serial number', r.actionSerialNumber);
   add('barrel make', r.barrelMake);
   add('barrel length', num('barrelLength_mm', 'length'));
-  add('barrel twist rate', num('twistRate_mm', 'length'));
-  add('barrel twist direction', r.barrelTwistDirection);
   add('barrel grooves', r.barrelGrooves != null ? r.barrelGrooves : '');
+  add('barrel twist direction', r.barrelTwistDirection);
+  add('barrel twist rate', num('twistRate_mm', 'length'));
   add('barrel contour', r.barrelContour);
   add('barrel serial number', r.barrelSerialNumber);
   add('chassis make', r.chassisMake);

@@ -5,6 +5,8 @@ export function About():Promise<string>;
 
 export function Open():Promise<string>;
 
+export function OpenURL(arg1:string):Promise<void>;
+
 export function PickFile(arg1:string):Promise<string>;
 
 export function PickFiles(arg1:string):Promise<Array<string>>;

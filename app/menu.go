@@ -103,7 +103,7 @@ func (a *App) menu() *menu.Menu {
 		}),
 	)
 	help := menu.NewMenuFromItems(
-		menu.Text("About Shooterslog", nil, func(*menu.CallbackData) { a.About() }),
+		menu.Text("About Shooterslog", nil, func(*menu.CallbackData) { a.emit("about") }),
 		menu.Text("Open Logbook Folder", nil, func(*menu.CallbackData) {
 			if err := a.RevealRoot(); err != nil {
 				a.warn("Could not open the folder", err.Error())

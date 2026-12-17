@@ -299,16 +299,23 @@ func (a *App) Print() {
 	a.printReport()
 }
 
-// About says which build is running, where the entries are, and what the format is.
+// About returns the About text (the window's Help ▸ About dialog is rendered by the page so its
+// contact and repository links are clickable; this stays for callers of the binding).
 func (a *App) About() string {
-	message := fmt.Sprintf("Shooterslog %s\n\nOne record per entry: entry, target pages, targets, "+
-		"chronograph sessions.", a.version)
-	_, _ = wailsruntime.MessageDialog(a.ctx, wailsruntime.MessageDialogOptions{
-		Type:    wailsruntime.InfoDialog,
-		Title:   "About Shooterslog",
-		Message: message,
-	})
-	return message
+	return fmt.Sprintf("Shooterslog %s\n\n"+
+		"A Desktop Application to manage all shooting activity (a Logbook on steroids if you want), "+
+		"recording the shooter, rifle build, exact load specifications and the downrange results by "+
+		"incorporating Chronograph records & impact on paper analysis.\n\n"+
+		"By: George Leonard (georgelza@gmail.com)\n"+
+		"Git Repo: https://github.com/georgelza/ShotLog_Logbook.git", a.version)
+}
+
+// OpenURL opens a link from the About dialog in the platform's browser or default handler.
+func (a *App) OpenURL(url string) {
+	if a.ctx == nil {
+		return
+	}
+	wailsruntime.BrowserOpenURL(a.ctx, url)
 }
 
 // RevealRoot opens the logbook folder in the platform's file manager.

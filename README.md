@@ -337,7 +337,7 @@ its profile on the right in three tabs:
 | Tab | Fields |
 |:---|:---|
 | **Rifle** | primary photo preview (managed in Photos), name, make, model, caliber, bullet diameter, zero range (number + `m`/`yd` picker), chassis make/model |
-| **Barrel & Action** | action make/model, picatinny rail make, picatinny angle (number + fixed `MOA`), barrel make, barrel length, barrel twist rate, barrel twist direction, barrel grooves, barrel contour |
+| **Barrel & Action** | action make/model, picatinny rail make, picatinny angle (number + fixed `MOA`), barrel make, barrel length, barrel grooves, barrel twist direction, barrel twist rate, barrel contour |
 | **Trigger, Sights & Muzzle** | trigger make/model/weight, scope make/model/reticle, scope tube diam, scope sight height (clickable **(i)** hint), scope units (`moa`/`mrad`, clickable **(i)** hint), scope mount make/model/height, scope mount tube diam, scope mount cant (number + fixed `MOA`, clickable **(i)** hint), suppressor make/model, brake make/model |
 | **Photos** | all rifle photos as a gallery: **Add photo…** selects **multiple** photos at once (first becomes primary if there is none yet), a star overlaid on each thumbnail (**★** primary, **☆** make this the primary — swaps it into the primary slot and moves the old primary into the extras), and a small **−** overlaid on each thumbnail removes it (removing the primary promotes the next one) |
 | **Registration** | barrel serial number, action serial number, gun license number, gun license issue date, created (read-only), modified (read-only), notes |
@@ -572,8 +572,8 @@ the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`,
 file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs,
 Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
 one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top
-right. *Help ▸ About Shooterslog Logbook* shows the version and what the record is — not the folder or a
-count.
+right. *Help ▸ About Shooterslog* shows the version, what the application is for, the author’s contact and
+the Git repository as a clickable link.
 
 | Tab | Fields |
 |:---|:---|

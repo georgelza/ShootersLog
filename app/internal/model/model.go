@@ -217,9 +217,9 @@ type Rifle struct {
 	ActionSerialNumber   string   `json:"actionSerialNumber,omitempty"`
 	BarrelMake           string   `json:"barrelMake,omitempty"`
 	BarrelLengthMm       *float64 `json:"barrelLength_mm,omitempty"`
-	TwistRateMm          *float64 `json:"twistRate_mm,omitempty"`
-	BarrelTwistDirection string   `json:"barrelTwistDirection,omitempty"`
 	BarrelGrooves        *int     `json:"barrelGrooves,omitempty"`
+	BarrelTwistDirection string   `json:"barrelTwistDirection,omitempty"`
+	TwistRateMm          *float64 `json:"twistRate_mm,omitempty"`
 	BarrelContour        string   `json:"barrelContour,omitempty"`
 	ChassisMake          string   `json:"chassisMake,omitempty"`
 	ChassisModel         string   `json:"chassisModel,omitempty"`

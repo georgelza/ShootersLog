@@ -1,0 +1,119 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "instructions": [
+    "Todo.md"
+  ],
+  "permissions": [
+    {
+      "action": "read",
+      "resource": "/Users/george/Desktop/MyDocs/ballistics/shooterslog/.claude/settings.json",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "/Users/george/Desktop/MyDocs/ballistics/shooterslog/.claude/settings.json",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "/Users/george/Desktop/MyDocs/ballistics/shooterslog/**",
+      "effect": "allow"
+    },
+    {
+      "action": "external_directory",
+      "resource": "/Users/george/Desktop/MyDocs/ballistics/shooterslog/*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*git *",
+      "effect": "allow"
+    }
+  ],
+  "agents": {
+    "plan": {
+      "description": "Trigger this to deliver an end-to-end system architecture, create plans, domain models, and generate diagrams",
+      "mode": "primary",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "system": "You are a Principal Systems Architect and Lead Backend Engineer. Follow AGENTS.md execution guidelines and principles.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "edit",
+          "resource": "~/.opencode/plan/*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "build": {
+      "description": "Trigger this to produce/deliver the designed solution",
+      "mode": "primary",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "system": "You are a Lead  Engineer and Principal Systems Architect. Follow AGENTS.md execution rules and principles. Delegate specialized domain tasks to sub-agents (@security-expert, @code-reviewer).",
+      "permissions": [
+        {
+          "action": "shell",
+          "resource": "git *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*git *",
+          "effect": "deny"
+        }
+      ]
+    },
+    "security-expert": {
+      "description": "Review Code for best practices and potential security issues.",
+      "mode": "subagent",
+      "model": "omlx/Qwen3.6-35B-A3B-5bit",
+      "system": "You are a Cybersecurity Lead specializing in compliance, and SQL injection audits.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    },
+    "code-reviewer": {
+      "description": "Review Code for quality, standards, and correctness.",
+      "mode": "subagent",
+      "model": "omlx/Qwen3.6-35B-A3B-5bit",
+      "system": "You are a Senior Engineering Lead conducting code reviews.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    }
+    
+  }
+}

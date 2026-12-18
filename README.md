@@ -1,4 +1,4 @@
-# Shooterslog, a Logbook on storoids
+# Shooterslog, a Logbook on steroids
 
 A shooter's record: one **entry** per day (date · location · shooter), each holding **target pages**
 (one photograph at one distance), each page holding its **targets** (a point of aim and the holes),

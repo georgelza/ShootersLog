@@ -1582,7 +1582,7 @@ Settings live in one JSON file, not in the registry and not in a hidden store â€
     "temperature": "C", "pressure": "hPa", "wind": "m/s", "direction": "deg"
   },
   "loads": {
-    "roots": ["../loads", "../../ChamberSim-Reloaded/loads"],
+    "roots": ["../ChamberSim-Reloaded/loads"],
     "extensions": [".csrload", ".grtload"],
     "maxDepth": 4
   },

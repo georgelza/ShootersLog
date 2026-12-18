@@ -22,8 +22,7 @@
   },
   "loads": {
     "roots": [
-      "../loads",
-      "../../ChamberSim-Reloaded/loads"
+      "../ChamberSim-Reloaded/loads"
     ],
     "extensions": [
       ".csrload",
@@ -32,7 +31,7 @@
     "maxDepth": 4
   },
   "apps": {
-    "chambersim": "open ../build/debug/ChamberSimReloaded.app",
+    "chambersim": "open ../ChamberSim-Reloaded/build/debug/ChamberSimReloaded.app",
     "grt": "",
     "quickload": ""
   },

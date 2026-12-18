@@ -687,7 +687,8 @@ units never changes a number's meaning.
 └── app/                            the program — all source, and the built window
     ├── main.go · app.go · menu.go  the window: startup, platform panels, menus
     ├── wails.json · frontend/      the Wails configuration (the page itself is embedded in Go)
-    ├── cmd/shooterslog/                the command line: serve (deprecated), ls, new, import, check
+    ├── cmd/shooterslog/                the command line: ls, new, import, check, defaults
+    ├── cmd/devserver/                 development-only browser server (go run ./cmd/devserver)
     ├── internal/                   store · chrono readers · group maths · renderer · web page
     ├── testdata/                   fixtures for the tests (Garmin, Labradar, MagnetoSpeed)
     ├── build/bin/                  the built program: shooterslog.app (shooterslog.exe, shooterslog)

@@ -1,5 +1,6 @@
 # Shooterslog Logbook: build the window for each platform, run it and package it for self-deployment.
 #   make prepare install Go modules, the Wails CLI and the host's build prerequisites
+#   make dev     run the development-only browser server (go run ./cmd/devserver)
 #   make run     build macOS arm64 and start it with ./run.sh
 #   make arm64   macOS Apple silicon (darwin/arm64)
 #   make linux   Linux amd64 (native on Linux; in Docker on macOS/Windows)
@@ -10,10 +11,13 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 LINUX_IMAGE ?= shooterslog-linux-builder
 WAILS_VERSION ?= v2.17.2
 
-.PHONY: prepare run arm64 linux win deploy
+.PHONY: prepare dev run arm64 linux win deploy
 
 prepare:
 	WAILS_VERSION="$(WAILS_VERSION)" sh packaging/prepare.sh
+
+dev:
+	cd app && go run ./cmd/devserver -root ..
 
 run: arm64
 	./run.sh

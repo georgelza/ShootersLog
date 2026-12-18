@@ -13,8 +13,9 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
 - **The UI is the embedded page.** `app/internal/httpserver/web` (`index.html`, `app.js`,
   `style.css`, `logo.png`) is served by the Go HTTP handler and embedded into the Wails binary via
   `//go:embed`. There is no separate frontend build step (`app/wails.json` has empty frontend
-  install/build commands). Keep browser mode (`app/cmd/shooterslog serve`) working alongside the
-  Wails window.
+  install/build commands). Keep the development browser server (`app/cmd/devserver`, run with
+  `go run ./cmd/devserver` or `make dev`) working alongside the Wails window; production binaries
+  (the Wails app and `cmd/shooterslog`) contain no browser opener or HTTP listener.
 - **Wails v2 (pinned v2.17.2).** The window shell is `app/main.go`, `app/app.go`, `app/menu.go` and
   `app/print_*.go`; `wails.json` names the product `Shooterslog`. Build with the Makefile targets,
   never hand-run a different Wails version. Native menu items live in `app/menu.go` and emit actions
@@ -68,8 +69,10 @@ make deploy           # build all three platforms and package into deploy/
 - `make deploy` builds macOS arm64, Linux amd64 and Windows amd64, then runs
   `packaging/package.sh`, which writes zips, unpacked folders, `SHA256SUMS` and the deployment guide
   (`deploy/README.md`, generated from `packaging/DEPLOY.md`) to `deploy/`.
-- The browser development server is `cd app && go run ./cmd/shooterslog serve -root ..`; the CLI
-  subcommands are `serve`, `ls`, `new`, `init`, `import`, `check` and `defaults`.
+- The development browser server is `make dev` or `cd app && go run ./cmd/devserver -root ..`; it is
+  never compiled into the production app/CLI. The production CLI subcommands are `ls`, `new`,
+  `init`, `import`, `check`, `defaults` and `version` (`serve` is refused with a pointer to
+  `cmd/devserver`).
 
 ## Layout
 
@@ -86,7 +89,8 @@ make deploy           # build all three platforms and package into deploy/
 │   ├── internal/render/      overlay PNG renderer: marks, numbers, Group/Chronograph cards
 │   ├── internal/httpserver/  JSON API, report HTML, export, place rotation, trajectory, propellant library
 │   │   └── web/              embedded HTML/CSS/JS page (index.html, app.js, style.css, logo.png)
-│   ├── cmd/shooterslog/      standalone CLI / browser server
+│   ├── cmd/shooterslog/      standalone CLI (no browser server)
+│   ├── cmd/devserver/        development-only browser server
 │   ├── frontend/             generated Wails bindings and empty frontend shell
 │   └── testdata/
 ├── config.json           settings (Preferences; units, loads roots, apps, report, overlay, wheelZoom, …)

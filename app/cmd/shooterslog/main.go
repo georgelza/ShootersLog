@@ -10,7 +10,7 @@
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20
 //
-//   The command line: serve (deprecated), ls, new, init, import and check.
+//   The command line: ls, new, init, import, check, defaults and version.
 //
 //   Functions/Types:
 //       func main()
@@ -33,8 +33,9 @@
 //
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Command logbook is the standalone logbook: it reads chronograph files, stores a day's record, and
-// serves the page that marks it.
+// Command shooterslog is the standalone CLI: it reads chronograph files, stores a day's record, and
+// checks a logbook. The browser development server lives separately in cmd/devserver; production
+// binaries contain no HTTP listener or browser opener.
 package main
 
 import (
@@ -42,12 +43,8 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"net"
-	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -75,7 +72,8 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "serve":
-		serve(os.Args[2:])
+		fmt.Fprintln(os.Stderr, "serve is a development-only command: run 'go run ./cmd/devserver' from app/")
+		os.Exit(2)
 	case "ls":
 		list(os.Args[2:])
 	case "new":
@@ -114,7 +112,6 @@ func defaultConfig() {
 func usage() {
 	fmt.Fprintf(os.Stderr, `logbook %s — a shooting logbook
 
-  logbook serve  [-root DIR] [-addr 127.0.0.1:0] [-open]
   logbook ls     [-root DIR]
   logbook new    [-root DIR] -date 2026-12-12 -location "Matroosberg" -shooter "GLeonard"
   logbook init   [-root DIR] -entry DIR [-date ...] [-location ...] [-shooter ...]
@@ -306,54 +303,4 @@ func check(args []string) {
 	if bad > 0 {
 		os.Exit(1)
 	}
-}
-
-func serve(args []string) {
-	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	root := rootFlag(fs)
-	addr := fs.String("addr", "127.0.0.1:0", "listen address")
-	open := fs.Bool("open", true, "open the page in the default browser")
-	fs.Parse(args)
-
-	cfg, err := config.Ensure(*root)
-	if err != nil {
-		log.Fatal(err)
-	}
-	s := store.New(*root)
-	if err := s.Ensure(); err != nil {
-		log.Fatal(err)
-	}
-	s.Units = cfg
-
-	if *addr == "127.0.0.1:0" && cfg.Listen != "" {
-		*addr = cfg.Listen
-	}
-	ln, err := net.Listen("tcp", *addr)
-	if err != nil {
-		log.Fatal(err)
-	}
-	url := "http://" + ln.Addr().String() + "/"
-	srv := &httpserver.Server{Store: s, Config: cfg}
-	fmt.Println("Shooterslog Logbook", version, "—", url, "— root", *root)
-	if *open {
-		go openBrowser(url)
-	}
-	log.Fatal(http.Serve(ln, srv.Handler()))
-}
-
-func openBrowser(url string) {
-	time.Sleep(150 * time.Millisecond)
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", url)
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		cmd = exec.Command("xdg-open", url)
-	}
-	if err := cmd.Start(); err != nil {
-		fmt.Fprintln(os.Stderr, "open the page manually:", url, "(", err, ")")
-	}
-	_ = strings.TrimSpace("")
 }

@@ -50,6 +50,14 @@ export function SaveEntryAs(arg1) {
   return window['go']['main']['App']['SaveEntryAs'](arg1);
 }
 
+export function SaveReport(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SaveReport'](arg1, arg2, arg3);
+}
+
+export function SaveRifleReport(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SaveRifleReport'](arg1, arg2, arg3, arg4);
+}
+
 export function Version() {
   return window['go']['main']['App']['Version']();
 }

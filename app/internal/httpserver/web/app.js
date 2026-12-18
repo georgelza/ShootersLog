@@ -18,6 +18,7 @@ const state = {
   rifleTab: 'rifle',
   rifleDirty: new Set(), // rifles edited in the dialog but not yet saved
   riflePhotoMode: 'primary', // whether the hidden photo picker is for the primary photo or an extra
+  reportFormat: 'pdf',       // last File ▸ Save / Save As… report format chosen in this window
   listDrag: null,            // a page or target row being dragged up/down in the sidebar
   suppressListClickUntil: 0, // a drag just ended: the click that follows must not select the row
 };
@@ -456,17 +457,24 @@ async function bindWindow() {
   rt.EventsOn('menu', async (action) => {
     if (action === 'new-entry') { el('btn-new-entry').click(); return; }
     if (action === 'save') {
+      if (el('rifles-dialog').open) { await saveRiflesDialog(); return; }
+      if (reportActive()) { await saveReport(false); return; }
       await commitSave();
       return;
     }
     if (action === 'preferences') { openPreferences(); return; }
     if (action === 'rifles') { openRiflesDialog(); return; }
     if (action === 'report') { openReport(); return; }
-    if (action === 'export') { await exportOverlay(); return; }
+    if (action === 'export-entry') { await exportEntryReport(); return; }
+    if (action === 'export-rifle') { await exportRifleReport(); return; }
+    if (action === 'export-overlay') { await exportOverlay(); return; }
     if (action === 'about') { openAbout(); return; }
     if (action === 'import-entries') { await importEntries(); return; }
     if (action === 'import-rifle') { await importRifles(); return; }
+    if (action === 'print') { await printCurrent(); return; }
     if (action === 'save-as') {
+      if (el('rifles-dialog').open) { await saveRifleReportAs(); return; }
+      if (reportActive()) { await saveReport(true); return; }
       await commitSave(); // the copy is of what is on disk, so write the record first
       try {
         const path = await api.SaveEntryAs(state.dir);
@@ -618,11 +626,14 @@ function showView(name) {
   const logbook = name === 'logbook';
   document.querySelector('main').hidden = !logbook;
   el('report-view').hidden = logbook;
-  el('btn-print').hidden = logbook || !napi();
   el('tabs').querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.tab === name));
 }
 
 const reportTab = () => el('tabs').querySelector('[data-tab="report"]');
+const reportActive = () => {
+  const tab = reportTab();
+  return !!tab && tab.classList.contains('active');
+};
 
 // The report is rendered into the page itself, not into a frame: printing the window prints the
 // document, and a frame would print only the one screenful it shows. Its stylesheet is scoped under
@@ -679,13 +690,157 @@ function closeReport() {
 }
 
 el('tab-logbook').onclick = () => showView('logbook');
-el('btn-print').onclick = async () => {
+
+// printReport prints the entry report through the platform's native print dialog (which offers
+// Save as PDF); in a browser it falls back to the browser's own print dialog. File ▸ Print… reaches
+// it through printCurrent below.
+async function printReport() {
   document.body.classList.remove('printing-rifle');
   const api = napi();
   if (api?.Print) {
     try { await api.Print(); } catch (err) { setHint('could not print: ' + err.message); }
   } else { window.print(); }
-};
+}
+
+// printCurrent is File ▸ Print…: the rifle dialog's report when it is open, otherwise the entry
+// report when its tab is the active view.
+async function printCurrent() {
+  if (el('rifles-dialog').open) {
+    const r = rifleBy(state.rifleId);
+    if (!r) { setHint('no rifle selected to print'); return; }
+    await printRifleReport(r);
+    return;
+  }
+  if (reportActive()) { await printReport(); return; }
+  setHint('open the report or a rifle report to print');
+}
+
+// chooseFormat shows the format dialog (used by report save/export and overlay export) and
+// resolves to the selected value, or null if cancelled.
+const REPORT_FORMATS = [
+  { value: 'pdf', label: 'PDF document (*.pdf)' },
+  { value: 'rtf', label: 'Rich Text Format (*.rtf)' },
+  { value: 'docx', label: 'Word document (*.docx)' },
+];
+
+function chooseFormat(title, hint, formats, current) {
+  const dialog = el('save-report');
+  const select = el('save-report-format');
+  el('save-report-title').textContent = title || 'Save report';
+  el('save-report-hint').textContent = hint || '';
+  select.innerHTML = '';
+  for (const f of formats) {
+    const opt = document.createElement('option');
+    opt.value = f.value;
+    opt.textContent = f.label;
+    select.appendChild(opt);
+  }
+  select.value = formats.some(f => f.value === current) ? current : (formats[0]?.value || 'pdf');
+  return new Promise((resolve) => {
+    const end = () => {
+      dialog.removeEventListener('close', end);
+      if (dialog.returnValue !== 'save') { resolve(null); return; }
+      resolve(select.value);
+    };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    dialog.showModal();
+    select.focus();
+  });
+}
+
+function chooseReportFormat(title, hint) {
+  return chooseFormat(title, hint, REPORT_FORMATS, state.reportFormat || 'pdf');
+}
+
+// saveReport is File ▸ Save (choosePath false), File ▸ Save As… and Tools ▸ Export… (choosePath
+// true) in the Report tab: the entry report goes to PDF, RTF or Word .docx.
+async function saveReport(choosePath) {
+  const native = napi();
+  if (!native?.SaveReport) { setHint('saving a report is only available in the desktop window'); return; }
+  if (!state.dir) { setHint('open an entry first'); return; }
+  const format = await chooseReportFormat(choosePath ? 'Save report as' : 'Save report',
+    choosePath
+      ? 'Choose the format, then where to save the report (starting in data/report/).'
+      : 'Choose the format; File ▸ Save writes it into data/report/ (use File ▸ Save As… to choose a place).');
+  if (!format) return;
+  state.reportFormat = format;
+  // Tools ▸ Export can be used from the entry view even when the Report tab has never been loaded;
+  // the PDF prints the report view through the print stylesheet, so it needs the report HTML there.
+  if (format === 'pdf' && !el('report-pane').children.length) {
+    try { await loadReport(); } catch (err) { setHint('could not load the report: ' + err.message); return; }
+  }
+  try {
+    const path = await native.SaveReport(state.dir, format, !!choosePath);
+    if (path) setHint('saved report: ' + path);
+  } catch (err) { setHint('could not save report: ' + err.message); }
+}
+
+// exportEntryReport is Tools ▸ Export ▸ Entry…: the open entry's report, asking for the format
+// (PDF, RTF, Word) and where to save it, starting in data/report/.
+async function exportEntryReport() {
+  if (!state.dir) { setHint('open an entry first'); return; }
+  await saveReport(true);
+}
+
+// pickRifleForExport shows the rifle library as a list and resolves to the chosen rifle's id.
+function pickRifleForExport() {
+  const dialog = el('export-rifle-dialog');
+  const list = el('export-rifle-list');
+  const ok = el('export-rifle-ok');
+  list.innerHTML = '';
+  ok.disabled = true;
+  let selected = '';
+  const rifles = (state.rifles || []).slice().sort((a, b) =>
+    (a.name || '').localeCompare(b.name || '') || (a.caliber || '').localeCompare(b.caliber || ''));
+  if (!rifles.length) {
+    const li = document.createElement('li');
+    li.className = 'hint';
+    li.textContent = 'no rifles in the library';
+    list.appendChild(li);
+  } else {
+    for (const r of rifles) {
+      const li = document.createElement('li');
+      li.dataset.id = r.id;
+      const name = document.createElement('span');
+      name.textContent = r.name || r.id;
+      const cal = document.createElement('span');
+      cal.className = 'note';
+      cal.textContent = r.caliber || '';
+      li.append(name, cal);
+      const choose = () => {
+        selected = r.id;
+        list.querySelectorAll('li').forEach(x => x.classList.toggle('selected', x === li));
+        ok.disabled = false;
+      };
+      li.onclick = choose;
+      li.ondblclick = () => { choose(); dialog.close('export'); };
+      if (r.id === state.rifleId) { choose(); }
+      list.appendChild(li);
+    }
+  }
+  return new Promise((resolve) => {
+    const end = () => {
+      dialog.removeEventListener('close', end);
+      resolve(dialog.returnValue === 'export' && selected ? selected : null);
+    };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    dialog.showModal();
+    if (selected) ok.focus();
+  });
+}
+
+// exportRifleReport is Tools ▸ Export ▸ Rifle…: choose a rifle from the library, then the format
+// (PDF, RTF, Word) and where to save the rifle report, starting in data/report/.
+async function exportRifleReport() {
+  try { await loadRifles(); } catch { /* keep what the page has */ }
+  if (!state.rifles.length) { setHint('no rifles to export'); return; }
+  const id = await pickRifleForExport();
+  if (!id) return;
+  const r = rifleBy(id);
+  if (r) await saveRifleReportAs(r);
+}
 
 // A field commits on blur, and ⌘S can arrive while the cursor is still in it: the menu's Save would
 // then write the document as it was *before* the edit, and the redraw would put the old number back.
@@ -2386,21 +2541,37 @@ document.querySelectorAll('.mode').forEach(b => {
   };
 });
 
-// Export writes the picture, not the data: one PNG per target into output_artefacts/. It is in
-// the File menu in the window (there is no Export button on the toolbar any more).
+// exportOverlay is Tools ▸ Export ▸ Overlay: it writes the selected target's overlay PNG into the
+// entry's output_artefacts/ folder and records the picture under Photos with an export badge.
 async function exportOverlay() {
   const place = currentPlace(), t = currentTarget();
-  if (!place || !t) { setHint('pick a page and a target first'); return; }
-  if (!t.aim || (!t.aim.x && !t.aim.y)) { setHint('set the point of aim on ' + t.label + ' first'); return; }
-  if (!t.impacts || t.impacts.length === 0) { setHint('mark the holes on ' + t.label + ' first'); return; }
-  if (!place.pxPerMm) { setHint('set the reference scale on this page first'); return; }
-  const res = await api('/api/export/' + encodeURIComponent(state.dir), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ place: place.id, target: t.id, card: true }),
-  });
-  state.doc = res.document; state.derived = res.derived || {};
-  renderLists(); renderResults();
-  setHint('saved ' + res.files.join(', '));
+  if (!state.dir || !place || !t) {
+    await showMessage('Export overlay', 'Select a target page and a target first.');
+    return;
+  }
+  if (!t.aim || (!t.aim.x && !t.aim.y)) {
+    await showMessage('Export overlay', `Set the point of aim on ${t.label} first.`);
+    return;
+  }
+  if (!t.impacts || t.impacts.length === 0) {
+    await showMessage('Export overlay', `Mark the holes on ${t.label} first.`);
+    return;
+  }
+  if (!place.pxPerMm) {
+    await showMessage('Export overlay', 'Set the reference scale on this page first.');
+    return;
+  }
+  try {
+    const res = await api('/api/export/' + encodeURIComponent(state.dir), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ place: place.id, target: t.id, card: true }),
+    });
+    state.doc = res.document; state.derived = res.derived || {};
+    renderLists(); renderResults();
+    setHint('saved ' + res.files.join(', '));
+  } catch (err) {
+    await showMessage('Export overlay', 'Could not export the overlay:\n' + (err.message || err));
+  }
 }
 
 // Rotate the page's photograph 90° left; the server turns the stored points with the picture.
@@ -4505,11 +4676,9 @@ function rifleValueText(r, key, quantity) {
   return `${trim(base * u.factor + (u.offset || 0), u.decimals)} ${u.id}`;
 }
 
-// printRifleReport renders the rifle's information and its cached shoot history into the dedicated
-// print sheet and prints that sheet (native Wails print in the window, window.print in a browser).
-async function printRifleReport(r) {
-  const pane = el('rifle-print-pane');
-  if (!pane) return;
+// rifleReportHTML builds the rifle's information and its cached shoot history as the report
+// fragment used by print/PDF, RTF and Word export. photoSrc is a served URL or an embedded data URI.
+function rifleReportHTML(r, photoSrc) {
   const num = (key, quantity) => rifleValueText(r, key, quantity);
   const addRows = [];
   const add = (label, v) => { if (v !== undefined && v !== null && String(v).trim() !== '') addRows.push([label, String(v)]); };
@@ -4565,43 +4734,104 @@ async function printRifleReport(r) {
   // newest entry at the top, oldest at the bottom
   rows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.dir || '').localeCompare(a.dir || ''));
   const total = rows.reduce((n, u) => n + (u.shots || 0), 0);
-  const photo = r.photo
-    ? `<img class="rdoc-photo" alt="rifle photo" src="${riflePhotoURL(r, r.photo)}">`
+  const photo = r.photo && photoSrc
+    ? `<img class="rdoc-photo" alt="rifle photo" src="${escHtml(photoSrc)}">`
     : '';
   const infoHtml = addRows.map(([k, v]) => `<tr><td class="l">${escHtml(k)}</td><td class="l">${escHtml(v)}</td></tr>`).join('');
   const usageHtml = rows.length
     ? rows.map((u) => `<tr><td class="l">${escHtml(fmtDate(u.date))}</td><td class="l">${escHtml(u.location || '')}</td><td>${u.shots || 0}</td></tr>`).join('')
     : '<tr><td class="l" colspan="3">no entries counted yet</td></tr>';
-  pane.innerHTML = `<h1>Shooterslog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
+  return `<h1>Shooterslog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
     + `<div class="rdoc-summary"><b>Total shots: ${total}</b> · <b>Entries: ${rows.length}</b></div>`
     + photo
     + `<h2>Rifle</h2><table>${infoHtml}</table>`
     + `<h2>Shoot history</h2><table><thead><tr><th class="l">date</th><th class="l">location</th><th>shots</th></tr></thead>`
     + `<tbody>${usageHtml}</tbody></table>`
     + `<div class="rdoc-note">${r.shotCountUpdatedAt ? 'counts updated ' + escHtml(fmtStamp(r.shotCountUpdatedAt)) : 'counts not counted yet'}</div>`;
+}
 
-  // the paper and orientation follow Preferences ▸ Report
+// rifleReportPhoto returns the rifle photo as a data URI so the print/PDF, RTF and Word exports all
+// carry it; if the photo cannot be read the served URL is used as a fallback.
+async function rifleReportPhoto(r) {
+  if (!r.photo) return '';
+  const url = riflePhotoURL(r, r.photo);
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (res.ok) {
+      const blob = await res.blob();
+      return await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result));
+        fr.onerror = () => reject(fr.error);
+        fr.readAsDataURL(blob);
+      });
+    }
+  } catch { /* fall back to the served URL */ }
+  return url;
+}
+
+// applyRiflePrintPaper sets the printed paper and orientation from Preferences ▸ Report.
+function applyRiflePrintPaper() {
   let st = document.getElementById('rifle-print-style');
   if (!st) { st = document.createElement('style'); st.id = 'rifle-print-style'; document.head.appendChild(st); }
   const rep = state.cfg?.report || {};
   const pageSize = rep.pageSize || 'A4';
   const orientation = rep.orientation === 'landscape' ? 'landscape' : 'portrait';
   st.textContent = `@page { size: ${pageSize} ${orientation}; margin: 12mm; }`;
+}
 
-  // wait for the photo so it is in the printed page
-  if (r.photo) {
-    const url = riflePhotoURL(r, r.photo);
+// buildRifleReport renders the hidden print sheet and returns the HTML fragment with its photo
+// embedded. Print/PDF uses the sheet; RTF/Word converts the fragment.
+async function buildRifleReport(r) {
+  const photoSrc = await rifleReportPhoto(r);
+  const html = rifleReportHTML(r, photoSrc);
+  const pane = el('rifle-print-pane');
+  if (pane) pane.innerHTML = html;
+  applyRiflePrintPaper();
+  if (r.photo && photoSrc) {
     await new Promise((resolve) => {
-      const img = new Image(); img.onload = resolve; img.onerror = resolve; img.src = url;
+      const img = new Image(); img.onload = resolve; img.onerror = resolve; img.src = photoSrc;
       setTimeout(resolve, 800);
     });
   }
+  return html;
+}
+
+async function printRifleReport(r) {
+  if (!el('rifle-print-pane')) return;
+  await buildRifleReport(r);
   document.body.classList.add('printing-rifle');
   const native = napi();
   try {
     if (native?.Print) await native.Print();
     else window.print();
   } catch (err) { setHint('could not print: ' + err.message); }
+  finally { document.body.classList.remove('printing-rifle'); }
+}
+
+// saveRifleReportAs is File ▸ Save As… in the Rifles dialog and Tools ▸ Export ▸ Rifle…: the rifle
+// report is saved as PDF, RTF or Word where the user chooses, starting in data/report.
+async function saveRifleReportAs(r = rifleBy(state.rifleId)) {
+  const native = napi();
+  if (!native?.SaveRifleReport) { setHint('saving a rifle report is only available in the desktop window'); return; }
+  if (!r) { setHint('no rifle selected to save'); return; }
+  const format = await chooseReportFormat('Save rifle report',
+    'Choose the format, then where to save the rifle report (starting in data/report/).');
+  if (!format) return;
+  state.reportFormat = format;
+  try {
+    const html = await buildRifleReport(r);
+    const doc = `<!DOCTYPE html><html><body>${html}</body></html>`;
+    const base = 'Rifle_' + (r.name || r.id || 'report') + (r.caliber ? '_' + r.caliber : '');
+    if (format === 'pdf') document.body.classList.add('printing-rifle');
+    let path = '';
+    try {
+      path = await native.SaveRifleReport(doc, base, format, true);
+    } finally {
+      document.body.classList.remove('printing-rifle');
+    }
+    if (path) setHint('saved rifle report: ' + path);
+  } catch (err) { setHint('could not save rifle report: ' + err.message); }
 }
 
 function renderRiflesDialog() {
@@ -4745,15 +4975,21 @@ async function uploadRiflePhoto(mode) {
       if (mode !== 'extra') paths = paths.slice(0, 1);
       if (!paths.length) return;
       const photos = [];
+      const errors = [];
       for (const path of paths) {
-        const res = await api('/api/rifle-photo-path', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path, id: r.id, name: r.name, caliber: r.caliber, dir: r.dir || '' }),
-        });
-        if (res.dir) r.dir = res.dir;
-        photos.push(res.photo);
+        try {
+          const res = await api('/api/rifle-photo-path', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path, id: r.id, name: r.name, caliber: r.caliber, dir: r.dir || '' }),
+          });
+          if (res.dir) r.dir = res.dir;
+          if (!photos.includes(res.photo)) photos.push(res.photo);
+        } catch (err) {
+          errors.push(`${String(path).split(/[\\/]/).pop()}: ${err.message}`);
+        }
       }
-      applyRiflePhotos(mode, photos);
+      if (photos.length) applyRiflePhotos(mode, photos);
+      if (errors.length) await showMessage('Could not add rifle photo', errors.join('\n\n'));
     } catch (err) { setHint('could not upload rifle photo: ' + err.message); }
   } else {
     state.riflePhotoMode = mode;
@@ -4765,21 +5001,31 @@ async function uploadRiflePhoto(mode) {
 function applyRiflePhotos(mode, photos) {
   const r = rifleBy(state.rifleId);
   if (!r || !photos || !photos.length) return;
+  let added = 0;
   if (mode === 'extra') {
-    const added = [...photos];
-    // with no primary photo yet, the first uploaded one becomes the primary; the rest are extras
-    if (!r.photo && added.length) r.photo = added.shift();
-    if (added.length) {
-      r.photos = Array.isArray(r.photos) ? r.photos : [];
-      r.photos.push(...added);
+    const list = Array.isArray(r.photos) ? [...r.photos] : [];
+    for (const p of photos) {
+      if (!p || p === r.photo || list.includes(p)) continue;
+      if (!r.photo) { r.photo = p; added++; continue; }
+      list.push(p);
+      added++;
     }
-    setHint(photos.length === 1 ? 'rifle photo: ' + photos[0] : `rifle photos: added ${photos.length}`);
+    if (list.length) r.photos = list; else delete r.photos;
   } else {
-    r.photo = photos[0];
-    setHint('rifle photo: ' + r.photo);
+    const p = photos[0];
+    if (p && r.photo !== p) { r.photo = p; added = 1; }
+  }
+  if (!added) {
+    setHint('already attached: ' + photos[0]);
+    return;
   }
   markRifleDirty(r);
   renderRifleForm();
+  if (mode === 'extra') {
+    setHint(photos.length === 1 ? 'rifle photo: ' + photos[0] : `rifle photos: added ${added}`);
+  } else {
+    setHint('rifle photo: ' + r.photo);
+  }
 }
 
 function setPrimaryRiflePhoto(photo) {
@@ -4826,15 +5072,21 @@ el('rifle-photo-file').onchange = async (ev) => {
   const use = mode === 'extra' ? files : files.slice(0, 1);
   try {
     const photos = [];
+    const errors = [];
     for (const file of use) {
-      const fd = new FormData();
-      fd.append('file', file);
-      const q = `?id=${encodeURIComponent(r.id || '')}&name=${encodeURIComponent(r.name || '')}&caliber=${encodeURIComponent(r.caliber || '')}&dir=${encodeURIComponent(r.dir || '')}`;
-      const res = await api('/api/rifle-photo' + q, { method: 'POST', body: fd });
-      if (res.dir) r.dir = res.dir;
-      photos.push(res.photo);
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const q = `?id=${encodeURIComponent(r.id || '')}&name=${encodeURIComponent(r.name || '')}&caliber=${encodeURIComponent(r.caliber || '')}&dir=${encodeURIComponent(r.dir || '')}`;
+        const res = await api('/api/rifle-photo' + q, { method: 'POST', body: fd });
+        if (res.dir) r.dir = res.dir;
+        if (!photos.includes(res.photo)) photos.push(res.photo);
+      } catch (err) {
+        errors.push(`${file.name}: ${err.message}`);
+      }
     }
-    applyRiflePhotos(mode, photos);
+    if (photos.length) applyRiflePhotos(mode, photos);
+    if (errors.length) await showMessage('Could not add rifle photo', errors.join('\n\n'));
   } catch (err) { setHint('could not upload rifle photo: ' + err.message); }
   ev.target.value = '';
   state.riflePhotoMode = 'primary';

@@ -67,16 +67,26 @@ import (
 	"logbook/internal/render"
 )
 
-// handleReport renders one entry as a printable page. The first page carries what belongs to the
-// day: the entry, the conditions, and for each page its settings, its targets, their loads and the
-// overlay picture. The measurements — group, chronograph, shot table — start on a new page, so the
-// pictures are not broken up by tables.
+// handleReport serves the printable page of one entry from ReportHTML.
 func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	dir := strings.TrimPrefix(r.URL.Path, "/report/")
-	doc, err := s.Store.Load(dir)
+	body, err := s.ReportHTML(dir)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(body))
+}
+
+// ReportHTML renders one entry as a printable page. The first page carries what belongs to the
+// day: the entry, the conditions, and for each page its settings, its targets, their loads and the
+// overlay picture. The measurements — group, chronograph, shot table — start on a new page, so the
+// pictures are not broken up by tables. Export (RTF, Word) converts this same document.
+func (s *Server) ReportHTML(dir string) (string, error) {
+	doc, err := s.Store.Load(dir)
+	if err != nil {
+		return "", err
 	}
 	units := s.unitsFor(doc)
 	e := doc.Entry
@@ -114,7 +124,6 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 .doc .target-block + .target-block{page-break-before:always;break-before:page}
 @media print{
   .doc{padding:0}
-  .doc .noprint{display:none}
   .doc th,.doc td{padding:2px 6px}
   .doc img{max-width:100%;max-height:12cm;page-break-inside:avoid;break-inside:avoid}
   /* on a landscape sheet the height is short: the load table and the picture share the row */
@@ -124,7 +133,6 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
   .doc.landscape .target-block img{max-height:10cm;margin:0;justify-self:center}
 }
 </style></head><body style="margin:0;background:#fff"><div class="doc` + landscapeClass(orientation) + `">`)
-	b.WriteString(`<div class="noprint"><button onclick="window.print()">Print / Save as PDF</button></div>`)
 	b.WriteString(`<div class="report-head"><h1>Shooterslog - Logbook</h1>`)
 	if src := logoDataURI(); src != "" {
 		fmt.Fprintf(&b, `<img class="logo" src="%s" alt="Shooterslog Logbook">`, src)
@@ -435,8 +443,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.WriteString(`</div></body></html>`)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(b.String()))
+	return b.String(), nil
 }
 
 // fieldUnit resolves the unit for one load field: the target's own override for that field (or an

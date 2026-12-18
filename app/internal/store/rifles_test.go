@@ -94,12 +94,18 @@ func TestRifleLibraryRoundTrip(t *testing.T) {
 func TestRiflePhoto(t *testing.T) {
 	root := t.TempDir()
 	s := New(root)
-	rel, dir, err := s.SaveRiflePhoto("R-1", "Emirates", "300 PRC", "", bytes.NewReader([]byte{0x89, 'P', 'N', 'G'}), "Rifle Photo.PNG")
+	saved, err := s.SaveRifle(model.Rifle{ID: "R-1", Name: "Emirates", Caliber: "300 PRC"})
+	if err != nil {
+		t.Fatalf("SaveRifle: %v", err)
+	}
+	dir := saved[0].Dir
+	picture := []byte{0x89, 'P', 'N', 'G', 1}
+	rel, gotDir, err := s.SaveRiflePhoto("R-1", "Emirates", "300 PRC", "", bytes.NewReader(picture), "Rifle Photo.PNG")
 	if err != nil {
 		t.Fatalf("SaveRiflePhoto: %v", err)
 	}
-	if !strings.HasPrefix(rel, "rifles/"+dir+"/photos/") || !strings.HasSuffix(rel, ".png") || dir == "" {
-		t.Errorf("photo path = %q dir = %q", rel, dir)
+	if rel != "rifles/"+dir+"/photos/Rifle Photo.PNG" || gotDir != dir {
+		t.Errorf("photo path = %q dir = %q, want the original file name kept", rel, gotDir)
 	}
 	abs, err := s.RiflePhotoPath(dir, filepath.Base(rel))
 	if err != nil {
@@ -111,6 +117,19 @@ func TestRiflePhoto(t *testing.T) {
 	if abs != filepath.Join(root, "rifles", dir, "photos", filepath.Base(rel)) {
 		t.Errorf("photo path on disk = %q", abs)
 	}
+	// the same picture under the same name is the same import: same path, no second file
+	again, againDir, err := s.SaveRiflePhoto("R-1", "Emirates", "300 PRC", "", bytes.NewReader(picture), "Rifle Photo.PNG")
+	if err != nil || again != rel || againDir != dir {
+		t.Errorf("re-importing the same photo = %q %q %v, want %q %q", again, againDir, err, rel, dir)
+	}
+	ents, _ := os.ReadDir(filepath.Join(root, "rifles", dir, "photos"))
+	if len(ents) != 1 {
+		t.Errorf("re-importing the same photo should not create another file: %v", ents)
+	}
+	// a different picture with that name is a collision, not a silent rename/overwrite
+	if _, _, err := s.SaveRiflePhoto("R-1", "Emirates", "300 PRC", "", bytes.NewReader([]byte("other")), "Rifle Photo.PNG"); err == nil || !strings.Contains(err.Error(), "already") {
+		t.Errorf("a different photo with the same name should be refused, got %v", err)
+	}
 	if _, _, err := s.SaveRiflePhoto("R-1", "Emirates", "300 PRC", "", bytes.NewReader([]byte("x")), "not-a-picture.txt"); err == nil {
 		t.Errorf("a non-picture should be refused")
 	}
@@ -119,6 +138,45 @@ func TestRiflePhoto(t *testing.T) {
 	}
 	if _, err := s.RiflePhotoPath(dir, "../secret.jpg"); err == nil {
 		t.Errorf("a traversal photo name should be refused")
+	}
+}
+
+// Removing a photo in the Photos tab and saving the rifle deletes the picture from the rifle's
+// photos/ folder on disk; photos still referenced remain.
+func TestSaveRifleDeletesRemovedPhotos(t *testing.T) {
+	root := t.TempDir()
+	s := New(root)
+	saved, err := s.SaveRifle(model.Rifle{ID: "R-1", Name: "Emirates", Caliber: "300 PRC"})
+	if err != nil {
+		t.Fatalf("SaveRifle: %v", err)
+	}
+	r := saved[0]
+	p1, _, err := s.SaveRiflePhoto(r.ID, r.Name, r.Caliber, r.Dir, bytes.NewReader([]byte("one")), "one.png")
+	if err != nil {
+		t.Fatalf("SaveRiflePhoto one: %v", err)
+	}
+	p2, _, err := s.SaveRiflePhoto(r.ID, r.Name, r.Caliber, r.Dir, bytes.NewReader([]byte("two")), "two.png")
+	if err != nil {
+		t.Fatalf("SaveRiflePhoto two: %v", err)
+	}
+	r.Photo = p1
+	r.Photos = []string{p2}
+	saved, err = s.SaveRifle(r)
+	if err != nil {
+		t.Fatalf("SaveRifle refs: %v", err)
+	}
+	r = saved[0]
+	// remove the primary; the extra becomes primary
+	r.Photo = p2
+	r.Photos = nil
+	if _, err := s.SaveRifle(r); err != nil {
+		t.Fatalf("SaveRifle after remove: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p1))); !os.IsNotExist(err) {
+		t.Errorf("a removed photo should be deleted from disk: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p2))); err != nil {
+		t.Errorf("a photo still referenced should remain on disk: %v", err)
 	}
 }
 
@@ -168,6 +226,7 @@ func TestEnsureBootstrap(t *testing.T) {
 		filepath.Join(root, "index.json"),
 		filepath.Join(root, "rifles"),
 		filepath.Join(root, "data"),
+		filepath.Join(root, "data", "report"),
 	} {
 		if _, err := os.Stat(p); err != nil {
 			t.Errorf("bootstrap should create %s: %v", p, err)

@@ -13,7 +13,6 @@
   <nav id="tabs" class="tabs" aria-label="Views">
     <button id="tab-logbook" class="tab active" data-tab="logbook" title="The entry, its pages and its targets">Logbook</button>
   </nav>
-  <button id="btn-print" class="mini" title="Print the report" hidden>Print</button>
   <span id="entry-label" class="entry-label" title="Right-click to rename the entry — the directory follows (date · location · shooter)">no entry</span>
   <span class="title-sep" aria-hidden="true">-</span>
   <span id="page-label" class="entry-label page-label" title="Right-click to rename the target page">no target page</span>
@@ -153,6 +152,38 @@
     <div class="dialog-actions">
       <button value="cancel">Cancel</button>
       <button id="import-conflict-save" value="save" class="primary">Import</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="export-rifle-dialog">
+  <form method="dialog">
+    <h2>Export rifle report</h2>
+    <p class="hint">Choose a rifle, then the file format.</p>
+    <ul id="export-rifle-list" class="list"></ul>
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+      <button id="export-rifle-ok" value="export" class="primary" disabled>Continue…</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="save-report">
+  <form method="dialog">
+    <h2 id="save-report-title">Save report</h2>
+    <p class="hint" id="save-report-hint"></p>
+    <div class="settings">
+      <label class="rename-row"><span>Format</span>
+        <select id="save-report-format">
+          <option value="pdf">PDF document (*.pdf)</option>
+          <option value="rtf">Rich Text Format (*.rtf)</option>
+          <option value="docx">Word document (*.docx)</option>
+        </select>
+      </label>
+    </div>
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+      <button id="save-report-ok" value="save" class="primary">Save</button>
     </div>
   </form>
 </dialog>

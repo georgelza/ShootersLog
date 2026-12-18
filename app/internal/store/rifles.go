@@ -41,6 +41,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -293,12 +294,14 @@ func (s *Store) SaveRifle(r model.Rifle) ([]model.Rifle, error) {
 		oldDir = r.Dir // a new rifle may already have a photo folder from an upload
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
+	var oldRifle model.Rifle
+	hasOld := false
 	if oldDir != "" {
 		if b, err := os.ReadFile(filepath.Join(s.RifleDirPath(oldDir), "rifle.json")); err == nil {
-			var old model.Rifle
-			if json.Unmarshal(b, &old) == nil {
-				if old.CreatedAt != "" {
-					r.CreatedAt = old.CreatedAt
+			if json.Unmarshal(b, &oldRifle) == nil {
+				hasOld = true
+				if oldRifle.CreatedAt != "" {
+					r.CreatedAt = oldRifle.CreatedAt
 				}
 			}
 		}
@@ -325,10 +328,52 @@ func (s *Store) SaveRifle(r model.Rifle) ([]model.Rifle, error) {
 	if err := writeRifleFile(s.RifleDirPath(desired), r); err != nil {
 		return nil, err
 	}
+	if hasOld {
+		if err := s.removeDeletedRiflePhotos(desired, oldRifle, r); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.rebuildIndex(); err != nil {
 		return nil, err
 	}
 	return s.LoadRifles()
+}
+
+// removeDeletedRiflePhotos deletes pictures the saved rifle no longer references (a photo removed
+// in the Photos tab or replaced as primary). The files live in the rifle's own photos/ folder; a
+// renamed rifle folder already holds them when this runs.
+func (s *Store) removeDeletedRiflePhotos(dir string, old, now model.Rifle) error {
+	keep := map[string]bool{}
+	add := func(refs ...string) {
+		for _, ref := range refs {
+			if ref != "" {
+				keep[filepath.Base(ref)] = true
+			}
+		}
+	}
+	add(now.Photo)
+	add(now.Photos...)
+	remove := map[string]bool{}
+	oldRefs := append([]string{old.Photo}, old.Photos...)
+	for _, ref := range oldRefs {
+		if ref == "" {
+			continue
+		}
+		name := filepath.Base(ref)
+		if name != "" && name != "." && name != ".." && !keep[name] {
+			remove[name] = true
+		}
+	}
+	if len(remove) == 0 {
+		return nil
+	}
+	photosDir := filepath.Join(s.RifleDirPath(dir), "photos")
+	for name := range remove {
+		if err := os.Remove(filepath.Join(photosDir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteRifle removes one rifle folder (and its photos) and returns what remains.
@@ -478,15 +523,24 @@ func (s *Store) UpdateRifleUsage(id string, reset bool) ([]model.Rifle, model.Ri
 	return list, *r, nil
 }
 
-// SaveRiflePhoto copies a picture into rifles/<dir>/photos/ and returns its path relative to the
-// rifle folder ("photos/<name>") and the rifle folder. The folder is resolved from the rifle id
-// when it exists; otherwise the supplied current dir or name/caliber gives a new one.
+// SaveRiflePhoto copies a picture into rifles/<dir>/photos/ under its own file name and returns
+// its path relative to the logbook root ("rifles/<dir>/photos/<name>") and the rifle folder. The
+// folder is resolved from the rifle id when it exists; otherwise the supplied current dir or
+// name/caliber gives a new one.
+//
+// A photo already there with the same name and identical contents is the same import: its path
+// is returned without writing a duplicate. A different picture with that name is a collision and
+// is refused so neither file is silently overwritten or renamed.
 func (s *Store) SaveRiflePhoto(rifleID, name, caliber, currentDir string, src io.Reader, originalName string) (photo, dir string, err error) {
-	ext := strings.ToLower(filepath.Ext(originalName))
+	baseName := riflePhotoBaseName(originalName)
+	ext := strings.ToLower(filepath.Ext(baseName))
 	switch ext {
 	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic":
 	default:
 		return "", "", fmt.Errorf("not a picture: %s", originalName)
+	}
+	if baseName == "" || baseName == "." || baseName == ".." {
+		return "", "", fmt.Errorf("bad picture file name: %s", originalName)
 	}
 	dir, err = s.findRifleDir(rifleID)
 	if err != nil {
@@ -502,22 +556,69 @@ func (s *Store) SaveRiflePhoto(rifleID, name, caliber, currentDir string, src io
 	if err := os.MkdirAll(photosDir, 0o755); err != nil {
 		return "", "", err
 	}
-	fileName := fmt.Sprintf("rifle_%d%s", time.Now().UnixNano(), ext)
-	dst := filepath.Join(photosDir, fileName)
-	f, err := os.Create(dst)
+	data, err := io.ReadAll(src)
 	if err != nil {
 		return "", "", err
 	}
-	if _, err := io.Copy(f, src); err != nil {
+	// look for the name case-insensitively: logbooks move between macOS/Windows and Linux
+	existingName := ""
+	if ents, err := os.ReadDir(photosDir); err == nil {
+		for _, e := range ents {
+			if !e.IsDir() && strings.EqualFold(e.Name(), baseName) {
+				existingName = e.Name()
+				break
+			}
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", "", err
+	}
+	if existingName != "" {
+		existing, err := os.ReadFile(filepath.Join(photosDir, existingName))
+		if err != nil {
+			return "", "", err
+		}
+		rel := "rifles/" + dir + "/photos/" + existingName
+		if bytes.Equal(existing, data) {
+			return rel, dir, nil
+		}
+		return "", "", fmt.Errorf("a different photo named %q is already in rifles/%s/photos/ — rename one of them and try again", existingName, dir)
+	}
+	f, err := os.CreateTemp(photosDir, ".rifle-photo-*.tmp")
+	if err != nil {
+		return "", "", err
+	}
+	tmp := f.Name()
+	if _, err := f.Write(data); err != nil {
 		f.Close()
-		os.Remove(dst)
+		os.Remove(tmp)
 		return "", "", err
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(dst)
+		os.Remove(tmp)
 		return "", "", err
 	}
-	return "rifles/" + dir + "/photos/" + fileName, dir, nil
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		os.Remove(tmp)
+		return "", "", err
+	}
+	dst := filepath.Join(photosDir, baseName)
+	if err := os.Rename(tmp, dst); err != nil {
+		os.Remove(tmp)
+		return "", "", err
+	}
+	return "rifles/" + dir + "/photos/" + baseName, dir, nil
+}
+
+// riflePhotoBaseName is the imported picture's own file name, stripped of any folder and of
+// characters a file system refuses. The same source photo therefore keeps the same name: adding
+// it again finds it (and a different picture with that name is reported as a collision).
+func riflePhotoBaseName(originalName string) string {
+	name := strings.ReplaceAll(originalName, `\`, "/")
+	name = filepath.Base(name)
+	name = strings.TrimSpace(name)
+	name = illegal.ReplaceAllString(name, "_")
+	name = strings.Trim(name, ". ")
+	return name
 }
 
 // RiflePhotoPath resolves a picture name inside one rifle's photos/ folder, refusing traversal.

@@ -18,6 +18,8 @@
 //
 //   Functions/Types:
 //       func (a *App) printReport()
+//       func (a *App) saveReportPDF()
+//       func printPaper()
 //       func paperPoints()
 //
 //   License:
@@ -32,21 +34,58 @@ package main
 /*
 #cgo CFLAGS: -x objective-c -fobjc-arc
 #cgo LDFLAGS: -framework Cocoa -framework WebKit
-void shooterslogPrint(double widthPt, double heightPt, int landscape);
+#include <stdlib.h>
+int shooterslogPrint(double widthPt, double heightPt, int landscape);
+int shooterslogSavePDF(const char *path, double widthPt, double heightPt, int landscape);
 */
 import "C"
 
-import "logbook/internal/config"
+import (
+	"fmt"
+	"unsafe"
+
+	"logbook/internal/config"
+)
 
 // printReport prints the window's page on the paper config.json names: the paper size in points, the
 // orientation as chosen, and no print margins (the report's own @page margin lays it out).
-func (a *App) printReport() {
-	width, height := paperPoints(a.config)
-	landscape := C.int(0)
-	if a.config != nil && a.config.Report.Orientation == "landscape" {
+func (a *App) printReport() error {
+	if a.ctx == nil {
+		return fmt.Errorf("no window")
+	}
+	width, height, landscape := printPaper(a.config)
+	if C.shooterslogPrint(C.double(width), C.double(height), C.int(landscape)) == 0 {
+		return fmt.Errorf("the print dialog could not be opened")
+	}
+	return nil
+}
+
+// saveReportPDF writes the window's page straight to path as a PDF, using the same print CSS and
+// paper settings as printReport.
+func (a *App) saveReportPDF(path string) error {
+	if a.ctx == nil {
+		return fmt.Errorf("no window")
+	}
+	if path == "" {
+		return fmt.Errorf("no file to save")
+	}
+	width, height, landscape := printPaper(a.config)
+	cpath := C.CString(path)
+	defer C.free(unsafe.Pointer(cpath))
+	if C.shooterslogSavePDF(cpath, C.double(width), C.double(height), C.int(landscape)) == 0 {
+		return fmt.Errorf("the PDF could not be written to %s", path)
+	}
+	return nil
+}
+
+// printPaper is the configured paper in points, portrait, and whether it should print landscape.
+func printPaper(cfg *config.Config) (float64, float64, int) {
+	width, height := paperPoints(cfg)
+	landscape := 0
+	if cfg != nil && cfg.Report.Orientation == "landscape" {
 		landscape = 1
 	}
-	C.shooterslogPrint(C.double(width), C.double(height), landscape)
+	return width, height, landscape
 }
 
 // paperPoints is the paper in PostScript points (1 mm = 72/25.4 pt), portrait: width < height.

@@ -80,6 +80,29 @@ func TestClassifyFolder(t *testing.T) {
 	}
 }
 
+// The report export names are safe file names and the format spellings map to the three formats.
+func TestReportExportNamesAndFormats(t *testing.T) {
+	cases := map[string]string{
+		"Rifle_Tika 6.5/Creedmoor": "Rifle_Tika_6.5_Creedmoor",
+		"  .hidden?  ":             "hidden",
+		"":                         "report",
+	}
+	for in, want := range cases {
+		if got := safeReportFileName(in); got != want {
+			t.Errorf("safeReportFileName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for format, want := range map[string]string{"": "pdf", "PDF": "pdf", "rtf": "rtf", "Word": "docx", "doc": "docx"} {
+		got, err := parseReportFormat(format)
+		if err != nil || got.id != want {
+			t.Errorf("parseReportFormat(%q) = %q, %v; want %q", format, got.id, err, want)
+		}
+	}
+	if _, err := parseReportFormat("exe"); err == nil {
+		t.Error("an unknown format should be refused")
+	}
+}
+
 // Importing accepts several selected entry folders, or a folder that holds several entries (such as
 // a copied data/ directory); stray and hidden folders are ignored and duplicates collapse.
 func TestExpandEntryDirs(t *testing.T) {

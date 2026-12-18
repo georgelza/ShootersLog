@@ -30,6 +30,8 @@
 //       func (App) applyConfig()
 //       func isFile()
 //       func (App) Print()
+//       func (App) SaveReport()
+//       func (App) SaveRifleReport()
 //       func (App) About()
 //       func (App) RevealRoot()
 //       func pickFilter()
@@ -297,7 +299,7 @@ func (a *App) SaveEntryAs(dir string) (string, error) {
 	if dir == "" {
 		return "", fmt.Errorf("no entry is open")
 	}
-	source := filepath.Join(a.root, dir, "logbook.json")
+	source := filepath.Join(a.root, "data", dir, "logbook.json")
 	if _, err := os.Stat(source); err != nil {
 		return "", err
 	}
@@ -349,11 +351,168 @@ func isFile(path string) bool {
 
 // Print hands the report to the platform's print dialog. The report is shown in a tab, and the
 // print stylesheet leaves only that tab on the paper.
-func (a *App) Print() {
+func (a *App) Print() error {
 	if a.ctx == nil {
-		return
+		return fmt.Errorf("no window")
 	}
-	a.printReport()
+	return a.printReport()
+}
+
+// reportFileFormat is one of the editable/printable report exports: PDF, RTF or Word.
+type reportFileFormat struct {
+	id    string
+	ext   string
+	label string
+}
+
+func parseReportFormat(format string) (reportFileFormat, error) {
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case "", "pdf":
+		return reportFileFormat{"pdf", ".pdf", "PDF document"}, nil
+	case "rtf":
+		return reportFileFormat{"rtf", ".rtf", "Rich Text Format"}, nil
+	case "docx", "doc", "word":
+		return reportFileFormat{"docx", ".docx", "Word document"}, nil
+	default:
+		return reportFileFormat{}, fmt.Errorf("unknown report format %q", format)
+	}
+}
+
+// reportSavePath is where an export goes: data/report/<defaultBase>.<ext> for Save, or the native
+// save panel starting in data/report for Save As / Export.
+func (a *App) reportSavePath(defaultBase string, f reportFileFormat, choosePath bool) (string, error) {
+	reportDir := filepath.Join(a.root, "data", "report")
+	if err := os.MkdirAll(reportDir, 0o755); err != nil {
+		return "", err
+	}
+	name := safeReportFileName(defaultBase) + f.ext
+	target := filepath.Join(reportDir, name)
+	if !choosePath {
+		return target, nil
+	}
+	chosen, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+		Title:            "Save the report",
+		DefaultFilename:  name,
+		DefaultDirectory: reportDir,
+		Filters:          []wailsruntime.FileFilter{{DisplayName: f.label, Pattern: "*" + f.ext}},
+	})
+	if err != nil || chosen == "" {
+		return "", err
+	}
+	// the chosen format decides the extension; a typed name without it (or with another one) gets it
+	if !strings.EqualFold(filepath.Ext(chosen), f.ext) {
+		chosen = strings.TrimSuffix(chosen, filepath.Ext(chosen)) + f.ext
+	}
+	return chosen, nil
+}
+
+func safeReportFileName(s string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(s) {
+		switch {
+		case r < 32 || r == ' ' || strings.ContainsRune(`\/:*?"<>|`, r):
+			b.WriteByte('_')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	out := strings.Trim(b.String(), "._")
+	if out == "" {
+		return "report"
+	}
+	return out
+}
+
+func writeReportBytes(target string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(target, data, 0o644)
+}
+
+// SaveReport writes the report of the open entry in the chosen format: PDF, RTF or Word (.docx).
+// With choosePath false — File ▸ Save — it goes straight into data/report as
+// Logbook_<entry>.<ext>, replacing the previous one; with choosePath true — File ▸ Save As… or
+// Tools ▸ Export… — the native save panel names the file, starting in data/report.
+func (a *App) SaveReport(dir, format string, choosePath bool) (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("no window")
+	}
+	if dir == "" {
+		return "", fmt.Errorf("no entry is open")
+	}
+	f, err := parseReportFormat(format)
+	if err != nil {
+		return "", err
+	}
+	target, err := a.reportSavePath("Logbook_"+dir, f, choosePath)
+	if err != nil {
+		return "", err
+	}
+	if f.id == "pdf" {
+		if err := a.saveReportPDF(target); err != nil {
+			return "", err
+		}
+		return target, nil
+	}
+	var data []byte
+	switch f.id {
+	case "rtf":
+		data, err = a.server.ReportRTF(dir)
+	default:
+		data, err = a.server.ReportDOCX(dir)
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := writeReportBytes(target, data); err != nil {
+		return "", err
+	}
+	return target, nil
+}
+
+// SaveRifleReport saves the rifle report the page rendered (as HTML, with its photo embedded) in
+// the chosen format: PDF, RTF or Word (.docx). It always asks where to save, starting in
+// data/report, like Save As / Export for the entry report.
+func (a *App) SaveRifleReport(html, name, format string, choosePath bool) (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("no window")
+	}
+	if strings.TrimSpace(html) == "" {
+		return "", fmt.Errorf("no rifle report to save")
+	}
+	f, err := parseReportFormat(format)
+	if err != nil {
+		return "", err
+	}
+	base := strings.TrimSpace(name)
+	if base == "" {
+		base = "Rifle_report"
+	}
+	target, err := a.reportSavePath(base, f, choosePath)
+	if err != nil {
+		return "", err
+	}
+	if f.id == "pdf" {
+		if err := a.saveReportPDF(target); err != nil {
+			return "", err
+		}
+		return target, nil
+	}
+	var data []byte
+	switch f.id {
+	case "rtf":
+		data, err = httpserver.ReportHTMLToRTF(html)
+	default:
+		data, err = httpserver.ReportHTMLToDOCX(html)
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := writeReportBytes(target, data); err != nil {
+		return "", err
+	}
+	return target, nil
 }
 
 // About returns the About text (the window's Help ▸ About dialog is rendered by the page so its

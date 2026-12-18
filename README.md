@@ -53,7 +53,14 @@ the program.
 
 ## Starting it
 
-*If you got hold of the application via the Github repo.*
+You got 2 options.
+
+- download the GIT repo and build the application or
+- download a precompiled binary uploaded to Dropbox.
+
+First up is the Git Repo [Shooterslog Git Repo](https://github.com/georgelza/ShotLog_Logbook.git), which is then followed by the Dropbox 
+
+### Github Repo.
 
 | | |
 |:---|:---|
@@ -87,7 +94,7 @@ the build itself still runs natively on Linux when `make linux` is used there.
 - `data/` and
 - `rifles/` folders are created when they are missing.
 
-## Download Precompiled Binary
+### Download Precompiled Binary
 
 I've gone ahead and precompiled and uploaded binaries to Dropbox: 
 
@@ -422,18 +429,25 @@ history — `date`, `location`, `shots` and a **Total shots** row — plus `shot
 - Both cache their result on the rifle in its `rifle.json` (`shotCount`, `shotCountUpdatedAt`,
   `shotUsage`) — the counter only changes when one of these buttons is pressed.
 - **Print rifle report** is a dedicated print on the rifle page: it prints the rifle's information
-  (including photo, units, dates and formatted dates) and its shoot history (date · location · shots),
+  (including its primary photo stretched across the first page, units, dates and formatted dates) and
+  its shoot history (date · location · shots),
   with **Total shots · Entries** in the summary at the top and the entries listed newest first, oldest
-  last, using the configured paper size and orientation. The entry report's **Print** remains separate.
+  last, using the configured paper size and orientation. **File ▸ Print…** (⌘P) does the same while the
+  Rifles dialog is open; **File ▸ Save As…** (or **Tools ▸ Export ▸ Rifle…**, which first shows the
+  rifle list) saves the rifle report as **PDF**, **RTF** or **Word `.docx`**, starting in `data/report/`,
+  just like the entry report. The entry report's print and Save remain separate.
 
 **Rifle photos.** The photos live in `rifles/<name>_<caliber>/photos/`; the rifle
 record keeps `photo` (the primary, shown on the Rifle tab and in the printed rifle report) and `photos`
 (the additional gallery). **Add photo…** in the Photos tab uploads several photos at once (native
 multi-file dialog via `PickFiles`, or a multiple file input in a browser); with no primary yet the first
-uploaded photo becomes the primary. A star over a thumbnail makes that photo primary and moves the old
-primary into the gallery; the small **−** over a thumbnail removes it (removing the primary promotes the
-next photo). The Rifle tab shows the primary photo only — no upload/remove buttons there; clicking it
-opens the Photos tab.
+uploaded photo becomes the primary. Photos keep their own file name in `photos/`: adding the same
+picture again is treated as already attached (no duplicate file), and a different picture with an
+existing name is refused as a name collision instead of being silently renamed or overwritten. A star
+over a thumbnail makes that photo primary and moves the old primary into the gallery; the small **−**
+over a thumbnail removes it (saving the rifle also deletes the picture file from `photos/`; removing
+the primary promotes the next photo). The Rifle tab shows the primary photo only, as a larger
+preview (up to 360×220 px) — no upload/remove buttons there; clicking it opens the Photos tab.
 
 ### Group · \<target\>
 
@@ -542,7 +556,7 @@ session table prints the same five figures.
 | **Mark impact** | one click per hole, numbered in the order you click; needs a target, a scale and an aim, and binds the hole to the shot chosen in *Mapping* if one is |
 | zoom `−` `%` `+` **Fit**, **wheel** | the view; *wheel* enables the mouse wheel for zoom (unticked by default; **Preferences ▸ Behaviour ▸ Wheel zoom by default** sets the starting state and stores it as `wheelZoom` in `config.json`) |
 | **↺ 90°** | rotates the page's photograph 90° left after it was added (or replaced), turning the reference points, aim, holes, number placement and overlay boxes with it. Useful when a portrait/landscape phone photo came in sideways |
-| **File ▸ Export Overlay** | writes the **selected target's** overlay — the page's photograph with that target's marks and the ticked cards — to `output_artefacts/` (`<page>_t<n>_<calibre>_<powder>_<charge>_overlay.png`); needs a page and a target selected, with an aim, holes and a scale. The file appears under Photos with an `export` badge |
+| **Tools ▸ Export ▸ Overlay** | writes the **selected target's** overlay — the page's photograph with that target's marks and the ticked cards — to `output_artefacts/` (`<page>_t<n>_<calibre>_<powder>_<charge>_overlay.png`); needs a page and a target selected, with an aim, holes and a scale. The file appears under Photos with an `export` badge |
 
 `Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group
 circle; the selected target's cards are drawn when their Group/Chronograph ticks are on.
@@ -562,15 +576,21 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 | Menu | Items |
 |:---|:---|
 | **Shooterslog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Shooterslog Logbook* (⌘Q) |
-| **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
+| **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose · *Print…* (⌘P) — the entry report while the Report tab is showing, or the selected rifle's report while the Rifles dialog is open |
 | **Edit** | the platform's usual items |
-| **Tools** | *Import Entries…* — copy one or more complete entry data packs into this logbook · *Import Rifle…* — copy a rifle data pack into `rifles/` · *Export Overlay* — write the selected target's overlay PNG to `output_artefacts/` |
+| **Tools** | *Import Entries…* — copy one or more complete entry data packs into this logbook · *Import Rifle…* — copy a rifle data pack into `rifles/` · *Export ▸ Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Export ▸ Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Export ▸ Overlay* — write the selected target's overlay PNG to `output_artefacts/` |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
 | **Help** | *About Shooterslog Logbook* · *Open Logbook Folder* |
 
 *Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
 that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is
-shown. Anything else is refused with the reason.
+shown. Anything else is refused with the reason. In the Report tab, *Save* (⌘S) writes the report
+as PDF, RTF or Word `.docx` into `data/report/`, while *Save As…* (⇧⌘S) and *Tools ▸ Export ▸
+Entry…* ask for the format and where to save it. *Tools ▸ Export ▸ Rifle…* first lists the rifle
+library, then asks for the format and where to save the chosen rifle's report. While the Rifles
+dialog is open, *Save* saves the rifle, *Print…* prints its report, and *Save As…* opens the format
+choices for the selected rifle. *Tools ▸ Export ▸ Overlay* keeps the selected target's PNG export
+in `output_artefacts/`.
 
 *Tools ▸ Import Entries…* takes one or more folders that are complete **entry data packs** — a
 directory holding `logbook.json` together with its `source_artefacts/`, `chrono/`, `output_artefacts/`
@@ -589,9 +609,14 @@ backed up on one computer and restored on another.
 
 ## Report (Window ▸ Report)
 
-A tab beside *Logbook* in the title bar, holding the printable report of the open entry. **Print**
-(beside the tabs, in the window) sends it to the platform's print dialog; in a browser the report's own
-*Print / Save as PDF* button does.
+A tab beside *Logbook* in the title bar, holding the printable report of the open entry. While the
+**Report** tab is showing, **File ▸ Save** (⌘S) and **File ▸ Save As…** (⇧⌘S) first ask for the
+format — **PDF**, **RTF** (with tables and embedded pictures) or **Word document (.docx)** — then
+**Save** writes `data/report/Logbook_<entry>.<ext>` and **Save As…** opens the native save panel
+(starting in `data/report/`) to choose the name and place. **Tools ▸ Export ▸ Entry…** does the same
+from anywhere in the entry view, and **Tools ▸ Export ▸ Rifle…** does it for a rifle chosen from a
+list. **File ▸ Print…** (⌘P) opens the platform's print dialog (with *Save as PDF* as usual). In a
+browser, use the browser's own *File ▸ Print*.
 
 The heading is **Shooterslog - Logbook** with the program's icon at the right of the heading line (no date
 — the day is in the table below). The report is rendered into the tab itself rather than into a frame,
@@ -709,8 +734,8 @@ Keeping the records in `data/` and the program in `app/` means the two never mix
 you back up or move to another machine, `app/` is what you replace when there is a new version. The
 root itself holds the settings (`config.json`), the derived index (`index.json` with `entries` and `rifles`), the rifle library (`rifles/`)
 and its `photos/` folder), the launcher and the documents. On first start in an empty folder the root
-is bootstrapped: `config.json`, `index.json` (`{"entries":[],"rifles":[]}`), `rifles/`,
-`data/` and `rifles/` are created.
+is bootstrapped: `config.json`, `index.json` (`{"entries":[],"rifles":[]}`), `data/` (with
+`data/report/` for saved report PDFs) and `rifles/` are created.
 
 **`index.json`** stays in the root (not in `data/`) and is derived: written on every save, never
 edited by hand, rebuilt when missing.
@@ -784,8 +809,8 @@ managed by **File ▸ Rifles…** (the library dialog):
       "suppressorMake": "Pixie", "suppressorModel": "…",
       "brakeMake": "Area 419", "brakeModel": "…",
       "gunLicenseNumber": "LIC-2026-99", "gunLicenseIssueDate": "2026-01-15",
-      "photo": "rifles/<name>_<caliber>/photos/rifle_1797….jpg",
-      "photos": ["rifles/<name>_<caliber>/photos/rifle_1797….png"],
+      "photo": "rifles/<name>_<caliber>/photos/IMG_0123.jpg",
+      "photos": ["rifles/<name>_<caliber>/photos/range-bench.png"],
       "notes": "…",
       "units": { "barrelLength_mm": "in" },
       "created_at": "2026-12-15T14:11:45Z",

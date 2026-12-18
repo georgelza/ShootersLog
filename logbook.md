@@ -2454,9 +2454,12 @@ the two containers behave the same; Enter confirms, Escape cancels.
 **The report is a tab.** `Report` used to call `window.open(…, '_blank')`: there is no browser tab inside the window, and
 the call took the program down. It opens a **tab in the title bar** now — the strip sits between the *Logbook* name and the
 buttons — holding the report page in a frame. The `×` on the tab closes it, the *Logbook* tab returns to the entry, and the
-report reloads when the entry changes. In the window a *Print* button appears beside the tabs and hands the report to the
-platform's print dialog (`runtime.WindowPrint`), with a print stylesheet that leaves only the report on the paper; in a
-browser the report's own *Print / Save as PDF* button does it.
+report reloads when the entry changes. In the window **File ▸ Print…** (⌘P) hands the report to the platform's print
+dialog (with *Save as PDF*), while **File ▸ Save** (⌘S) writes it straight into `data/report/`,
+**File ▸ Save As…** (⇧⌘S) chooses the place, and **Tools ▸ Export ▸ Entry…** does the same for the open entry
+(or **Export ▸ Rifle…**, choosing from the rifle list, for a rifle) — all offer **PDF**, **RTF** or **Word (.docx)** (the RTF
+and Word exports carry the tables and embedded overlay pictures too); the print stylesheet leaves only the report
+on the paper. In a browser use the browser's own *File ▸ Print*.
 
 #### 16.4.13 One toolbar, one Preferences, and files the page cannot open itself
 
@@ -2970,9 +2973,12 @@ length unit picker with its own per-field override key `scopeMountHeight_mm`). A
 
 - **Photos tab.** `Rifle.Photos []string` holds additional photos (`photos` in `rifles.json`); the **Photos** tab adds
   them with the same upload path as the primary (`/api/rifle-photo` or `/api/rifle-photo-path` → root `photos/`),
-  shows a thumbnail gallery with Remove per photo, and leaves the primary photo on the **Rifle** tab (its preview was
-  reduced to max 56×90 px so it no longer eats the form's vertical height). `state.riflePhotoMode` chooses whether the
-  hidden picker sets `photo` (primary) or appends to `photos`.
+  shows a thumbnail gallery with Remove per photo, and leaves the primary photo on the **Rifle** tab as a larger preview
+  (up to 360×220 px). `state.riflePhotoMode` chooses whether the
+  hidden picker sets `photo` (primary) or appends to `photos`. Imports keep the photo's own file name (cleaned for
+  the filesystem): adding the same picture again returns the existing path and attaches nothing twice, while a
+  different picture with the same name is refused with a collision message instead of being silently renamed.
+  `SaveRifle` also deletes the picture files a saved rifle no longer references from its `photos/` folder.
 - **Zero range.** On the Rifle tab after bullet diameter: `ZeroRangeM` (stored in metres, `zeroRange_m`) with a
   `m`/`yd` dropdown (`zeroRangeUnit`); changing the unit re-displays the same distance converted.
 - **Scope / mount fields.** Under the reticle: scope tube diam (`scopeTubeDiam_mm`, diameter unit picker), **scope
@@ -3139,7 +3145,7 @@ row selection/override (`render_test.go`).
 #### 16.4.50 Page rotation, per-card overlay ticks, more overlay rows, File ▸ Export
 
 - **Rotate left 90°** sits on the toolbar where Overlay used to be (`btn-rotate-left`); **Export** moved to
-  **File ▸ Export Overlay** (menu action `export`). `POST /api/place-rotate/<entry>` decodes the page photo,
+  **Tools ▸ Export ▸ Overlay** (menu action `export-overlay`). `POST /api/place-rotate/<entry>` decodes the page photo,
   rotates its pixels 90° left, turns the stored reference points and aim in the image, hole offsets `(x_mm, y_mm)`
   to `(-y_mm, x_mm)`, and placement fractions `(fx, fy)` to `(fy, 1-fx)`, then saves the entry. The page reloads the
   rotated photo and refits the view.

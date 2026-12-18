@@ -10,7 +10,7 @@
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20
 //
-//   The menu bar: Shooterslog, File, Edit, Window and Help.
+//   The menu bar: Shooterslog, File, Edit, Tools, Window and Help.
 //
 //   Functions/Types:
 //       func (App) menu()
@@ -35,7 +35,7 @@ import (
 // On macOS the *first* submenu is the application menu, whatever it is called — which is why the
 // File items were showing up under the program's name: the File submenu was first. The application
 // menu is therefore declared first and explicitly ("Shooterslog": Preferences, Reload, Quit),
-// followed by File (new, open, save, save as), Edit, Window and Help.
+// followed by File (new, open, save, save as, print), Edit, Tools, Window and Help.
 func (a *App) menu() *menu.Menu {
 	application := menu.NewMenuFromItems(
 		menu.Text("Preferences…", keys.CmdOrCtrl(","), func(*menu.CallbackData) {
@@ -75,12 +75,23 @@ func (a *App) menu() *menu.Menu {
 		menu.Text("Save As…", keys.Combo("s", keys.CmdOrCtrlKey, keys.ShiftKey), func(*menu.CallbackData) {
 			a.emit("save-as")
 		}),
+		menu.Separator(),
+		menu.Text("Print…", keys.CmdOrCtrl("p"), func(*menu.CallbackData) {
+			a.emit("print")
+		}),
+	)
+	// Export is a submenu: Entry… and Rifle… both ask for the format (PDF, RTF, Word) next; Rifle…
+	// first shows the rifle list. Overlay is the selected target’s PNG written to output_artefacts/.
+	export := menu.NewMenuFromItems(
+		menu.Text("Entry…", nil, func(*menu.CallbackData) { a.emit("export-entry") }),
+		menu.Text("Rifle…", nil, func(*menu.CallbackData) { a.emit("export-rifle") }),
+		menu.Text("Overlay", nil, func(*menu.CallbackData) { a.emit("export-overlay") }),
 	)
 	tools := menu.NewMenuFromItems(
 		menu.Text("Import Entries…", nil, func(*menu.CallbackData) { a.emit("import-entries") }),
 		menu.Text("Import Rifle…", nil, func(*menu.CallbackData) { a.emit("import-rifle") }),
 		menu.Separator(),
-		menu.Text("Export Overlay", nil, func(*menu.CallbackData) { a.emit("export") }),
+		menu.SubMenu("Export", export),
 	)
 	// Window: the report as a tab, and the usual window items. The toolkit's Window-menu role is a
 	// whole submenu of its own and cannot carry an extra item, so the items are named here.

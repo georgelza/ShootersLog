@@ -94,14 +94,14 @@ func New(root string) *Store { return &Store{Root: root} }
 // copy and its working files do not mix with the shoot records.
 func (s *Store) entriesDir() string { return filepath.Join(s.Root, "data") }
 
-// Ensure is the minimum bootstrap of a logbook root: the root, data/ and rifles/ folders exist; a
+// Ensure is the minimum bootstrap of a logbook root: the root, data/, data/report and rifles/ folders exist; a
 // older root rifles.json is migrated into rifles/<name>_<caliber>/; and index.json is written in
 // its current shape ({entries, rifles}). config.json is made by config.Ensure.
 func (s *Store) Ensure() error {
 	if err := os.MkdirAll(s.Root, 0o755); err != nil {
 		return err
 	}
-	for _, dir := range []string{s.entriesDir(), s.RiflesDir()} {
+	for _, dir := range []string{s.entriesDir(), filepath.Join(s.entriesDir(), "report"), s.RiflesDir()} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}

@@ -130,6 +130,8 @@ dialog h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter
 .sep { width: 1px; height: 20px; background: var(--mid); margin: 0 4px; }
 .shots { max-height: 220px; overflow: auto; }
 .shots li { cursor: grab; font-variant-numeric: tabular-nums; }
+.shots li.steel-shot { cursor: pointer; }
+.shots li.steel-shot .map-check { flex: 0 0 auto; color: var(--link); font-size: 14px; }
 .shots li.drag-over { outline: 1px dashed var(--link); }
 #dataset-select { width: 100%; margin-bottom: 6px; }
 .shots li.selected { background: rgba(240,160,32,.18); color: var(--text); }
@@ -581,6 +583,12 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 }
 #impacts tr:hover .row-delete { opacity: 1; }
 #impacts .row-delete:hover { background: var(--bad); color: #fff; }
+#impacts button.hit-toggle {
+  min-height: 22px; padding: 1px 8px; font-size: 11px; font-weight: 700; border-radius: 3px;
+}
+#impacts button.hit-toggle.hit { background: var(--good); border-color: var(--good); color: #fff; }
+#impacts button.hit-toggle.miss { color: var(--placeholder); }
+#card-group select { width: 100%; min-width: 0; }
 
 /* target number show/hide toggle in the Targets list */
 #targets li { gap: 4px; }

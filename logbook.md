@@ -2948,7 +2948,7 @@ A first version of the rifle library:
   longer changes shoulder/bullet length, and changing barrel length no longer drags twist rate/scope height. Older
   `length` overrides migrate onto the fields that shared them (JS `migrateTargetUnits`/`migrateRifleUnits`, report
   `fieldUnit` fallback), so old records keep their display and individual changes stay individual. The rifle form's
-  gun license issue date is a formatted text field using `fmtDate`/`parseDateValue` now.
+  gun license issue date and expiry date are formatted text fields using `fmtDate`/`parseDateValue` now.
 - **Dialog height + resize.** `#rifles-dialog` is taller (`min(790px, 94vh)`) and has a bottom-right
   `.resize-handle` (`#rifles-resize`) that drags its width/height (min 640×420, clamped to the window).
 - **Bootstrap.** `Store.Ensure()` creates the root, `data/`, `photos/`, `rifles.json` (empty library) and
@@ -3175,6 +3175,42 @@ row selection/override (`render_test.go`).
   Preferences default or right-click override) — the same rows as its overlay box — and the report's
   measurement tables follow the same selection. Unselected values remain untouched in `logbook.json`;
   only the display is filtered.
+
+#### 16.4.52 Steel / plate targets and the Target/Plates rename
+
+The old **Target Page** concept is now simply a **Target** (singular/plural in the sidebar); under it
+are **Targets** on paper and **Plates** on steel. A target has a `kind`: **paper** (the photograph,
+reference/scale/aim geometry and group statistics) or **steel** (no photo, no geometry). The Target
+`+` asks which kind first; a paper target asks for its photo, while a steel target asks only for its
+distance and starts with `Plate 1` ready, so a single entry can mix paper and steel targets.
+Each plate is a normal `Target` with its own **Load** card; **copy from…** in the Load heading lists
+targets/plates of the current and previous targets (grouped by target label) and copies rifle, load
+fields and unit overrides.
+
+- **Model.** `ShotPlace.Kind` (`paper`/`steel`, `IsSteel()`), and `Impact.Hit bool` for steel shot
+  rows (`hit:true`, omitted = miss). Steel targets reuse `Dataset`, `Load`, gun/calibre and `Impacts`;
+  each impact is one selected shot of the chosen chronograph session, with `datasetShot` set to that
+  shot's number. Nothing is seeded automatically: the user chooses the plate's session and ticks the
+  records for it in the Mapping list (all shots of the session are listed with checkboxes, keeping
+  hit/ignored for shots that stay selected). `syncSteelTargets` only drops selections whose session or
+  shot no longer exists.
+- **UI.** New steel targets start with `Plate 1`, no session; choose the session in the **Steel**
+  card or by clicking a chronograph file, then tick the shots in **Mapping**. Each steel target is a
+  normal `Target` with its own **Load** card (rifle library, gun/calibre, load fields/units/powder
+  fill, and **copy from…** on this or a previous Target). The **Steel** card shows shots, hits, misses, hit % and the session
+  selector; the shot table has a **HIT / MISS** toggle and a **counted** tick per shot (no coordinates,
+  no delete; rows stay tied to their selected chronograph records). The canvas and toolbar are hidden
+  on steel pages and replaced by a summary message; there is no overlay or overlay export. The Group
+  card is replaced by the Steel summary; the Chronograph card remains.
+- **Backend.** `stats`/`derive` skip group geometry for steel (group counts stay zero) while still
+  computing velocities/energy/PF/at-target/tof/s-t-s/spin and including hits and misses in the
+  velocity session. `export` refuses steel pages (`no overlay to export`). `scanRifleUsage` counts all
+  non-ignored steel shots (hits and misses) as rounds fired. The HTML report/RTF/Word export prints
+  steel page headings, a shots/hits/misses/hit % summary, the chronograph table and a shot table whose
+  `x/y` columns are replaced by **hit**; no overlay picture is embedded.
+- **Tests.** `steel_test.go` covers steel derive (`Group.Count == 0`, session count/average including a
+  miss), report content (summary/hit/miss, no group/overlay image), RTF conversion and the refused
+  overlay export.
 
 #### 16.5 Settings and units
 

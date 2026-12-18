@@ -78,10 +78,45 @@
               "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
             }
           ]
+        },
+        {
+          "id": "P-49d2eb49",
+          "label": "Matroos 100 m",
+          "distance_m": 100,
+          "targets": [
+            {
+              "id": "T-d2c7a186",
+              "label": "Plate 1",
+              "caliber": "300 PRC",
+              "holes": 2,
+              "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
+            }
+          ]
+        },
+        {
+          "id": "P-5696f8f9",
+          "label": "Matroos 100 m",
+          "distance_m": 100,
+          "targets": [
+            {
+              "id": "T-6fb66cb1",
+              "label": "Plate 1",
+              "caliber": "300 PRC",
+              "holes": 2,
+              "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
+            },
+            {
+              "id": "T-19a7cacd",
+              "label": "Plate 2",
+              "caliber": "300 PRC",
+              "holes": 1,
+              "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
+            }
+          ]
         }
       ],
-      "targets": 7,
-      "holes": 25
+      "targets": 10,
+      "holes": 30
     },
     {
       "dir": "12122026_Matroosberg_G_Leonard",
@@ -139,7 +174,8 @@
   ],
   "rifles": [
     "Emirates_300_PRC",
-    "Savage_30-06",
-    "Tika_6.5_Creedmoor"
+    "Krico_.22_22_Long",
+    "Savage_30-06_Springfield",
+    "Tika_6.5_mm_Creedmoor"
   ]
 }

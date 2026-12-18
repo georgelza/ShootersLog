@@ -66,11 +66,13 @@ func TestRifleLibraryRoundTrip(t *testing.T) {
 	}
 
 	// updating keeps created_at and the same id
-	saved, err = s.SaveRifle(model.Rifle{ID: "R-1", Name: "Emirates 300 PRC v2", Caliber: "300 PRC", Notes: "rebarrel"})
+	saved, err = s.SaveRifle(model.Rifle{ID: "R-1", Name: "Emirates 300 PRC v2", Caliber: "300 PRC", Notes: "rebarrel",
+		GunLicenseIssueDate: "2026-01-15", GunLicenseExpiryDate: "2027-01-15"})
 	if err != nil {
 		t.Fatalf("SaveRifle update: %v", err)
 	}
-	if len(saved) != 1 || saved[0].Name != "Emirates 300 PRC v2" || saved[0].CreatedAt != created || saved[0].Notes != "rebarrel" {
+	if len(saved) != 1 || saved[0].Name != "Emirates 300 PRC v2" || saved[0].CreatedAt != created || saved[0].Notes != "rebarrel" ||
+		saved[0].GunLicenseIssueDate != "2026-01-15" || saved[0].GunLicenseExpiryDate != "2027-01-15" {
 		t.Errorf("updated = %+v", saved)
 	}
 	if saved[0].ModifiedAt == "" {

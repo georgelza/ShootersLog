@@ -120,11 +120,11 @@ func (s *Server) handlePlaceRotate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if place == nil {
-		http.Error(w, "target page not found", http.StatusNotFound)
+		http.Error(w, "target not found", http.StatusNotFound)
 		return
 	}
 	if place.Photo == "" {
-		http.Error(w, "this target page has no photograph", http.StatusBadRequest)
+		http.Error(w, "this target has no photograph", http.StatusBadRequest)
 		return
 	}
 	abs := s.Store.Abs(dir, place.Photo)

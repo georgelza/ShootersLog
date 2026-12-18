@@ -81,6 +81,20 @@ function askText(title, text, value = '', okLabel = 'OK') {
   });
 }
 
+// askPageKind asks whether the new target page is paper (photo + geometry) or a steel/plate page.
+function askPageKind() {
+  return new Promise((resolve) => {
+    const dialog = el('page-kind');
+    const end = () => {
+      dialog.removeEventListener('close', end);
+      resolve(dialog.returnValue === 'steel' ? 'steel' : dialog.returnValue === 'paper' ? 'paper' : null);
+    };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    dialog.showModal();
+  });
+}
+
 function askYes(title, text, okLabel = 'OK') {
   return new Promise((resolve) => {
     const dialog = el('ask');
@@ -238,6 +252,7 @@ async function loadEntry(dir) {
   // the entry list shows which entry is open
   document.querySelectorAll('#entries li').forEach(li => li.classList.toggle('selected', li.dataset.dir === dir));
   resetDirty();
+  if (syncSteelTargets()) { await save(true); resetDirty(); }
   if (reportTab()) loadReport();
   renderLists(); await loadImage(); fitView(); draw(); renderResults();
   updateSectionTitles();
@@ -282,16 +297,20 @@ function updatePageLabel() {
   const label = el('page-label');
   if (!label) return;
   const p = currentPlace();
-  label.textContent = p ? (p.label || `${p.distance_m} m`) : 'no target page';
-  label.title = p ? 'Right-click to rename the target page' : 'no target page selected';
+  label.textContent = p ? (p.label || `${p.distance_m} m`) : 'no target';
+  label.title = p ? 'Right-click to rename the target' : 'no target selected';
 }
 
-// pluralize the sidebar fold headings by what they hold
+// pluralize the sidebar fold headings by what they hold: the top fold is the Target (paper or
+// steel at a distance); beneath it are the Targets on paper or Plates on steel.
 function updateSectionTitles() {
   const set = (id, n, one, many) => { const e = el(id); if (e) e.textContent = n > 1 ? many : one; };
   set('entries-title', el('entries')?.children.length || 0, 'Entry', 'Entries');
-  set('places-title', state.doc?.entry?.shotPlaces?.length || 0, 'Target Page', 'Target Pages');
-  set('targets-title', currentPlace()?.targets?.length || 0, 'Target', 'Targets');
+  set('places-title', state.doc?.entry?.shotPlaces?.length || 0, 'Target', 'Targets');
+  const steel = isSteelPlace(currentPlace());
+  set('targets-title', currentPlace()?.targets?.length || 0, steel ? 'Plate' : 'Target', steel ? 'Plates' : 'Targets');
+  const addTarget = el('btn-add-target');
+  if (addTarget) addTarget.title = steel ? 'Add a plate' : 'Add a target';
 }
 
 // save writes the document. `quiet` is for form fields: it must not re-render the cards, or the
@@ -1202,6 +1221,7 @@ async function pickPagePhoto(place) {
 
 const currentPlace = () => state.doc?.entry.shotPlaces?.find(p => p.id === state.placeId) || null;
 const currentTarget = () => currentPlace()?.targets?.find(t => t.id === state.targetId) || null;
+const isSteelPlace = (place) => place?.kind === 'steel';
 const view = (place, target) => state.derived?.[place?.id]?.[target?.id] || null;
 const datasets = () => state.doc?.entry.datasets || [];
 const datasetOf = (t) => datasets().find(d => d.id === t?.dataset) || null;
@@ -1215,6 +1235,67 @@ const effectiveShot = (target, im) => {
 };
 const linkedShot = (t, im) => im.datasetShot || (t.firstShot ? t.firstShot + im.n - 1 : 0);
 const state_highlight = () => state.highlightShot || 0;
+
+// setSteelSelectedShots rebuilds a steel target's rows from the shot numbers the user picked in
+// the Mapping list, keeping the hit/ignored flags of shots that stay selected.
+function setSteelSelectedShots(t, selected) {
+  const wanted = new Set(selected);
+  const prev = new Map();
+  for (const im of t.impacts || []) {
+    const n = effectiveShot(t, im);
+    if (n > 0) prev.set(n, im);
+  }
+  const ds = datasetOf(t);
+  const order = [];
+  if (ds) {
+    for (const s of ds.shots || []) if (wanted.has(s.n)) order.push(s.n);
+  } else {
+    for (const n of selected) if (!order.includes(n)) order.push(n);
+  }
+  t.impacts = order.map((shotNo, i) => {
+    const old = prev.get(shotNo);
+    const row = { n: i + 1, x_mm: 0, y_mm: 0, datasetShot: shotNo };
+    if (old && old.hit) row.hit = true;
+    if (old && old.ignored) row.ignored = true;
+    return row;
+  });
+}
+
+// syncSteelTargets drops steel selections whose session or shots no longer exist (for example
+// after a chronograph file is removed or replaced). It never adds shots on its own: the user
+// chooses each plate's records from the session in the Mapping list.
+function syncSteelTargets() {
+  let changed = false;
+  for (const place of state.doc?.entry?.shotPlaces || []) {
+    if (!isSteelPlace(place)) continue;
+    for (const t of place.targets || []) {
+      const ds = datasetOf(t);
+      if (!ds) {
+        if (t.dataset) { delete t.dataset; changed = true; }
+        if ((t.impacts || []).length) { t.impacts = []; changed = true; }
+        continue;
+      }
+      const valid = new Map((ds.shots || []).map(s => [s.n, s]));
+      const prev = new Map();
+      for (const im of t.impacts || []) {
+        const n = effectiveShot(t, im);
+        if (valid.has(n)) prev.set(n, im);
+      }
+      const kept = (ds.shots || []).filter(s => prev.has(s.n));
+      if (kept.length !== (t.impacts || []).length) {
+        t.impacts = kept.map((s, i) => {
+          const old = prev.get(s.n);
+          const row = { n: i + 1, x_mm: 0, y_mm: 0, datasetShot: s.n };
+          if (old && old.hit) row.hit = true;
+          if (old && old.ignored) row.ignored = true;
+          return row;
+        });
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
 
 // every message goes to the status bar at the bottom, not next to a button
 function setHint(text) {
@@ -1233,10 +1314,14 @@ function renderLists() {
     li.dataset.id = p.id;
     li.addEventListener('mousedown', (ev) => beginListDrag(ev, 'places', p.id));
     const name = document.createElement('span');
-    const gaps = [];
-    if (!p.photo) gaps.push('no photo');
-    if (!p.pxPerMm) gaps.push('no scale');
-    name.textContent = `${p.label || p.distance_m + ' m'}${gaps.length ? ` (${gaps.join(', ')})` : ''}`;
+    if (isSteelPlace(p)) {
+      name.textContent = `${p.label || p.distance_m + ' m'} · steel`;
+    } else {
+      const gaps = [];
+      if (!p.photo) gaps.push('no photo');
+      if (!p.pxPerMm) gaps.push('no scale');
+      name.textContent = `${p.label || p.distance_m + ' m'}${gaps.length ? ` (${gaps.join(', ')})` : ''}`;
+    }
     li.onclick = async () => {
       if (Date.now() < (state.suppressListClickUntil || 0)) return;
       state.placeId = p.id; state.targetId = p.targets?.[0]?.id || null;
@@ -1256,7 +1341,9 @@ function renderLists() {
     del.onclick = async (ev) => {
       ev.stopPropagation();
       const sure = await askYes('Delete the page',
-        `"${p.label}" and its ${p.targets?.length || 0} target(s) go. The photo stays in source_artefacts.`, 'Delete');
+        isSteelPlace(p)
+          ? `"${p.label}" and its ${p.targets?.length || 0} plate(s)/target(s) go.`
+          : `"${p.label}" and its ${p.targets?.length || 0} target(s) go. The photo stays in source_artefacts.`, 'Delete');
       if (!sure) return;
       state.doc.entry.shotPlaces = places.filter(x => x.id !== p.id);
       state.placeId = state.doc.entry.shotPlaces[0]?.id || null;
@@ -1268,6 +1355,7 @@ function renderLists() {
   }
 
   const here = currentPlace();
+  const steelPage = isSteelPlace(here);
   updatePageLabel();
   updateSectionTitles();
   el('targets-page').textContent = here ? `· ${here.label || here.distance_m + ' m'}` : '';
@@ -1279,10 +1367,16 @@ function renderLists() {
     li.dataset.id = t.id;
     li.addEventListener('mousedown', (ev) => beginListDrag(ev, 'targets', t.id));
     const name = document.createElement('span');
-    const total = t.impacts?.length || 0;
-    const counted = (t.impacts || []).filter(i => !i.ignored).length;
-    name.textContent = `${t.label} · ${t.caliber || '—'} · ${total} hole${total === 1 ? '' : 's'}` +
-      (counted === total ? '' : ` (${counted} counted)`);
+    if (steelPage) {
+      const counted = (t.impacts || []).filter(i => !i.ignored);
+      const hits = counted.filter(i => i.hit).length;
+      name.textContent = `${t.label} · ${t.caliber || '—'} · ${hits}/${counted.length} hits`;
+    } else {
+      const total = t.impacts?.length || 0;
+      const counted = (t.impacts || []).filter(i => !i.ignored).length;
+      name.textContent = `${t.label} · ${t.caliber || '—'} · ${total} hole${total === 1 ? '' : 's'}` +
+        (counted === total ? '' : ` (${counted} counted)`);
+    }
     li.onclick = () => {
       if (Date.now() < (state.suppressListClickUntil || 0)) return;
       state.targetId = t.id; state.highlightShot = 0; state.pendingShot = 0;
@@ -1307,17 +1401,23 @@ function renderLists() {
       setHint(t.hideNumber ? `${t.label}: number hidden` : `${t.label}: number shown`);
     };
     const del = document.createElement('span');
-    del.className = 'row-delete'; del.textContent = '−'; del.title = 'Delete this target';
+    del.className = 'row-delete'; del.textContent = '−';
+    del.title = steelPage ? 'Delete this plate' : 'Delete this target';
     del.onclick = async (ev) => {
       ev.stopPropagation();
-      const sure = await askYes('Delete the target', `"${t.label}" and its ${t.impacts?.length || 0} hole(s) go.`, 'Delete');
+      const n = t.impacts?.length || 0;
+      const sure = await askYes(steelPage ? 'Delete the plate' : 'Delete the target',
+        steelPage
+          ? `"${t.label}" and its ${n} shot${n === 1 ? '' : 's'} go.`
+          : `"${t.label}" and its ${n} hole${n === 1 ? '' : 's'} go.`, 'Delete');
       if (!sure) return;
       const place = currentPlace();
       place.targets = place.targets.filter(x => x.id !== t.id);
       state.targetId = place.targets[0]?.id || null;
       await save(); renderLists(); draw(); renderResults();
     };
-    li.append(name, num, del);
+    if (steelPage) li.append(name, del);
+    else li.append(name, num, del);
     el('targets').appendChild(li);
   });
 
@@ -1415,7 +1515,7 @@ async function renderChronoFiles() {
     const usage = (f.targets || []).map((u) => {
       const ns = u.targets || [];
       const which = ns.length === 1 ? `Target ${ns[0]}` : `Targets ${ns.join(', ')}`;
-      return `Target page: ${u.page} / ${which}`;
+      return `Target: ${u.page} / ${which}`;
     }).join(' · ');
     name.title = `${f.name} (${(f.size / 1024).toFixed(0)} kB)`
       + (primary
@@ -1444,6 +1544,13 @@ async function renderChronoFiles() {
         if (!ok) return;
       }
       t.dataset = ds.id;
+      if (isSteelPlace(currentPlace())) {
+        t.firstShot = 1;
+        t.impacts = [];
+        await save(true); renderLists(); renderResults(); draw();
+        setHint(`${t.label} now reads ${ds.name || f.name} — pick its shots in the Mapping list`);
+        return;
+      }
       t.firstShot = t.firstShot || 1;
       await save(true); renderLists(); renderResults(); draw();
       setHint(`${t.label} now reads ${ds.name || f.name}${ds.series ? ' · series ' + ds.series : ''}`);
@@ -1460,6 +1567,7 @@ async function renderChronoFiles() {
       const res = await api(`/api/chrono-file/${encodeURIComponent(state.dir)}?name=${encodeURIComponent(f.name)}`,
         { method: 'DELETE' });
       state.doc = res.document; state.derived = res.derived || {};
+      if (syncSteelTargets()) await save(true);
       renderLists(); renderResults(); setHint('removed ' + f.name);
     };
     li.append(name, badge, del);
@@ -1479,6 +1587,7 @@ el('btn-add-chrono').onclick = async () => {
     if (!path) return;
     const res = await postPath('/api/chrono-path/' + enc(state.dir), { path });
     state.doc = res.document; state.derived = res.derived || {};
+    if (syncSteelTargets()) await save(true);
     renderLists(); renderResults(); draw();
     setHint('imported ' + path.split(/[\\/]/).pop());
   } catch (err) { setHint('could not import the chronograph file: ' + err.message); }
@@ -1698,10 +1807,58 @@ window.addEventListener('resize', hideShotPop);
 
 // ---------- mapping: which dataset, in which order, and which shot for which hole ----------
 
+function renderSteelMapping(t, ds, list) {
+  const selected = new Set((t.impacts || []).map(im => effectiveShot(t, im)).filter(n => n > 0));
+  const picked = [...selected].sort((a, b) => a - b);
+  const info = document.createElement('li');
+  info.className = 'map-control';
+  info.style.cursor = 'default';
+  const lead = document.createElement('span');
+  lead.textContent = `${t.label} picks shots`;
+  const tail = document.createElement('span');
+  tail.textContent = picked.length ? `selected: ${picked.join(', ')}` : 'none selected — click shots below';
+  info.append(lead, tail);
+  list.appendChild(info);
+  ds.shots.forEach((shot, i) => {
+    const li = document.createElement('li');
+    li.draggable = false;
+    li.dataset.index = String(i);
+    li.dataset.shot = String(shot.n);
+    const on = selected.has(shot.n);
+    li.classList.add('steel-shot');
+    li.classList.toggle('in-range', on);
+    const text = document.createElement('span');
+    text.textContent = `${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}`;
+    const box = document.createElement('span');
+    box.className = 'map-check';
+    box.textContent = on ? '☑' : '☐';
+    box.title = on ? 'Selected for this plate — click to remove' : 'Click to include this shot for this plate';
+    li.append(text, box);
+    li.onclick = async () => {
+      const next = new Set(selected);
+      if (on) next.delete(shot.n); else next.add(shot.n);
+      setSteelSelectedShots(t, [...next]);
+      await save(true); renderLists(); renderResults(); draw();
+      setHint(`${t.label}: shot ${shot.n} ${on ? 'removed' : 'selected'} — ${(t.impacts || []).length} selected`);
+    };
+    list.appendChild(li);
+  });
+}
+
 function renderMapping() {
   const t = currentTarget();
   const list = el('shots');
   list.innerHTML = '';
+  const place = currentPlace();
+  if (isSteelPlace(place)) {
+    if (!t) { list.innerHTML = '<li class="hint">add a plate to pick its shots</li>'; fitSidebar(); return; }
+    if (!datasets().length) { list.innerHTML = '<li class="hint">no chronograph imported</li>'; fitSidebar(); return; }
+    const ds = datasetOf(t);
+    if (!ds) { list.innerHTML = '<li class="hint">choose a chronograph session for this plate in the Steel card</li>'; fitSidebar(); return; }
+    renderSteelMapping(t, ds, list);
+    fitSidebar();
+    return;
+  }
   const ds = currentDataset();
   if (!ds) { list.innerHTML = '<li class="hint">no chronograph imported</li>'; fitSidebar(); return; }
 
@@ -1745,7 +1902,7 @@ function renderMapping() {
     from.onchange = async () => {
       const v = Math.max(1, Math.min(ds.shots.length, parseInt(from.value, 10) || 1));
       t.firstShot = v;
-      await save(true); renderMapping(); renderResults(); draw();
+      await save(true); renderLists(); renderMapping(); renderResults(); draw();
       setHint(`${t.label} reads shots ${v}–${Math.min(ds.shots.length, v + Math.max(n, 1) - 1)} of ${ds.shots.length}`);
     };
     const tail = document.createElement('span');
@@ -1927,16 +2084,39 @@ const toImage = (p) => ({ x: (p.x - state.view.ox) / state.view.scale, y: (p.y -
 
 function draw() {
   const place = currentPlace();
+  const steel = isSteelPlace(place);
+  const toolbar = document.querySelector('.stage .toolbar');
+  if (toolbar) toolbar.style.display = steel ? 'none' : '';
+  canvas.style.display = steel ? 'none' : '';
+  const empty = el('empty');
+  if (steel) {
+    const plates = place.targets?.length || 0;
+    let shots = 0, hits = 0;
+    for (const t of place.targets || []) {
+      for (const im of t.impacts || []) {
+        if (im.ignored) continue;
+        shots++;
+        if (im.hit) hits++;
+      }
+    }
+    empty.style.display = 'grid';
+    empty.textContent = `Steel target · ${place.label || place.distance_m + ' m'}`
+      + (plates ? ` · ${plates} plate${plates === 1 ? '' : 's'} · ${hits}/${shots} hits`
+        : ' — add a plate with + next to Plates');
+    canvasSize();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
   const img = state.image;
   // the message says what is wrong and what fixes it: no page, no photo, or a photo that is gone
-  const empty = el('empty');
   empty.style.display = img ? 'none' : 'grid';
   if (!img) {
     empty.textContent = !place
-      ? 'No target page yet — add one, then choose its photo.'
+      ? 'No target yet — add one, then choose its photo.'
       : place.photo
-        ? `The photo this page names (${place.photo.split('/').pop()}) is not in source_artefacts/ — use “Replace…” in the Page card.`
-        : 'This target page has no photo yet — use “Add photo…” in the Page card.';
+        ? `The photo this target names (${place.photo.split('/').pop()}) is not in source_artefacts/ — use “Replace…” in the Target card.`
+        : 'This target has no photo yet — use “Add photo…” in the Target card.';
   }
   canvasSize();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1974,6 +2154,8 @@ function copyLoad(to, from) {
   to.bulletDiameter_mm = from.bulletDiameter_mm ?? 0;
   if (from.load) to.load = JSON.parse(JSON.stringify(from.load));
   else delete to.load;
+  if (from.units) to.units = JSON.parse(JSON.stringify(from.units));
+  else delete to.units;
 }
 
 const numberOf = (t) => (currentPlace()?.targets || []).findIndex(x => x.id === t.id) + 1;
@@ -2546,7 +2728,11 @@ document.querySelectorAll('.mode').forEach(b => {
 async function exportOverlay() {
   const place = currentPlace(), t = currentTarget();
   if (!state.dir || !place || !t) {
-    await showMessage('Export overlay', 'Select a target page and a target first.');
+    await showMessage('Export overlay', 'Select a target and one of its targets/plates first.');
+    return;
+  }
+  if (isSteelPlace(place)) {
+    await showMessage('Export overlay', 'Steel targets have no overlay picture to export.');
     return;
   }
   if (!t.aim || (!t.aim.x && !t.aim.y)) {
@@ -2577,7 +2763,7 @@ async function exportOverlay() {
 // Rotate the page's photograph 90° left; the server turns the stored points with the picture.
 el('btn-rotate-left').onclick = async () => {
   const place = currentPlace(), label = place?.label || 'page';
-  if (!state.dir || !place || !place.photo) { setHint('pick a target page with a photo first'); return; }
+  if (!state.dir || !place || !place.photo) { setHint('pick a target with a photo first'); return; }
   try {
     const res = await api('/api/place-rotate/' + encodeURIComponent(state.dir), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2618,11 +2804,13 @@ function nextShot(place) {
 }
 
 function newTarget(place) {
+  const steel = isSteelPlace(place);
+  const ds = steel ? null : (datasets()[0] || null);
   const t = {
     id: newId('T'),
-    label: 'Target ' + ((place.targets?.length || 0) + 1),
+    label: steel ? `Plate ${(place.targets?.length || 0) + 1}` : `Target ${(place.targets?.length || 0) + 1}`,
     aim: { x: 0, y: 0 }, gun: { name: '' }, caliber: '', bulletDiameter_mm: 7.82,
-    impacts: [], dataset: datasets()[0]?.id || '', firstShot: nextShot(place),
+    impacts: [], dataset: ds?.id || '', firstShot: steel ? 1 : nextShot(place),
     panel: { x: 0.62, y: 0.06, scale: 1 },
   };
   place.targets = place.targets || [];
@@ -2632,32 +2820,41 @@ function newTarget(place) {
 
 el('btn-add-place').onclick = async () => {
   if (!state.doc) {
-    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target page.');
+    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target.');
     return;
   }
-  const dist = parseFloat(await askText('Target distance', 'Metres from the firing point to the paper', '100', 'Create') || '0');
+  const kind = await askPageKind();
+  if (!kind) return;
+  const dist = parseFloat(await askText('Target distance',
+    kind === 'steel' ? 'Metres from the firing point to the steel plate' : 'Metres from the firing point to the paper',
+    '100', 'Create') || '0');
   if (!(dist > 0)) return;
   const place = {
     id: newId('P'),
-    label: `${dist} m`, distance_m: dist, photo: '', photoOriginalName: '',
+    label: `${dist} m`, distance_m: dist, kind, photo: '', photoOriginalName: '',
     reference: {}, pxPerMm: 0, targets: [],
   };
   state.doc.entry.shotPlaces = state.doc.entry.shotPlaces || [];
   state.doc.entry.shotPlaces.push(place);
   state.placeId = place.id; state.targetId = null;
-  await save(); renderLists(); renderResults();
-  // straight into the picker: a page without a photo is a page nobody wanted
-  await pickPagePhoto(place);
+  // a steel target starts with its first plate ready; paper opens its photo picker below
+  if (kind === 'steel') {
+    const plate = newTarget(place);
+    state.targetId = plate.id;
+  }
+  await save(); renderLists(); renderResults(); draw();
+  // paper starts with its photo; steel has no photo to pick — its plate(s) come next from the shots
+  if (kind === 'paper') await pickPagePhoto(place);
 };
 
 el('btn-add-target').onclick = async () => {
   if (!state.doc) {
-    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target page and a target.');
+    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target and its plates/targets.');
     return;
   }
   const place = currentPlace();
   if (!place) {
-    await showMessage('No target page yet', 'Add a target page first (use the + next to Target Page), then add a target.');
+    await showMessage('No target yet', 'Add a target first (use the + next to Target), then add a target/plate.');
     return;
   }
   const t = newTarget(place);
@@ -2672,7 +2869,8 @@ el('chrono-file').onchange = async (ev) => {
   const fd = new FormData(); fd.append('file', f);
   const res = await api('/api/chrono/' + encodeURIComponent(state.dir), { method: 'POST', body: fd });
   state.doc = res.document; state.derived = res.derived || {};
-  renderLists(); renderResults(); setHint('imported ' + f.name);
+  if (syncSteelTargets()) await save(true);
+  renderLists(); renderResults(); draw(); setHint('imported ' + f.name);
 };
 
 // The header's photo button is a plain library: the picture is copied into photos/ and nothing else
@@ -2906,14 +3104,14 @@ function mapsURL(loc) {
   return '';
 }
 
-// Rename a target page: its label is what the sidebar, the title bar and the report show.
+// Rename a target: its label is what the sidebar, the title bar and the report show.
 async function renamePlace(p) {
   if (!p) return;
-  const v = await askText('Page name', 'Shown in the sidebar, the title bar and the report', p.label, 'Rename');
+  const v = await askText('Target name', 'Shown in the sidebar, the title bar and the report', p.label, 'Rename');
   if (v == null) return;
   p.label = v.trim();
   await save(true); renderLists(); renderResults();
-  setHint(`target page renamed to ${p.label || `${p.distance_m} m`}`);
+  setHint(`target renamed to ${p.label || `${p.distance_m} m`}`);
 }
 
 // The title bar shows the entry's name: date · location · shooter. Right-clicking it asks for the
@@ -3061,8 +3259,9 @@ function showPhoto(path, title, source) {
 function renderPage() {
   const p = currentPlace();
   const box = el('card-page');
-  if (!p) { box.innerHTML = '<h3>Target Page</h3><p class="hint">no page selected</p>'; return; }
-  box.innerHTML = '<h3>Target Page · ' + (p.label || '') + '</h3>';
+  if (!p) { box.innerHTML = '<h3>Target</h3><p class="hint">no target selected</p>'; return; }
+  const steel = isSteelPlace(p);
+  box.innerHTML = '<h3>Target · ' + (p.label || '') + '</h3>';
   const dl = document.createElement('dl');
 
   // distance, in the chosen distance unit, with the unit beside it
@@ -3096,43 +3295,51 @@ function renderPage() {
   };
 
   unitRow('distance', 'distance', p.distance_m, (v) => { p.distance_m = v; });
-  unitRow('reference', 'length', p.reference?.length_mm, (v) => {
-    p.reference = p.reference || { from: { x: 0, y: 0 }, to: { x: 0, y: 0 } };
-    p.reference.length_mm = v;
-  });
+  if (steel) {
+    const dt = document.createElement('dt'); dt.textContent = 'kind';
+    const dd = document.createElement('dd'); dd.textContent = 'steel / plate (no photo)';
+    dl.append(dt, dd);
+  } else {
+    unitRow('reference', 'length', p.reference?.length_mm, (v) => {
+      p.reference = p.reference || { from: { x: 0, y: 0 }, to: { x: 0, y: 0 } };
+      p.reference.length_mm = v;
+    });
 
-  const dt = document.createElement('dt'); dt.textContent = 'scale';
-  const dd = document.createElement('dd');
-  dd.textContent = p.pxPerMm ? `${p.pxPerMm.toFixed(3)} px/mm` : 'not set';
-  dl.append(dt, dd);
+    const dt = document.createElement('dt'); dt.textContent = 'scale';
+    const dd = document.createElement('dd');
+    dd.textContent = p.pxPerMm ? `${p.pxPerMm.toFixed(3)} px/mm` : 'not set';
+    dl.append(dt, dd);
+  }
 
-  const dt2 = document.createElement('dt'); dt2.textContent = 'targets';
+  const dt2 = document.createElement('dt'); dt2.textContent = steel ? 'plates' : 'targets';
   const dd2 = document.createElement('dd');
   dd2.textContent = String(p.targets?.length || 0);
   dl.append(dt2, dd2);
 
-  const dt3 = document.createElement('dt'); dt3.textContent = 'photo';
-  const dd3 = document.createElement('dd');
-  dd3.className = 'photo-row';
-  const missing = !!p.photo && !state.image; // the file is named but the picture could not be read
-  if (p.photo) {
-    const nm = document.createElement('span');
-    nm.className = missing ? 'hint missing' : 'hint filelink';
-    nm.textContent = (missing ? 'missing: ' : '') + p.photo.split('/').pop();
-    nm.title = missing
-      ? `${p.photo} is not on disk — choose the picture again`
-      : `${p.photo} — click to open` + (p.photoOriginalName ? ` (uploaded as ${p.photoOriginalName})` : '');
-    if (!missing) nm.onclick = () => showPhoto(p.photo, p.photo.split('/').pop(), p.photoSource);
-    dd3.appendChild(nm);
+  if (!steel) {
+    const dt3 = document.createElement('dt'); dt3.textContent = 'photo';
+    const dd3 = document.createElement('dd');
+    dd3.className = 'photo-row';
+    const missing = !!p.photo && !state.image; // the file is named but the picture could not be read
+    if (p.photo) {
+      const nm = document.createElement('span');
+      nm.className = missing ? 'hint missing' : 'hint filelink';
+      nm.textContent = (missing ? 'missing: ' : '') + p.photo.split('/').pop();
+      nm.title = missing
+        ? `${p.photo} is not on disk — choose the picture again`
+        : `${p.photo} — click to open` + (p.photoOriginalName ? ` (uploaded as ${p.photoOriginalName})` : '');
+      if (!missing) nm.onclick = () => showPhoto(p.photo, p.photo.split('/').pop(), p.photoSource);
+      dd3.appendChild(nm);
+    }
+    // a page always has a way to get its picture: add it, or replace the one it names
+    const btn = document.createElement('button');
+    btn.className = 'mini';
+    btn.textContent = p.photo ? 'Replace…' : 'Add photo…';
+    btn.title = 'Choose the photograph this page was shot on';
+    btn.onclick = () => pickPagePhoto(p);
+    dd3.appendChild(btn);
+    dl.append(dt3, dd3);
   }
-  // a page always has a way to get its picture: add it, or replace the one it names
-  const btn = document.createElement('button');
-  btn.className = 'mini';
-  btn.textContent = p.photo ? 'Replace…' : 'Add photo…';
-  btn.title = 'Choose the photograph this page was shot on';
-  btn.onclick = () => pickPagePhoto(p);
-  dd3.appendChild(btn);
-  dl.append(dt3, dd3);
 
   box.appendChild(dl);
 }
@@ -3472,32 +3679,49 @@ function renderLoad() {
   box.innerHTML = '';
   const heading = document.createElement('h3');
   heading.append(document.createTextNode('Load · ' + t.label));
-  const place = currentPlace();
-  const ordinal = (place?.targets || []).findIndex(x => x.id === t.id);
-  if (ordinal > 0) {
-    // the rifle and load are usually the same for every target of a page: copy them instead of
-    // typing them again, then edit whatever differs
+  // The rifle and load usually repeat across targets and across targets/pages of the same day:
+  // copy them (and the target's unit overrides) instead of typing them again, then edit what differs.
+  const pages = state.doc?.entry?.shotPlaces || [];
+  const pageIndex = pages.findIndex(p => p.id === currentPlace()?.id);
+  const sources = [];
+  const groups = [];
+  for (let i = 0; i <= pageIndex; i++) {
+    const p = pages[i];
+    const group = [];
+    (p.targets || []).forEach((other, j) => {
+      if (other.id === t.id) return;
+      const entry = { other, page: p };
+      group.push(entry);
+      sources.push(entry);
+    });
+    if (group.length) groups.push({ label: p.label || `${p.distance_m ?? ''} m`, group });
+  }
+  if (sources.length) {
     const copy = document.createElement('select');
     copy.className = 'copy-load';
-    copy.title = 'Copy the rifle and load of another target on this page';
+    copy.title = 'Copy the rifle and load of another target on this or a previous target';
     const none = document.createElement('option');
     none.value = '';
-    none.textContent = 'copy #…';
+    none.textContent = 'copy from…';
     copy.appendChild(none);
-    (place?.targets || []).forEach((other, i) => {
-      if (other.id === t.id) return;
-      const option = document.createElement('option');
-      option.value = other.id;
-      option.textContent = `${i + 1} · ${other.label}`;
-      copy.appendChild(option);
-    });
+    for (const grp of groups) {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = grp.label;
+      grp.group.forEach(({ other }, j) => {
+        const option = document.createElement('option');
+        option.value = other.id;
+        option.textContent = `${j + 1} · ${other.label}`;
+        optgroup.appendChild(option);
+      });
+      copy.appendChild(optgroup);
+    }
     copy.onchange = async () => {
-      const from = (place?.targets || []).find(x => x.id === copy.value);
-      if (!from) return;
-      copyLoad(t, from);
+      const src = sources.find(s => s.other.id === copy.value);
+      if (!src) return;
+      copyLoad(t, src.other);
       await save();
       renderResults(); renderLists(); draw();
-      setHint(`${t.label} now uses the rifle and load of ${from.label} — edit anything that differs`);
+      setHint(`${t.label} now uses the rifle and load of ${src.other.label} (${src.page.label || src.page.distance_m + ' m'}) — edit anything that differs`);
     };
     heading.appendChild(copy);
   }
@@ -3821,8 +4045,72 @@ function renderResults() {
   const dv = place && t ? view(place, t) : null;
 
   const g = el('card-group');
+  const steel = isSteelPlace(place);
   if (!dv) {
-    g.innerHTML = '<h3>Group</h3><p class="hint">no target selected</p>';
+    g.innerHTML = steel ? '<h3>Steel</h3><p class="hint">no plate selected</p>' : '<h3>Group</h3><p class="hint">no target selected</p>';
+    el('card-chrono').innerHTML = '<h3>Chronograph</h3><p class="hint">—</p>';
+  } else if (steel) {
+    const counted = (t.impacts || []).filter(im => !im.ignored);
+    const hits = counted.filter(im => im.hit).length;
+    const misses = counted.length - hits;
+    const pct = counted.length ? Math.round(hits * 100 / counted.length) + '%' : '—';
+    g.innerHTML = '<h3></h3>';
+    g.querySelector('h3').textContent = `Steel · ${t.label}`;
+    const dl = document.createElement('dl');
+    const addRow = (label, value) => {
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd'); dd.textContent = value;
+      dl.append(dt, dd);
+    };
+    addRow('shots', String(counted.length));
+    addRow('hits', String(hits));
+    addRow('misses', String(misses));
+    addRow('hit %', pct);
+    const dt = document.createElement('dt'); dt.textContent = 'session';
+    const dd = document.createElement('dd');
+    const sel = document.createElement('select');
+    sel.title = 'Chronograph session this steel target reads';
+    if (!datasets().length) {
+      const o = document.createElement('option'); o.value = ''; o.textContent = 'no chronograph imported';
+      sel.appendChild(o); sel.disabled = true;
+    } else {
+      if (!t.dataset) {
+        const o = document.createElement('option'); o.value = ''; o.textContent = '— choose session —';
+        sel.appendChild(o);
+      }
+      for (const ds of datasets()) {
+        const o = document.createElement('option');
+        o.value = ds.id;
+        o.textContent = ds.name || datasetFileName(ds) || ds.id;
+        if (ds.id === t.dataset) o.selected = true;
+        sel.appendChild(o);
+      }
+      sel.onchange = async () => {
+        if (!sel.value || sel.value === t.dataset) return;
+        if (t.dataset && (t.impacts || []).length) {
+          const ok = await askYes('Change this plate\'s session',
+            `${t.label} has ${t.impacts.length} selected shot(s) from ${datasetFileName(datasetOf(t)) || 'its session'}. Changing the session clears them.`, 'Change');
+          if (!ok) { sel.value = t.dataset; return; }
+        }
+        t.dataset = sel.value;
+        t.impacts = [];
+        await save(true); renderLists(); renderResults(); draw();
+        setHint(`${t.label} reads ${datasetFileName(datasetOf(t)) || 'the session'} — pick its shots in the Mapping list`);
+      };
+    }
+    dd.appendChild(sel); dl.append(dt, dd);
+    g.appendChild(dl);
+    const pickHint = document.createElement('p');
+    pickHint.className = 'hint';
+    pickHint.textContent = t.dataset
+      ? 'Pick the shots for this plate in the Mapping list (left).'
+      : 'Choose a session, then pick the shots for this plate in the Mapping list (left).';
+    g.appendChild(pickHint);
+    const extras = chronoExtrasFor(dv);
+    const chronoRows = overlayRowsFor('chrono', t)
+      .map(d => `<dt>${d.label}</dt><dd>${chronoOverlayValue(d.id, dv.session, extras)}</dd>`).join('');
+    el('card-chrono').innerHTML = `<h3>Chronograph</h3>`
+      + (chronoRows ? `<dl>${chronoRows}</dl>` : '<p class="hint">no values selected</p>');
   } else {
     // the right-hand Group and Chronograph cards show the values the right-click tick boxes
     // select for this target — the same rows as the overlay boxes on the page
@@ -3836,10 +4124,9 @@ function renderResults() {
     el('card-chrono').innerHTML = `<h3>Chronograph</h3>`
       + (chronoRows ? `<dl>${chronoRows}</dl>` : '<p class="hint">no values selected — right-click to choose</p>');
   }
-  if (!dv) el('card-chrono').innerHTML = '<h3>Chronograph</h3><p class="hint">—</p>';
 
   // (i) on the two headings explains the values; right-clicking the box overrides the overlay
-  // selection for this target
+  // selection for this target (steel has no overlay/canvas, just the summary and chrono cards)
   const addCardHeaderTools = (head, tgt, which, hintText) => {
     if (!head || !tgt) return;
     const tick = overlayCardToggle(tgt, which);
@@ -3847,12 +4134,18 @@ function renderResults() {
     head.appendChild(hintButton(hintText, `About ${which === 'group' ? 'Group' : 'Chronograph'} values`));
     head.title = `Right-click to choose which values this target\'s ${which === 'group' ? 'Group' : 'Chronograph'} overlay shows`;
   };
-  addCardHeaderTools(g.querySelector('h3'), t, 'group', OVERLAY_HINTS.group);
-  addCardHeaderTools(el('card-chrono').querySelector('h3'), t, 'chrono', OVERLAY_HINTS.chronograph);
+  if (t && !steel) {
+    addCardHeaderTools(g.querySelector('h3'), t, 'group', OVERLAY_HINTS.group);
+    addCardHeaderTools(el('card-chrono').querySelector('h3'), t, 'chrono', OVERLAY_HINTS.chronograph);
+  }
 
   renderConditions();
 
   hideShotPop();
+  const thead = el('impacts').querySelector('thead');
+  thead.innerHTML = steel
+    ? '<tr><th title="chronograph shot number">shot</th><th>time</th><th title="from the chronograph">velocity</th><th title="Hit or miss on this steel plate">hit</th><th title="Exclude this shot from the statistics">counted</th></tr>'
+    : '<tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Mapping list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr>';
   const tb = el('impacts').querySelector('tbody');
   tb.innerHTML = '';
   const velUnit = unitOf('velocity');
@@ -3868,6 +4161,29 @@ function renderResults() {
     const assoc = reads
       ? `shot ${reads}${assocFile ? ' of ' + assocFile : ''}`
       : (unlinked ? 'no shot (unlinked)' : 'no shot');
+    if (steel) {
+      tr.innerHTML = `<td>${reads || im.n}</td>
+        <td>${sv?.time ? fmtTime(sv.time) : ''}</td>
+        <td>${sv?.velocity_mps != null ? fmt('velocity', sv.velocity_mps, false) : ''}</td>
+        <td><button type="button" class="hit-toggle ${im.hit ? 'hit' : 'miss'}" title="click to toggle hit / miss">${im.hit ? 'HIT' : 'MISS'}</button></td>
+        <td class="incl">${im.ignored ? '' : '✓'}</td>`;
+      tr.dataset.n = String(im.n);
+      if (im.ignored) tr.classList.add('excluded');
+      tr.addEventListener('mouseenter', () => showShotPop(tr, sv));
+      tr.addEventListener('mouseleave', hideShotPop);
+      tr.querySelector('.hit-toggle').onclick = async (ev) => {
+        ev.stopPropagation();
+        im.hit = !im.hit;
+        await save(true); renderLists(); renderResults(); draw();
+      };
+      tr.querySelector('.incl').onclick = async (ev) => {
+        ev.stopPropagation();
+        im.ignored = !im.ignored;
+        await save(true); renderLists(); renderResults(); draw();
+      };
+      tb.appendChild(tr);
+      continue;
+    }
     tr.innerHTML = `<td>${im.n}</td>
       <td class="shotCell ${linked ? 'linked' : unlinked ? 'unlinked' : 'implicit'}"
           title="${linked ? `this hole reads shot ${im.datasetShot} — click to unlink it`
@@ -4152,7 +4468,7 @@ Right click to select/deselect which fields to include in the overlay box`,
 • sd (n−1) (sample standard deviation): the spread around the average using n − 1; the usual chronograph SD.
 • sd (n) (population standard deviation): the same spread treating the shots as the whole population (divide by n).
 • spread (extreme spread): the fastest shot minus the slowest shot.
-• tof (time to target): average flight time over the target page's distance.
+• tof (time to target): average flight time over the target's distance.
 • s-t-s (supersonic→transonic): average distance and time from the muzzle to Mach 1.
 • spin (muzzle RPM): average muzzle spin in revolutions per minute.
 
@@ -4560,24 +4876,28 @@ function renderRifleForm() {
   text(reg, 'gun license number', 'gunLicenseNumber');
   {
     // a date field: shown in the chosen date format and accepted back in it (or ISO)
-    const inp = document.createElement('input');
-    inp.type = 'text';
-    inp.placeholder = datePref();
-    inp.value = r.gunLicenseIssueDate ? fmtDate(r.gunLicenseIssueDate) : '';
-    inp.onchange = () => {
-      const v = inp.value.trim();
-      if (!v) { delete r.gunLicenseIssueDate; mark(); return; }
-      const iso = parseDateValue(v);
-      if (!iso) {
-        setHint(`date should look like ${datePref()}`);
-        inp.value = r.gunLicenseIssueDate ? fmtDate(r.gunLicenseIssueDate) : '';
-        return;
-      }
-      r.gunLicenseIssueDate = iso;
-      mark();
-      inp.value = fmtDate(iso);
+    const dateRow = (label, key) => {
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.placeholder = datePref();
+      inp.value = r[key] ? fmtDate(r[key]) : '';
+      inp.onchange = () => {
+        const v = inp.value.trim();
+        if (!v) { delete r[key]; mark(); return; }
+        const iso = parseDateValue(v);
+        if (!iso) {
+          setHint(`date should look like ${datePref()}`);
+          inp.value = r[key] ? fmtDate(r[key]) : '';
+          return;
+        }
+        r[key] = iso;
+        mark();
+        inp.value = fmtDate(iso);
+      };
+      row(reg, label, inp);
     };
-    row(reg, 'gun license issue date', inp);
+    dateRow('gun license issue date', 'gunLicenseIssueDate');
+    dateRow('gun license expiry date', 'gunLicenseExpiryDate');
   }
   {
     const l = document.createElement('label'); l.className = 'unit-row';
@@ -4726,6 +5046,7 @@ function rifleReportHTML(r, photoSrc) {
   add('brake model', r.brakeModel);
   add('gun license number', r.gunLicenseNumber);
   add('gun license issue date', r.gunLicenseIssueDate ? fmtDate(r.gunLicenseIssueDate) : '');
+  add('gun license expiry date', r.gunLicenseExpiryDate ? fmtDate(r.gunLicenseExpiryDate) : '');
   add('created', r.created_at ? fmtStamp(r.created_at) : '');
   add('modified', r.modified_at ? fmtStamp(r.modified_at) : '');
   add('notes', r.notes);

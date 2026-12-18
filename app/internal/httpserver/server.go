@@ -1059,6 +1059,9 @@ func (s *Server) export(dir string, doc *model.Document, placeID, targetID strin
 		if place.ID != placeID {
 			continue
 		}
+		if place.IsSteel() {
+			return nil, fmt.Errorf("steel target %q has no overlay to export", place.Label)
+		}
 		if place.PxPerMm <= 0 {
 			return nil, fmt.Errorf("page %q has no scale yet", place.Label)
 		}
@@ -1127,11 +1130,13 @@ func stats(doc *model.Document, place model.ShotPlace, t model.Target) (groupmat
 			ds = &doc.Entry.Datasets[i]
 		}
 	}
-	for _, im := range t.Impacts {
-		if im.Ignored {
-			continue
+	if !place.IsSteel() {
+		for _, im := range t.Impacts {
+			if im.Ignored {
+				continue
+			}
+			pts = append(pts, groupmath.Point{X: im.Xmm, Y: im.Ymm})
 		}
-		pts = append(pts, groupmath.Point{X: im.Xmm, Y: im.Ymm})
 	}
 	for _, im := range t.Impacts {
 		if im.Ignored {
@@ -1212,11 +1217,13 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 			if t.Load != nil && t.Load.MassGr != nil {
 				massGr = *t.Load.MassGr
 			}
-			for _, im := range t.Impacts {
-				if im.Ignored {
-					continue
+			if !place.IsSteel() {
+				for _, im := range t.Impacts {
+					if im.Ignored {
+						continue
+					}
+					pts = append(pts, groupmath.Point{X: im.Xmm, Y: im.Ymm})
 				}
-				pts = append(pts, groupmath.Point{X: im.Xmm, Y: im.Ymm})
 			}
 			for _, im := range t.Impacts {
 				sv := ShotView{N: im.N}

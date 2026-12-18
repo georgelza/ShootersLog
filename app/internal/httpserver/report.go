@@ -189,12 +189,18 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 		fmt.Fprintf(&head, `<h2>Target page — %s</h2>`, html.EscapeString(place.Label))
 		head.WriteString(`<table><tr>`)
 		fmt.Fprintf(&head, `<td class="l">distance</td><td>%s</td>`, s.lengthU(units, place.DistanceM, "distance"))
-		fmt.Fprintf(&head, `<td class="l">reference</td><td>%s</td>`, s.lengthU(units, place.Reference.LengthMm, "length"))
-		fmt.Fprintf(&head, `<td class="l">scale</td><td>%.3f px/mm</td>`, place.PxPerMm)
-		fmt.Fprintf(&head, `<td class="l">targets</td><td>%d</td>`, len(place.Targets))
-		head.WriteString(`</tr><tr>`)
-		fmt.Fprintf(&head, `<td class="l">photo</td><td class="l" colspan="5">%s</td>`, html.EscapeString(place.Photo))
-		head.WriteString(`</tr></table></div>`)
+		if place.IsSteel() {
+			fmt.Fprintf(&head, `<td class="l">kind</td><td>steel / plate</td>`)
+			fmt.Fprintf(&head, `<td class="l">targets</td><td>%d</td>`, len(place.Targets))
+			head.WriteString(`</tr></table></div>`)
+		} else {
+			fmt.Fprintf(&head, `<td class="l">reference</td><td>%s</td>`, s.lengthU(units, place.Reference.LengthMm, "length"))
+			fmt.Fprintf(&head, `<td class="l">scale</td><td>%.3f px/mm</td>`, place.PxPerMm)
+			fmt.Fprintf(&head, `<td class="l">targets</td><td>%d</td>`, len(place.Targets))
+			head.WriteString(`</tr><tr>`)
+			fmt.Fprintf(&head, `<td class="l">photo</td><td class="l" colspan="5">%s</td>`, html.EscapeString(place.Photo))
+			head.WriteString(`</tr></table></div>`)
+		}
 		if len(place.Targets) == 0 {
 			b.WriteString(`<div class="target-block">` + head.String() + `</div>`)
 			continue
@@ -277,8 +283,10 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 
 			// this target's own picture: the page's photograph with its marks and its two cards —
 			// a page of four targets is printed once per target, each with its own group and chrono
-			if src := s.inlineOverlay(dir, doc, place, t, group, session, chronoExtraFor(derived, place.ID, t.ID)); src != "" {
-				fmt.Fprintf(&b, `<img src="%s" alt="%s">`, src, html.EscapeString(place.Label+" · "+t.Label))
+			if !place.IsSteel() {
+				if src := s.inlineOverlay(dir, doc, place, t, group, session, chronoExtraFor(derived, place.ID, t.ID)); src != "" {
+					fmt.Fprintf(&b, `<img src="%s" alt="%s">`, src, html.EscapeString(place.Label+" · "+t.Label))
+				}
 			}
 			b.WriteString(`</div>`)
 		}
@@ -295,46 +303,67 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 
 			// the measurement tables follow the same row selection as the overlay boxes and the
 			// right-hand cards (config.json's overlay defaults, overridden per target in logbook.json);
-			// the document itself always keeps every stored value
-			groupSel := map[string]bool{}
-			for _, id := range render.OverlaySelection(t, s.Config, "group") {
-				groupSel[id] = true
-			}
+			// the document itself always keeps every stored value. Steel has no paper geometry, so
+			// its summary is shots / hits / misses / hit %, not a group table.
 			type tableCell struct {
 				id, label string
 				value     func() string
 			}
-			groupDefs := []tableCell{
-				{"holes", "shots", func() string { return fmt.Sprintf("%d", group.Count) }},
-				{"es", "ES", func() string {
-					return fmt.Sprintf("%s (%s)", s.lengthU(units, group.ESmm, "length"), s.angleU(units, group.GroupMoa, group.GroupMil))
-				}},
-				{"wh", "W / H", func() string {
-					return fmt.Sprintf("%s / %s", s.lengthU(units, group.Wmm, "length"), s.lengthU(units, group.Hmm, "length"))
-				}},
-				{"mr", "MR", func() string { return s.lengthU(units, group.MRmm, "length") }},
-				{"poi", "POI", func() string {
-					return fmt.Sprintf("%s / %s", s.lengthU(units, group.POIX, "length"), s.lengthU(units, group.POIY, "length"))
-				}},
-				{"atz", "ATZ", func() string {
-					return fmt.Sprintf("U %s · R %s",
-						s.atzU(units, group.ATZUpMoa, group.ATZUpMil, group.ATZUpIn, group.ATZUpCm),
-						s.atzU(units, group.ATZRightMoa, group.ATZRightMil, group.ATZRightIn, group.ATZRightCm))
-				}},
-				{"cep", "CEP", func() string { return s.lengthU(units, group.CEPmm, "length") }},
-			}
-			head, row := `<tr>`, `<tr>`
-			for _, d := range groupDefs {
-				if !groupSel[d.id] {
-					continue
+			if place.IsSteel() {
+				shots, hits := 0, 0
+				for _, im := range t.Impacts {
+					if im.Ignored {
+						continue
+					}
+					shots++
+					if im.Hit {
+						hits++
+					}
 				}
-				head += `<th class="l">` + html.EscapeString(d.label) + `</th>`
-				row += `<td class="l">` + html.EscapeString(d.value()) + `</td>`
-			}
-			if head != `<tr>` {
-				b.WriteString(`<table>` + head + `</tr>` + row + `</tr></table>`)
+				pct := "—"
+				if shots > 0 {
+					pct = fmt.Sprintf("%.0f%%", math.Round(float64(hits)*100/float64(shots)))
+				}
+				fmt.Fprintf(&b, `<table><tr><th class="l">shots</th><th class="l">hits</th><th class="l">misses</th><th class="l">hit %%</th></tr>`+
+					`<tr><td class="l">%d</td><td class="l">%d</td><td class="l">%d</td><td class="l">%s</td></tr></table>`,
+					shots, hits, shots-hits, pct)
 			} else {
-				b.WriteString(`<p class="muted">no Group values selected</p>`)
+				groupSel := map[string]bool{}
+				for _, id := range render.OverlaySelection(t, s.Config, "group") {
+					groupSel[id] = true
+				}
+				groupDefs := []tableCell{
+					{"holes", "shots", func() string { return fmt.Sprintf("%d", group.Count) }},
+					{"es", "ES", func() string {
+						return fmt.Sprintf("%s (%s)", s.lengthU(units, group.ESmm, "length"), s.angleU(units, group.GroupMoa, group.GroupMil))
+					}},
+					{"wh", "W / H", func() string {
+						return fmt.Sprintf("%s / %s", s.lengthU(units, group.Wmm, "length"), s.lengthU(units, group.Hmm, "length"))
+					}},
+					{"mr", "MR", func() string { return s.lengthU(units, group.MRmm, "length") }},
+					{"poi", "POI", func() string {
+						return fmt.Sprintf("%s / %s", s.lengthU(units, group.POIX, "length"), s.lengthU(units, group.POIY, "length"))
+					}},
+					{"atz", "ATZ", func() string {
+						return fmt.Sprintf("U %s · R %s",
+							s.atzU(units, group.ATZUpMoa, group.ATZUpMil, group.ATZUpIn, group.ATZUpCm),
+							s.atzU(units, group.ATZRightMoa, group.ATZRightMil, group.ATZRightIn, group.ATZRightCm))
+					}},
+					{"cep", "CEP", func() string { return s.lengthU(units, group.CEPmm, "length") }},
+				}
+				head, row := `<tr>`, `<tr>`
+				for _, d := range groupDefs {
+					if !groupSel[d.id] {
+						continue
+					}
+					head += `<th class="l">` + html.EscapeString(d.label) + `</th>`
+					row += `<td class="l">` + html.EscapeString(d.value()) + `</td>`
+				}
+				if head != `<tr>` {
+					b.WriteString(`<table>` + head + `</tr>` + row + `</tr></table>`)
+				} else {
+					b.WriteString(`<p class="muted">no Group values selected</p>`)
+				}
 			}
 
 			chronoSel := map[string]bool{}
@@ -372,7 +401,7 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 				}},
 			}
 			if session.Count > 0 {
-				head, row = `<tr>`, `<tr>`
+				head, row := `<tr>`, `<tr>`
 				for _, d := range chronoDefs {
 					if !chronoSel[d.id] {
 						continue
@@ -414,8 +443,13 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 					massGr = *t.Load.MassGr
 				}
 				fmt.Fprintf(&b, `<p class="chronofile">chrono file: <b>%s</b></p>`, html.EscapeString(chronoFile))
-				fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>at target [%s]</th><th>energy [%s]</th><th>PF</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
-					html.EscapeString(vu.ID), html.EscapeString(vu.ID), html.EscapeString(eu.ID), html.EscapeString(lu.ID), html.EscapeString(lu.ID))
+				if place.IsSteel() {
+					fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>at target [%s]</th><th>energy [%s]</th><th>PF</th><th>hit</th><th>counted</th></tr>`,
+						html.EscapeString(vu.ID), html.EscapeString(vu.ID), html.EscapeString(eu.ID))
+				} else {
+					fmt.Fprintf(&b, `<table><tr><th>#</th><th>shot</th><th>time</th><th>v [%s]</th><th>at target [%s]</th><th>energy [%s]</th><th>PF</th><th>x [%s]</th><th>y [%s]</th><th>counted</th></tr>`,
+						html.EscapeString(vu.ID), html.EscapeString(vu.ID), html.EscapeString(eu.ID), html.EscapeString(lu.ID), html.EscapeString(lu.ID))
+				}
 				for _, im := range t.Impacts {
 					shot := "—"
 					_, sh, n := impactShot(doc, t, im)
@@ -434,9 +468,18 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 					if tv, _ := targetVelocity(t, place.DistanceM, v, trajCond); tv != nil {
 						atTarget = fmt.Sprintf("%.*f", vu.Decimals, config.Convert(*tv, vu))
 					}
-					fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
-						im.N, shot, s.clockText(im.Time), s.velocityNumU(units, v), atTarget, energy, power, s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
-						yesNo(!im.Ignored))
+					if place.IsSteel() {
+						hit := "miss"
+						if im.Hit {
+							hit = "hit"
+						}
+						fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
+							im.N, shot, s.clockText(im.Time), s.velocityNumU(units, v), atTarget, energy, power, hit, yesNo(!im.Ignored))
+					} else {
+						fmt.Fprintf(&b, `<tr><td>%d</td><td>%s</td><td>%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td class="v">%s</td><td>%s</td></tr>`,
+							im.N, shot, s.clockText(im.Time), s.velocityNumU(units, v), atTarget, energy, power, s.lengthNum(units, im.Xmm, lu), s.lengthNum(units, im.Ymm, lu),
+							yesNo(!im.Ignored))
+					}
 				}
 				b.WriteString(`</table>`)
 			}

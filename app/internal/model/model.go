@@ -67,11 +67,14 @@ type Point struct {
 }
 
 // Impact is one hole, in its target's frame: millimetres, x right (windage), y up (elevation),
-// origin at that target's point of aim.
+// origin at that target's point of aim. On a steel page the rows are the shots fired and only
+// Hit is meaningful: x/y stay zero because there is no paper geometry to measure.
 type Impact struct {
 	N   int     `json:"n"`    // 1..m within its target: tagging order = firing order
 	Xmm float64 `json:"x_mm"` // measured from this target's aim point
 	Ymm float64 `json:"y_mm"`
+	// Hit is a steel-page result: true = the shot struck the plate, false = miss. Unused on paper.
+	Hit bool `json:"hit,omitempty"`
 	// DatasetShot: 1-based shot this hole reads; 0 = follow the target's firstShot range; -1 = this
 	// hole deliberately reads no shot (unlinked in the shot table, so it has no time or velocity).
 	DatasetShot int      `json:"datasetShot,omitempty"`
@@ -245,6 +248,7 @@ type Rifle struct {
 	BrakeModel           string   `json:"brakeModel,omitempty"`
 	GunLicenseNumber     string   `json:"gunLicenseNumber,omitempty"`
 	GunLicenseIssueDate  string   `json:"gunLicenseIssueDate,omitempty"`
+	GunLicenseExpiryDate string   `json:"gunLicenseExpiryDate,omitempty"`
 	Photo                string   `json:"photo,omitempty"`
 	Photos               []string `json:"photos,omitempty"`
 	Notes                string   `json:"notes,omitempty"`
@@ -309,11 +313,22 @@ type Target struct {
 	Remark      string          `json:"remark,omitempty"`
 }
 
-// ShotPlace is one piece of paper at one distance.
+// PlacePaper is a target page with a paper photograph (the historical kind), and PlaceSteel a
+// steel/plate page with no photo or geometry: its target rows are shots with hit/miss results.
+const (
+	PlacePaper = "paper"
+	PlaceSteel = "steel"
+)
+
+// IsSteel says whether this is a steel/plate target page rather than a paper target page.
+func (p ShotPlace) IsSteel() bool { return p.Kind == PlaceSteel }
+
+// ShotPlace is one target page: paper at one distance, or steel plates at one distance.
 type ShotPlace struct {
 	ID          string    `json:"id"`
 	Label       string    `json:"label"`
 	DistanceM   float64   `json:"distance_m"`
+	Kind        string    `json:"kind,omitempty"`        // paper or steel
 	Photo       string    `json:"photo"`                 // the image we render, relative to the entry
 	PhotoSource string    `json:"photoSource,omitempty"` // the original as uploaded (may be HEIC)
 	PhotoName   string    `json:"photoOriginalName"`
@@ -321,7 +336,6 @@ type ShotPlace struct {
 	Reference   Reference `json:"reference"`
 	PxPerMm     float64   `json:"pxPerMm"`
 	RotationDeg float64   `json:"rotation_deg,omitempty"`
-	Kind        string    `json:"kind,omitempty"`
 	Targets     []Target  `json:"targets"`
 	Labels      []Label   `json:"labels,omitempty"`
 	Guest       bool      `json:"guest,omitempty"`

@@ -1,10 +1,11 @@
 # Shooterslog, a Logbook on steroids
 
-A shooter's record: one **entry** per day (date · location · shooter), each holding **target pages**
-(one photograph at one distance), each page holding its **targets** (a point of aim and the holes),
-and the **chronograph sessions** the holes are read against. The record is plain files —
-`logbook.json` per entry, photographs beside it — so a logbook can be read, copied and
-version-controlled without this program.
+A shooter's record: one **entry** per day (date · location · shooter), each holding **targets** (one
+distance each — a paper sheet with a photograph, or a steel/plate target with no photo). A paper
+target holds its **targets** (a point of aim and the holes); a steel target holds its **plates**
+(selected chronograph shots with a Hit/Miss result); and the **chronograph sessions** are what the
+shots are read against. The record is plain files — `logbook.json` per entry, photographs beside it —
+so a logbook can be read, copied and version-controlled without this program.
 
 This file describes **what the program asks for and what it keeps**: every panel, every field, what is
 required, and where it lands on disk. It is deliberately plain so it can be rewritten in friendlier
@@ -158,7 +159,7 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 │ Logbook         │ Logbook · Report ×                │ …entry name… │[Report] [Preferences…] │
 ├ sidebar (left) ─┬ canvas (middle) ──────────────────┬ cards (right)─────────────────────────┤
 │ Entry           │ toolbar: Look · Set reference ·   │ Entry                                 │
-│ Target Page     │ Point of aim · Mark impact ·      │ Conditions                            │
+│ Target     │ Point of aim · Mark impact ·      │ Conditions                            │
 │ Targets         │ zoom − % + Fit wheel · rotate ↺90°│ Page                                  │
 │ Photos          │                                   │ Load                                  │ 
 │ Chronograph     │                                   │ Group                                 │
@@ -170,7 +171,7 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 
 The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
 the **cards** are the record of what is selected. The sidebar headings pluralise with their contents
-(`Entry`/`Entries`, `Target Page`/`Target Pages`, `Target`/`Targets`). The entry name in the title
+(`Entry`/`Entries`, `Target`/`Targets`, `Target`/`Targets`). The entry name in the title
 bar is renamed by **right-clicking** it. Drag the divider beside the left sidebar or the
 right-hand cards to resize either panel (the widths are remembered in the window). Edits write as you go; the Entry name turns red
 while changes have not been confirmed by *File ▸ Save* (⌘S), which also commits a field still being
@@ -188,22 +189,27 @@ one; `−` deletes the entry and **everything in its folder** (with a confirmati
 Required to make a new entry: **date**, **location**, **shooter** — the three that also name its
 folder under `data/` (`ddmmyyyy_location_shooter`).
 
-### Target Page
+### Target
 
-The pages of the open entry. `+` asks for the **distance in metres**, creates the page, and
-immediately opens the photograph panel for it. `−` deletes the page and its targets; the photograph
-stays in `source_artefacts/`. The current page's name is shown in the title bar beside the entry
-name with a dotted underline; **right-click it** (or double-click the page row) to rename the page.
+The **targets** of the open entry: each is one distance, either paper or steel. `+` first asks the
+**type** — **Paper target** or **Steel / plate (no photo)** — then the **distance in metres**. A paper
+target creates immediately and opens the photograph panel for it; a steel target has no photo,
+reference or scale, and starts with its first **Plate 1** ready. `−` deletes the target and everything
+under it; on a paper target the photograph stays in `source_artefacts/`. The current target's name is shown in the
+title bar beside the entry name with a dotted underline; **right-click it** (or double-click the row)
+to rename the target.
 
-A page row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`, or both.
-Drag a page row up or down to reorder the pages in the entry (and in the report).
+A paper target row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`,
+or both; a steel target row shows `· steel`. Drag a target row up or down to reorder the targets in
+the entry (and in the report).
 
-### Targets
+### Targets / Plates
 
-The targets of the **selected page only** (the heading names the page). `+` adds one; double-click a
-row to rename it; `−` deletes it and its holes. Drag a target row up or down to reorder the targets
-on the page (the target numbers follow the new order); the `№` button shows or hides that target's
-number on the page.
+Below the selected Target are the **targets** of a paper sheet (one per bull/aim) or the **plates** of
+a steel target (Plate 1, Plate 2, …), whichever the selected target holds. `+` adds one; double-click
+a row to rename it; `−` deletes it and its holes/shots. Drag a row up or down to reorder the
+targets/plates (the target numbers follow the new order); on paper targets the `№` button shows or
+hides that target's number on the photograph. On a steel target a plate row shows its hits/shots.
 
 ### Photos
 
@@ -212,13 +218,13 @@ Export button has written** (`output_artefacts/`, marked with an `export` badge)
 an exported target appears here by itself as soon as it is exported. Click a name to view it full size
 (the tooltip shows the path, e.g. `output_artefacts/50m_t1_…_overlay.png`); `−` deletes that file from
 its folder. `+` imports a picture into `photos/` (the platform's own panel in the window). These are
-**not** page photographs — a page's photograph is chosen in the Target Page card.
+**not** page photographs — a page's photograph is chosen in the Target card.
 
 ### Chronograph
 
 The files in `chrono/`, each with its extension as a badge and the number of sessions it provides.
-Hovering shows which targets read a file, page by page — e.g. `Target page: page2 50 m / Target 1 ·
-Target page: Matroos 25 m / Targets 1, 2, 3, 4` — because a "Target 1" on two pages is two different
+Hovering shows which targets read a file, target by target — e.g. `Target: page2 50 m / Target 1 ·
+Target: Matroos 25 m / Targets 1, 2, 3, 4` — because a "Target 1" on two targets is two different
 targets. Only the file the targets actually read (the session's primary — the XLSX in this record) is
 highlighted; the CSV and FIT of the same session are dimmed as *another encoding* and clicking them
 changes nothing (no target is pointed at them, no mapping moves). Click the primary file to make it the
@@ -287,18 +293,49 @@ their quantity (each row has its own unit picker, which applies to this entry on
 | Inclination ± | up or down slope, degrees | `conditions.inclination_deg` |
 | Wind ref | what the wind direction is measured against: `compass` (from north) or `shooting` (0 = from straight ahead) | `conditions.windReference` |
 
-### Target Page
+### Target
 
 | Field | Meaning | Needed | On disk |
 |:---|:---|:---|:---|
-| distance | firing point to paper (m / yd / ft) | yes | `shotPlaces[].distance_m` |
-| reference | the known length on the paper used to scale the photo | for any mark | `reference.length_mm` |
-| scale | derived: pixels per millimetre | — | `shotPlaces[].pxPerMm` |
-| targets | how many targets carry this page | — | `shotPlaces[].targets` |
-| photo | the photograph; click the name to open it, **Replace…** to choose another | yes | `shotPlaces[].photo` (+ `photoSource`, the upload) |
+| kind | **paper** or **steel / plate (no photo)** | yes | `shotPlaces[].kind` |
+| distance | firing point to paper/steel (m / yd / ft) | yes | `shotPlaces[].distance_m` |
+| reference | the known length on the paper used to scale the photo | paper, for any mark | `reference.length_mm` |
+| scale | derived: pixels per millimetre | paper | `shotPlaces[].pxPerMm` |
+| targets / plates | how many targets or plates this target holds | — | `shotPlaces[].targets` |
+| photo | paper only: the photograph; click the name to open it, **Replace…** to choose another | paper | `shotPlaces[].photo` (+ `photoSource`, the upload) |
 
 The reference is set on the canvas: *Set reference*, click the two ends of a known length, type what
 it is in millimetres. Nothing can be measured until it is set.
+
+### Steel / plate targets
+
+A **steel / plate** target is for shooting steel with no paper target and no geometry: no photo, no
+reference, no scale, no aim/POI and no overlay. The target still carries its **distance** (for time
+to target, speed at target, Mach transition and spin) and can hold **multiple plates** (`Plate 1`,
+`Plate 2`, … — one target per plate or string, renamed by double-clicking its row).
+
+- **Each plate is a full target.** It has its own **Load** card — the linked rifle/library selection,
+  gun/calibre, bullet, powder, charge, COAL, brass, primer, units, powder fill, load file and the
+  **copy #** dropdown from another plate on the page — exactly like a paper target. The report and
+  RTF/Word export print each steel plate's target/load table.
+- **Pick the session and its shots.** A steel target starts with no session. Choose its chronograph
+  session in the **Steel** card's `session` row, or click the session's file in the sidebar. The
+  **Mapping** list then shows every shot in that session; **click a shot row to tick/untick it** — only
+  the ticked records belong to this plate. Nothing is seeded automatically, so several plates can
+  share one session by picking different records. Changing a plate's session clears its selected shots
+  (after asking). The shot table shows the selected shots with their shot number, time and velocity.
+- **Hit / Miss per shot.** Every selected row has a **HIT / MISS** toggle; click it to record whether
+  that shot hit the plate. The `counted` tick excludes a row from the statistics (misses stay part of
+  the shot count; an excluded shot is neither a hit nor a miss).
+- **What the cards show.** The **Steel** card shows shots · hits · misses · hit % and the session
+  selector; the **Chronograph** card shows the selected chronograph values; the Group card and all
+  group statistics (ES, W/H, MR, POI, ATZ, CEP) are absent because there is no paper geometry. The
+  canvas and toolbar are replaced by a steel summary of the page.
+- **Exports.** **Tools ▸ Export ▸ Overlay** is refused for steel pages (there is no overlay picture).
+  The report/RTF/Word export prints the page as steel: target/load tables, a hits/misses/hit % summary,
+  the chronograph table and a shot table with a **hit** column instead of x/y.
+- **Rifle shoot history** counts all non-ignored steel shots (hits and misses) as rounds fired.
+- **Mix.** A single entry can contain both paper and steel pages; the two kinds coexist independently.
 
 ### Load · \<target\>
 
@@ -334,7 +371,7 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
-under `data/<entry>/loads/<target page>/<target>/<file>` (ChamberSim, GRT or another configured type),
+under `data/<entry>/loads/<target>/<target or plate>/<file>` (ChamberSim, GRT or another configured type),
 and the record keeps that relative path plus the numbers read from it. The source can change later;
 the local copy stays the version that was used. **Load…** / **Open in ChamberSim** resolve that path
 inside the entry. From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
@@ -366,12 +403,13 @@ load field is edited — powder, charge, a lot number, COAL, case volume — the
 and the field says so, because the numbers are no longer the file's. Editing the rifle's own rows
 (gun, calibre, bullet diameter) does not touch it: those are the target's, not the load's.
 
-**Typing the rifle once.** On every target after the first, the card's heading carries **copy #…**:
-pick another target of the same page and its rifle and load are copied — gun, calibre, bullet diameter
-and every load field, lots and case volume included. Everything that is this target's own stays: its
-point of aim, its holes, its session slice and its card placements. So target 1 can be typed in full,
-target 3 made a copy of it, and target 4 a copy of target 2 — each edited afterwards without touching
-the others.
+**Typing the rifle once.** Every target/plate after the first carries **copy from…** in its Load
+heading: pick another target on the **same or a previous target** (options are grouped by target
+label) and its rifle/load are copied — gun, calibre, bullet diameter, every load field, lots, case
+volume and the target's unit overrides included. Everything that is this target's own stays: its
+point of aim, its holes/shots and its card placements. So target 1 can be typed in full, a later
+target or plate on that or the next distance made a copy of it — each edited afterwards without
+touching the others.
 
 ### Rifles (the rifle library)
 
@@ -391,7 +429,7 @@ its profile on the right in three tabs:
 | **Barrel & Action** | action make/model, picatinny rail make, picatinny angle (number + fixed `MOA`), barrel make, barrel length, barrel grooves, barrel twist direction, barrel twist rate, barrel contour |
 | **Trigger, Sights & Muzzle** | trigger make/model/weight, scope make/model/reticle, scope tube diam, scope sight height (clickable **(i)** hint), scope units (`moa`/`mrad`, clickable **(i)** hint), scope mount make/model/height, scope mount tube diam, scope mount cant (number + fixed `MOA`, clickable **(i)** hint), suppressor make/model, brake make/model |
 | **Photos** | all rifle photos as a gallery: **Add photo…** selects **multiple** photos at once (first becomes primary if there is none yet), a star overlaid on each thumbnail (**★** primary, **☆** make this the primary — swaps it into the primary slot and moves the old primary into the extras), and a small **−** overlaid on each thumbnail removes it (removing the primary promotes the next one) |
-| **Registration** | barrel serial number, action serial number, gun license number, gun license issue date, created (read-only), modified (read-only), notes |
+| **Registration** | barrel serial number, action serial number, gun license number, gun license issue date, gun license expiry date, created (read-only), modified (read-only), notes |
 
 - Every numeric measurement has a **unit dropdown**: it shows the default from Preferences ▸ Units;
   choosing another unit stores an override on that rifle field (`units`, e.g.
@@ -478,14 +516,14 @@ Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity
   mass: `energy = ½·m·v²` (mass converted grains → kg), and
   `power factor = bullet mass (gr) × velocity (fps) / 1000`. A value with no bullet mass and no file
   value shows `—`. The table itself keeps its compact columns.
-- **Speed at target** is the retained velocity at the target page's distance, calculated from the
+- **Speed at target** is the retained velocity at the target's distance, calculated from the
   shot's muzzle velocity, the load's **G7** ballistic coefficient (or **G1** when there is no G7; the
   model used is shown, e.g. `(G7)`), and the day's air density from Conditions (temperature, pressure,
   humidity; the standard atmosphere 15 °C / 1013.25 hPa / dry is used when they are absent). It
   integrates the standard G7/G1 Mach-CD drag function as a point-mass over the distance; the drop,
   crosswind and inclination do not change the speed at these ranges. Without a G1/G7 BC the card shows
   `at target — (needs G1 or G7 BC)`.
-- **Time to target** is the flight time over the target page's distance from the shot's muzzle velocity:
+- **Time to target** is the flight time over the target's distance from the shot's muzzle velocity:
   the same drag integration when a G7/G1 BC is present, otherwise `distance / muzzle velocity` at
   constant speed. It shows `time to target — (needs a page distance)` when the page has no distance.
 - **Supersonic→transonic** is where and when the bullet's speed drops to the local speed of sound
@@ -514,7 +552,7 @@ Empty when the target has no session.
 | `SD (n−1)` | sample standard deviation: `√( Σ(vᵢ − average)² / (n − 1) )` — the usual "SD" of a chronograph, shown only when `n ≥ 2` |
 | `SD (n)` | population standard deviation: `√( Σ(vᵢ − average)² / n )` — the same spread treated as the whole population, shown only when `n ≥ 2` |
 | `spread` | extreme spread: `max(vᵢ) − min(vᵢ)` |
-| `time to target` | average of the shots' flight times over the target page's distance |
+| `time to target` | average of the shots' flight times over the target's distance |
 | `supersonic→transonic` | average distance to Mach 1 and average time to reach it (`—` without a BC) |
 | `spin` | average muzzle spin in rpm |
 
@@ -623,7 +661,7 @@ The heading is **Shooterslog - Logbook** with the program's icon at the right of
 so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
 The paper — size and orientation — is the one chosen in **Preferences ▸ Report** (default A4 portrait); the
 print dialog opens on that paper turned the right way. Page breaks are set for it (12 mm margins):
-a target page starts a new sheet with its heading and first target together, and **every target is on one
+a target starts a new sheet with its heading and first target together, and **every target is on one
 sheet of its own** — a page of four targets prints as four sheets, each holding that target's load table
 and its picture; no target is split across a page boundary. On a landscape sheet the load table and the
 picture share the row, so one target still fills one sheet.
@@ -632,15 +670,17 @@ What it prints, in order:
 
 1. **Entry** — date, shooter, location, coordinates, note.
 2. **Conditions** — temperature, pressure, humidity, wind, direction, inclination.
-3. **For each target page** — its settings (distance, reference, scale, targets, photo), then, for
-   **each target on it**, the rifle and load table followed by **that target's own picture**: the page's
-   photograph carrying its aim, holes and group, its number, and its **two overlay cards** (group and
-   chronograph). A page of four targets is therefore printed four times — once per target — each with
-   its own group and its own cards.
-4. **Measurements** (on a new page) — per target: the group table (holes, ES, W/H, MR, POI, ATZ, CEP),
-   the session table (shots, average, SD n−1, SD n, spread), the **chronograph file** the target reads,
-   and the shot table (#, **shot** in that file, time, velocity, **at target**, **energy**, **PF**, x, y,
-   counted).
+3. **For each target** — on paper, its settings (distance, reference, scale, targets, photo),
+   then, for **each target on it**, the rifle and load table followed by **that target's own
+   picture**: the page's photograph carrying its aim, holes and group, its number, and its **two
+   overlay cards** (group and chronograph). A page of four targets is therefore printed four times —
+   once per target — each with its own group and its own cards. A **steel** page has no photo or
+   reference: its heading says `steel / plate` and each plate gets its target/load table only.
+4. **Measurements** (on a new page) — per paper target: the group table (holes, ES, W/H, MR, POI, ATZ,
+   CEP) and, for steel targets, a **shots · hits · misses · hit %** summary instead; then the session
+   table (shots, average, SD n−1, SD n, spread), the **chronograph file** the target reads, and the
+   shot table (#, **shot** in that file, time, velocity, **at target**, **energy**, **PF**, x, y or
+   **hit** on steel, counted).
 
 Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of megabytes.
 
@@ -717,7 +757,7 @@ units never changes a number's meaning.
 │       ├── source_artefacts/      the photos as uploaded, never rewritten
 │       ├── output_artefacts/      exported overlays
 │       ├── photos/                the entry's picture library
-│       ├── loads/                 local copies of chosen load files: <target page>/<target>/<file>
+│       ├── loads/                 local copies of chosen load files: <target>/<target>/<file>
 │       └── chrono/                chronograph files (CSV, XLSX, FIT)
 └── app/                            the program — all source, and the built window
     ├── main.go · app.go · menu.go  the window: startup, platform panels, menus
@@ -757,7 +797,7 @@ edited by hand, rebuilt when missing.
     "datasets": [ { "id": "…", "format": "garmin-xero/csv", "file": "chrono/…csv",
                     "files": ["…csv", "…xlsx", "…fit"], "summary": { … }, "shots": [ … ] } ],
     "shotPlaces": [ {
-      "id": "P-…", "label": "page1 50 m", "distance": 50, "photo": "source_artefacts/P-….jpg",
+      "id": "P-…", "label": "page1 50 m", "distance": 50, "kind": "paper", "photo": "source_artefacts/P-….jpg",
       "reference": { "from": { "x": 123, "y": 456 }, "to": { … }, "length": 0.787 },
       "targets": [ {
         "id": "T-…", "label": "Target 1", "aim": { "x": 748, "y": 1015 },
@@ -778,6 +818,16 @@ edited by hand, rebuilt when missing.
 
 Pixels (`aim`, `reference.from/to`) and card placements (`panel`, `panelChrono`) are stored as they are
 — pixels and fractions of the picture — never converted with the units.
+
+A steel page has `"kind": "steel"` and no photo/reference/scale; its targets' `impacts` are shot rows
+with `datasetShot` and `"hit": true` (omitted = miss), for example:
+
+```json
+{ "id": "P-…", "label": "300 m", "distance_m": 300, "kind": "steel",
+  "targets": [ { "id": "T-…", "label": "Plate 1", "dataset": "D-…", "firstShot": 1,
+    "impacts": [ { "n": 1, "x_mm": 0, "y_mm": 0, "datasetShot": 1, "hit": true },
+                  { "n": 2, "x_mm": 0, "y_mm": 0, "datasetShot": 2 } ] } ] }
+```
 
 ### rifles/
 
@@ -808,7 +858,7 @@ managed by **File ▸ Rifles…** (the library dialog):
       "scopeMountHeight_mm": 32, "scopeMountTubeDiam_mm": 34, "scopeMountCant_moa": 20,
       "suppressorMake": "Pixie", "suppressorModel": "…",
       "brakeMake": "Area 419", "brakeModel": "…",
-      "gunLicenseNumber": "LIC-2026-99", "gunLicenseIssueDate": "2026-01-15",
+      "gunLicenseNumber": "LIC-2026-99", "gunLicenseIssueDate": "2026-01-15", "gunLicenseExpiryDate": "2027-01-15",
       "photo": "rifles/<name>_<caliber>/photos/IMG_0123.jpg",
       "photos": ["rifles/<name>_<caliber>/photos/range-bench.png"],
       "notes": "…",
@@ -838,7 +888,7 @@ managed by **File ▸ Rifles…** (the library dialog):
 | `scopeMake/Model/Reticle`, `scopeTubeDiam_mm`, `scopeHeight_mm` (sight height), `scopeUnits` (`moa`/`mrad`) | optic details |
 | `scopeMountMake/Model/Height_mm/TubeDiam_mm/Cant_moa` | mount details; cant is always MOA (intentional rail cant or accidental tilt) |
 | `suppressorMake/Model`, `brakeMake/Model` | muzzle devices |
-| `gunLicenseNumber`, `gunLicenseIssueDate` (ISO `yyyy-mm-dd`) | licence details; issued date is shown/edited in the chosen date format |
+| `gunLicenseNumber`, `gunLicenseIssueDate`, `gunLicenseExpiryDate` (ISO `yyyy-mm-dd`) | licence details; both dates are shown/edited in the chosen date format |
 | `photo`, `photos` | paths relative to the logbook root under `rifles/<dir>/photos/`: primary photo and additional photos |
 | `notes` | free text |
 | `units` | per-field display overrides (e.g. `barrelLength_mm: "in"`); values themselves stay in base units (mm, metres) |

@@ -87,6 +87,16 @@ the build itself still runs natively on Linux when `make linux` is used there.
 - `data/` and
 - `rifles/` folders are created when they are missing.
 
+## Download Precompiled Binary
+
+I've gone ahead and precompiled and uploaded binaries to Dropbox: 
+
+- Windows on AMD64, 
+- Linux on AMD64 and 
+- MacOS on ARM
+
+[Shooterslog on Dropbox](https://www.dropbox.com/scl/fo/7rjk6faytqa4j5jzdj0g9/AIvC5gQGMyKloNZ0vA-Vpuw?rlkey=ckyzw6j5ftjnonwgn6710a1et&st=mz22cpt9&dl=0)
+
 ---
 
 ## Preparing, building and packaging (`packaging/README.md`)

@@ -1,78 +1,125 @@
-# ChamberSim Reloaded: instructions for agents
+# Shooterslog Logbook: instructions for agents
 
-Qt 6 / C++20 desktop app for interior ballistics of handloads, following the workflow of *Gordon's Reloading Tool*
-(reads and exports its `*.grtload` files, can use its database). This file is a router: the hard rules, how to build, the layout, then the skill for each task. Humans: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md), commands in
-[docs/CHEATSHEET.md](docs/CHEATSHEET.md).
+Go 1.26 / Wails v2 desktop application for recording shooting activities: entries, target pages and
+targets, chronograph imports, the rifle library, load data, overlay cards, printable reports and
+self-deployment packages. The record lives in plain files in the logbook root; the application is the
+Wails window in `app/`. ChamberSim is only an external source of `.csrload` load files and, optionally,
+`data/propellants/*.json`; this is not the ChamberSim Qt/C++ application.
 
-## Hard rules (and what enforces them)
+## Hard rules
 
-- **Modern C++20** for application code (ranges, `std::span`, designated initializers, `[[nodiscard]]`, ...); match the surrounding code (comment density, naming). Scripts in `tools/`, `analysis/`, `scripts/` may stay Python/shell.
-- **Qt 6 only** (Widgets, Sql, Charts, Xml, PrintSupport, Test, LinguistTools), and it must build with **Qt 6.4.2**:
-  `QXmlStreamAttributes::value` needs a `QString` literal, `QChar(int)` is ambiguous, no newer APIs. CI uses 6.5.3.
-- **Formatting**: the build runs `clang-format -i` (`.clang-format`: Allman, 140 columns) on `src/`, `tests/`,
-  `tools/*.cpp`. Write in that style, never hand-format, never commit a reformat of untouched code.
-- **Every user-visible string is translatable** (`tr()`, `QCoreApplication::translate`, `QT_TR_NOOP`, `%n` plurals),
-  US English source: [.agents/skills/csr-ui-text/SKILL.md](.agents/skills/csr-ui-text/SKILL.md).
-- **Nothing from Gordon's Reloading Tool's database or other programs' databases goes into `data/`**, not even fitted powder models; records name their source. `csr_datacheck` (ctest `projectdata`) checks the format:
-  [.agents/skills/csr-project-data/SKILL.md](.agents/skills/csr-project-data/SKILL.md).
-- **Never commit** the original's database, `*.db`, `reference/`, GRT job folders or sample loads: `.gitignore` lists them. Published load-data CSVs (`sources/`, `*_samples.csv`) are local only too.
-- **The GRT Original solver profile stays unchanged**; a solver or calibration change reports accuracy **split into
-  rifle, pistol (pistol + revolver, C.I.P. table IV) and shotgun**, never one pooled figure:
-  [.agents/skills/csr-solver-accuracy/SKILL.md](.agents/skills/csr-solver-accuracy/SKILL.md).
-- **No reading of the app's own old save formats** (e.g. `<GRTReloaded>` from 0.4); the original's `.grtload` is
-  supported.
-- **New behaviour gets a test** in the existing `tests/tst_core.cpp` / `tests/tst_gui.cpp`; run the full ctest before a commit: [.agents/skills/csr-build-test/SKILL.md](.agents/skills/csr-build-test/SKILL.md).
-- **UI stays usable**: readable labels, capitalised property names, visible buttons, settings remembered in `QSettings`.
-- The version lives only in `set(CSR_VERSION ...)` at the top of `CMakeLists.txt`.
-- Temporary files and extra builds go outside the repository tree (a scratch dir), not into it.
-- Don't push, tag or open PRs unless asked; one topic per commit/PR:
-  [.agents/skills/csr-pull-request/SKILL.md](.agents/skills/csr-pull-request/SKILL.md).
+- **Go first, Qt never.** Application code is modern Go 1.26+; match the surrounding style (naming,
+  comment density, package structure). There is no C++/Qt source here.
+- **The UI is the embedded page.** `app/internal/httpserver/web` (`index.html`, `app.js`,
+  `style.css`, `logo.png`) is served by the Go HTTP handler and embedded into the Wails binary via
+  `//go:embed`. There is no separate frontend build step (`app/wails.json` has empty frontend
+  install/build commands). Keep browser mode (`app/cmd/shooterslog serve`) working alongside the
+  Wails window.
+- **Wails v2 (pinned v2.17.2).** The window shell is `app/main.go`, `app/app.go`, `app/menu.go` and
+  `app/print_*.go`; `wails.json` names the product `Shooterslog`. Build with the Makefile targets,
+  never hand-run a different Wails version. Native menu items live in `app/menu.go` and emit actions
+  on the `menu` event handled by `bindWindow()` in `app.js`.
+- **Files are the contract.** `config.json` holds settings only (edited through Preferences), each
+  entry is `data/<entry>/logbook.json`, `rifles.json` + `photos/` are the rifle library, and
+  `index.json` is derived. Preserve existing JSON keys and read old records: the unit codec in
+  `internal/store/units.go` converts legacy plain keys (`coal`, `caseVolume`, `bulletDiameter`, …)
+  between disk units and SI. Base values in memory are SI/base units; disk values use the entry's
+  units. Save atomically and never drop unknown/extra data silently.
+- **Never commit personal or licensed data.** `.gitignore` excludes `/data/`, `/photos/`,
+  `rifles.json`, `/app/build/` and `/deploy/`; do not commit entries, photos, databases, original
+  GRT/ChamberSim databases, or sample load-data CSVs. Load files chosen in the UI are copied into the
+  entry's `loads/` folder; never write into the original load folder. Only read ChamberSim data
+  (e.g. `data/propellants/*.json`) from where the user points `apps.chambersim`; do not bundle its
+  database.
+- **New behaviour gets a test.** Add Go tests beside the package (`*_test.go`) and run
+  `cd app && go test ./...` before committing. Check the page script with
+  `node --check app/internal/httpserver/web/app.js`. A UI-only change still needs a Go/JS syntax
+  check and, where the logic is testable, a Go test.
+- **Formatting.** Run `gofmt -w` on changed Go files; match the existing Allman-like/Go style and
+  the page's existing JS/CSS conventions. Never reformat untouched code in the same change.
+- **Version.** The application version lives in `VERSION ?= 0.21.0` at the top of the root
+  `Makefile` and is passed with `-ldflags "-X main.version=$(VERSION)"`; keep `app/wails.json`
+  `productVersion` in step if the version changes.
+- **UI stays usable.** Readable labels, consistent capitalisation, clickable **(i)** hints for
+  non-obvious fields, visible actions, and settings remembered in `config.json` (or per target in
+  `logbook.json` when the choice is target-specific, such as overlay rows/visibility). Update
+  `README.md` and `logbook.md` when behaviour changes.
+- **Temporary files and scratch builds** go outside the repository tree. Do not push, tag or open
+  PRs unless asked; one topic per commit/PR.
 
-## Build and test
+## Build, test and packaging
 
-```bash
-tools/build.sh [debug|release]        # configure + build (Ninja, all cores) + ctest
-cmake --preset debug && cmake --build --preset debug --parallel $(nproc)
-ctest --preset debug                   # core, gui (offscreen), projectdata, sim_cli
+Run commands from the logbook root (`/Users/george/Desktop/MyDocs/ballistics/shooterslog`):
+
+```sh
+make prepare          # Go modules, pinned Wails CLI, host build prerequisites
+cd app && go test ./...          # all Go tests (config, store, chrono, loadfile, groupmath, render, httpserver)
+node --check app/internal/httpserver/web/app.js
+make arm64            # macOS Apple silicon -> app/build/bin/shooterslog.app
+make linux            # Linux amd64 (native on Linux; Docker on macOS/Windows)
+make win              # Windows amd64 -> app/build/bin/shooterslog.exe
+make run              # build macOS arm64 and start it against this folder
+make deploy           # build all three platforms and package into deploy/
 ```
+
+- `make prepare` runs `packaging/prepare.sh`: Go modules, Wails CLI `v2.17.2` (override
+  `WAILS_VERSION=...`), Xcode Command Line Tools on macOS, GTK3/WebKitGTK packages on Linux, and
+  WebView2 guidance on Windows. See `packaging/README.md`.
+- `make deploy` builds macOS arm64, Linux amd64 and Windows amd64, then runs
+  `packaging/package.sh`, which writes zips, unpacked folders, `SHA256SUMS` and the deployment guide
+  (`deploy/README.md`, generated from `packaging/DEPLOY.md`) to `deploy/`.
+- The browser development server is `cd app && go run ./cmd/shooterslog serve -root ..`; the CLI
+  subcommands are `serve`, `ls`, `new`, `init`, `import`, `check` and `defaults`.
 
 ## Layout
 
-- `src/core` — static lib `csrcore`, no widgets: `loadfile` (own `.csrload` = `<ChamberSimReloaded format="2"><load>`;
-  `.grtload` read, and written only as an export chosen by suffix, `formatForPath`; appendix kept verbatim),
-  `chronograph` (MagnetoSpeed CSV / Labradar Report.csv), `measurement` (`<Measurement>` blocks: kg, m/s, bar),
-  `simconfig` (`SimInput::fromLoad`), `solver` (profiles Original / Published / Physical, `Calibration` constants,
-  ladder), `physicalpowders` (`data/physical/propellants.json`, `calibers.json`), `loadbuilder`, `database` (own
-  read-write DB ids >= 10,000,000; project records from `data/*/*.json` built in as `:/data`, ids 1,000,000..; the
-  original's plain DB ATTACHed read-only, ids < 1,000,000; TEMP views = UNION ALL; writes touch only the own DB),
-  `projectdata`, `powderfit`, `burnfactors`, `units`, `report`/`wiki`/`reportformat`, `reference`, `language`.
-- `src/app` — static lib `csrui` + executable: `MainWindow`, `LoadView`, `PropertyPanel`, charts, `MeasurementView`,
-  `CartridgeView`/`ChamberView`, `ReportView`, dialogs, `theme`, `unitprefs`, `translation`, `TitleBar` (own title
-  bar on Linux: use `MainWindow::mainMenu()`, not `menuBar()`).
-- `tools/*.cpp` — CLIs (`csr_sim`, `csr_fitpowder`, `csr_datacheck`, `csr_eval`, `grt_compare`, ...);
-  `analysis/*.py` — calibration and fits; `scripts/data` — data pipelines; `data/` — project records (CC BY-SA 4.0);
-  `tests/` — `tst_core.cpp`, `tst_gui.cpp`, fixtures in `tests/fixtures`; `translations/` — `.ts` files;
-  `docs/` — SOLVER, ACCURACY, DATA_SOURCES, the manual.
-- Base units of the model = the file's units (mm, g, bar, ...); display units come from `UnitPreferences`
-  (presets Metric/Imperial/Original plus per-field overrides, in `QSettings`).
-- Settings keys: `ui/hideDisclaimer`, `ui/fontSize`, `ui/customTitleBar`, `units/...`, `solver/calibration`,
-  `solver/originalForGrtFiles`, `report/template`, `report/scale`, `layout/...`, `window/geometry`, `files/recent`,
-  `session/reopen`, `session/loads`, `session/current`, `database/path` (the original's database).
+```
+.                         the logbook root (this folder)
+├── app/                  Wails application source and build output (app/build/ ignored)
+│   ├── main.go · app.go · menu.go · print_*.go   window shell, file panels, native menu, print
+│   ├── internal/config/      config.json schema, defaults, units table, SaveText validation
+│   ├── internal/model/       on-disk document contract: Entry, ShotPlace, Target, LoadRef, Rifle, …
+│   ├── internal/store/       entries, index, atomic save, unit codec, rifle library, photo/load copies
+│   ├── internal/chrono/      Garmin CSV/XLSX/FIT, MagnetoSpeed, Labradar parsers
+│   ├── internal/loadfile/    ChamberSim .csrload / GRT .grtload reader (incl. propellant snapshot)
+│   ├── internal/groupmath/   group stats, velocity summaries, ATZ
+│   ├── internal/render/      overlay PNG renderer: marks, numbers, Group/Chronograph cards
+│   ├── internal/httpserver/  JSON API, report HTML, export, place rotation, trajectory, propellant library
+│   │   └── web/              embedded HTML/CSS/JS page (index.html, app.js, style.css, logo.png)
+│   ├── cmd/shooterslog/      standalone CLI / browser server
+│   ├── frontend/             generated Wails bindings and empty frontend shell
+│   └── testdata/
+├── config.json           settings (Preferences; units, loads roots, apps, report, overlay, wheelZoom, …)
+├── index.json            derived entry list
+├── rifles.json           rifle library + cached shoot history (ignored)
+├── photos/               rifle photos (ignored)
+├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/
+├── packaging/            prepare.sh, package.sh, Dockerfile.linux, README.md, DEPLOY.md
+├── deploy/               generated deployment packages (ignored)
+├── Makefile · README.md · logbook.md · License.md · run.sh
+```
 
-## Open work
+## Domain notes
 
-Measurement tab extras (Caldwell and Labradar `.lbr` import; the report shows only the selected series), ladder
-semantics, remaining tools of the original (unit calculator, shot group analysis, OBT, black powder calculator,
-cartridge designer, parametric powder search, plugin API), hollow-base drawing, notes/files tabs.
-
-## Skills: read the one for your task
-
-Skills live in `.agents/skills/` (`.claude/skills` is a symlink to it).
-
-| Skill | When |
-|---|---|
-| [`csr-build-test`](.agents/skills/csr-build-test/SKILL.md) | building, running tests, adding a test, running the app headless, screenshots |
-| [`csr-ui-text`](.agents/skills/csr-ui-text/SKILL.md) | any label, message, tooltip, menu entry or translation |
-| [`csr-project-data`](.agents/skills/csr-project-data/SKILL.md) | records in `data/` (calibers, projectiles, propellants), powder fits, data pipelines |
-| [`csr-solver-accuracy`](.agents/skills/csr-solver-accuracy/SKILL.md) | solver, calibration constants, physical powder values, `docs/ACCURACY.md` |
-| [`csr-pull-request`](.agents/skills/csr-pull-request/SKILL.md) | committing, release notes, opening a PR |
+- **Units and settings.** `config.json` keys include `units` (length, velocity, energy, angular, atz,
+  diameter, mass, charge, coal, headspace, volume, temperature, pressure, wind, direction),
+  `loads.roots/extensions/maxDepth`, `apps.chambersim/grt/quickload`, `report.pageSize/orientation`,
+  `overlay.group/chrono` (default overlay rows), `referenceLength_mm/Unit`, `zoomStep`, `wheelZoom`,
+  `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat` and `listen`. Per-target unit
+  deviations live in `target.units`; per-target overlay overrides live in `target.overlay` and
+  `target.overlayShow`.
+- **Derived vs stored.** Energy, power factor, target velocity, time of flight, supersonic→transonic
+  (Mach 1), spin, group statistics and powder fill are derived in Go/JS from stored inputs; they are
+  not persisted as shot fields. Stored values always stay complete even when a target's overlay hides
+  them.
+- **Overlay cards.** Group/Chronograph rows are selected by `overlay.group` / `overlay.chrono` or a
+  target's `target.overlay` override; the right-hand cards, overlay boxes, exports and report tables
+  follow the same selection. The two heading ticks control `target.overlayShow`.
+- **Rotation.** `POST /api/place-rotate/<entry>` rotates the stored page photo 90° left and turns the
+  reference points, aim, hole offsets and placement fractions with it.
+- **Propellant library.** `/api/propellants` walks up from `apps.chambersim` (and checks
+  `../data/propellants`) for `data/propellants/*.json`; selected records are snapshotted into
+  `load.powder`, so old entries stay stable when the library changes.
+- **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
+  `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
+  (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

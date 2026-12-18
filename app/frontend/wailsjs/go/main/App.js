@@ -14,12 +14,20 @@ export function OpenURL(arg1) {
   return window['go']['main']['App']['OpenURL'](arg1);
 }
 
+export function PickEntryDirs() {
+  return window['go']['main']['App']['PickEntryDirs']();
+}
+
 export function PickFile(arg1) {
   return window['go']['main']['App']['PickFile'](arg1);
 }
 
 export function PickFiles(arg1) {
   return window['go']['main']['App']['PickFiles'](arg1);
+}
+
+export function PickFolders() {
+  return window['go']['main']['App']['PickFolders']();
 }
 
 export function Print() {

@@ -118,10 +118,12 @@ func Target(photo image.Image, place model.ShotPlace, t model.Target, entry mode
 	if place.PxPerMm <= 0 {
 		return img // nothing can be placed without a scale
 	}
-	drawMarks(img, place, t, st, opts.Numbers, ordinalOf(place, t))
+	drawMarks(img, place, t, st, opts.Numbers)
 	if opts.Card {
 		drawCards(img, t, st, ss, cfg, opts.Chrono)
 	}
+	// the target's number is painted last so an overlay card cannot hide it
+	drawTargetNumber(img, place, t)
 	if opts.Footer {
 		drawText(img, 10, img.Bounds().Dy()-8, "logbook · "+entry.Date, mutedColor)
 	}
@@ -138,7 +140,7 @@ func canvasOf(photo image.Image) *image.RGBA {
 
 // drawMarks is one target's geometry on the page: the holes with their numbers, the point of impact,
 // the extreme-spread circle and the aim.
-func drawMarks(img *image.RGBA, place model.ShotPlace, t model.Target, st groupmath.Stats, numbers bool, number int) {
+func drawMarks(img *image.RGBA, place model.ShotPlace, t model.Target, st groupmath.Stats, numbers bool) {
 	px := place.PxPerMm
 	aim := image.Pt(int(t.Aim.X+0.5), int(t.Aim.Y+0.5))
 
@@ -183,15 +185,26 @@ func drawMarks(img *image.RGBA, place model.ShotPlace, t model.Target, st groupm
 	hline(img, aim.X-14, aim.X+14, aim.Y, aimColor)
 	vline(img, aim.Y-14, aim.Y+14, aim.X, aimColor)
 
-	// the target's number, where the user put it — or beside the aim until they do
-	if number > 0 {
-		x, y := float64(aim.X+24), float64(aim.Y-24)
-		if t.Number != nil {
-			x = t.Number.X * float64(img.Bounds().Dx())
-			y = t.Number.Y * float64(img.Bounds().Dy())
-		}
-		drawNumber(img, int(x+0.5), int(y+0.5), number)
+}
+
+// drawTargetNumber paints the target's number (its 1-based ordinal on the page) where the user put
+// it — or beside the aim until they do. A target whose number was removed is skipped; its placement
+// is kept so it can be shown again.
+func drawTargetNumber(img *image.RGBA, place model.ShotPlace, t model.Target) {
+	if t.HideNumber {
+		return
 	}
+	number := ordinalOf(place, t)
+	if number <= 0 {
+		return
+	}
+	aim := image.Pt(int(t.Aim.X+0.5), int(t.Aim.Y+0.5))
+	x, y := float64(aim.X+24), float64(aim.Y-24)
+	if t.Number != nil {
+		x = t.Number.X * float64(img.Bounds().Dx())
+		y = t.Number.Y * float64(img.Bounds().Dy())
+	}
+	drawNumber(img, int(x+0.5), int(y+0.5), number)
 }
 
 // ordinalOf is the target's place in its page's list: the number the sidebar shows beside it.

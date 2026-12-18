@@ -17,8 +17,7 @@ The logbook folder is two things side by side, so the root stays small and reada
 ```
 logbook/          the logbook folder
 ├── data/         the shoot records: one folder per entry (your data)
-├── rifles.json   the rifle library: profiles, photos references and cached shoot history
-├── photos/       rifle photos (the primary and additional ones), beside rifles.json
+├── rifles/       the rifle library: one <name>_<caliber>/ folder per rifle (rifle.json + photos/)
 ├── app/          the program: every source file, and the built window in app/build/bin
 ├── config.json   the settings (Preferences)
 ├── index.json    the derived list of entries (written on save)
@@ -28,23 +27,26 @@ logbook/          the logbook folder
 └── README.md · logbook.md
 ```
 
-**`rifles.json` + `photos/` — the rifle library.** `rifles.json` holds one object per rifle in a
-`rifles` array (format 1): its `R-…` id, name/make/model/calibre, zero range, action, picatinny rail
-and angle, barrel (make, length, twist rate/direction, grooves, contour), chassis, trigger, scope and
-mount, suppressor/brake, serial numbers, gun licence and notes, with `created_at`/`modified_at`,
-per-field `units` overrides, and cached shoot history (`shotCount`, `shotCountUpdatedAt`, `shotUsage`).
-`photos/` beside it holds the pictures the rifle references: `photo` is the primary shown on the Rifle
-tab and printed rifle report, and `photos` lists the additional gallery; both are paths relative to
-the logbook root (`photos/<name>`). The library is edited through **File ▸ Rifles…**: add/delete in the
-list, edit the tabs, upload/choose photos, refresh the counted shoot history (**Update** / **Count
-(reset)**) and print the rifle report. Selecting a rifle in the Load card copies its basics into that
-entry's `logbook.json` (keeping `target.gun.id` to traverse back to the full profile) — entries keep
-their copy if the rifle is later changed or deleted, so `rifles.json` and `photos/` are not needed to
-read an entry. On first start in an empty folder both are bootstrapped (`rifles.json` =
-`{"format":1,"rifles":[]}`, `photos/` created).
+**`rifles/` — the rifle library.** Each rifle lives in its own directory `rifles/<name>_<caliber>/`
+holding `rifle.json` and a `photos/` folder: its `R-…` id, name/make/model/calibre, zero range, action,
+picatinny rail and angle, barrel (make, length, twist rate/direction, grooves, contour), chassis,
+trigger, scope and mount, suppressor/brake, serial numbers, gun licence and notes, with
+`created_at`/`modified_at`, per-field `units` overrides, and cached shoot history (`shotCount`,
+`shotCountUpdatedAt`, `shotUsage`). `photo` is the primary shown on the Rifle tab and printed rifle
+report, and `photos` lists the additional gallery; both are paths relative to the logbook root
+(`rifles/<dir>/photos/<name>`). `index.json` holds two arrays: `entries` (the entry summaries) and `rifles` (the
+subdirectories under `rifles/` that contain `rifle.json`). The library is edited through **File ▸
+Rifles…**: add/delete in the list, edit the tabs, upload/choose photos, refresh the counted shoot
+history (**Update** / **Count (reset)**) and print the rifle report. Selecting a rifle in the Load card
+copies its basics into that entry's `logbook.json` (keeping `target.gun.id` to traverse back to the
+full profile) — entries keep their copy if the rifle is later changed or deleted, so `rifles/` is not
+needed to read an entry. An older root `rifles.json` + root `photos/` is migrated automatically into
+`rifles/<name>_<caliber>/rifle.json` and `photos/` on first load (the old file is kept as
+`rifles.json.migrated` and an emptied root `photos/` is removed). On first start in an empty folder
+`rifles/`, `data/`, `config.json` and `index.json` are bootstrapped.
 
 Nothing in `app/` is your data and nothing in `data/` is code: copy `data/` (with `config.json`,
-`rifles.json` and `photos/`) and you have the logbook; replace `app/` and you have another version of
+`index.json` and `rifles/`) and you have the logbook; replace `app/` and you have another version of
 the program.
 
 ---
@@ -83,7 +85,7 @@ the build itself still runs natively on Linux when `make linux` is used there.
 - `index.json` (`[]`), 
 - `rifles.json` (`{"format":1,"rifles":[]}`), and the 
 - `data/` and
-- `photos/` folders are created when they are missing.
+- `rifles/` folders are created when they are missing.
 
 ---
 
@@ -124,7 +126,7 @@ all at the top level of the archive — **no enclosing folder** — so extractin
 
 The app finds `config.json` beside it (its `-root` default searches the executable's folder and
 ancestors), so it anchors to that directory; on first start it bootstraps `index.json` (`[]`),
-`rifles.json` (`{"format":1,"rifles":[]}`), `data/` and `photos/` there. That folder is then a
+`data/` and `rifles/` there. That folder is then a
 self-contained logbook. (The zip packages are what you copy to deploy; the unpacked folders in `deploy/`
 are the same contents ready to inspect or run directly.)
 
@@ -150,7 +152,10 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 ```
 
 The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
-the **cards** are the record of what is selected. Edits write as you go; the Entry name turns red
+the **cards** are the record of what is selected. The sidebar headings pluralise with their contents
+(`Entry`/`Entries`, `Target Page`/`Target Pages`, `Target`/`Targets`). The entry name in the title
+bar is renamed by **right-clicking** it. Drag the divider beside the left sidebar or the
+right-hand cards to resize either panel (the widths are remembered in the window). Edits write as you go; the Entry name turns red
 while changes have not been confirmed by *File ▸ Save* (⌘S), which also commits a field still being
 typed in and clears the red.
 
@@ -170,14 +175,18 @@ folder under `data/` (`ddmmyyyy_location_shooter`).
 
 The pages of the open entry. `+` asks for the **distance in metres**, creates the page, and
 immediately opens the photograph panel for it. `−` deletes the page and its targets; the photograph
-stays in `source_artefacts/`.
+stays in `source_artefacts/`. The current page's name is shown in the title bar beside the entry
+name with a dotted underline; **right-click it** (or double-click the page row) to rename the page.
 
 A page row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`, or both.
+Drag a page row up or down to reorder the pages in the entry (and in the report).
 
 ### Targets
 
 The targets of the **selected page only** (the heading names the page). `+` adds one; double-click a
-row to rename it; `−` deletes it and its holes.
+row to rename it; `−` deletes it and its holes. Drag a target row up or down to reorder the targets
+on the page (the target numbers follow the new order); the `№` button shows or hides that target's
+number on the page.
 
 ### Photos
 
@@ -298,12 +307,13 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | neck tension | neck tension / bullet-to-neck interference (a length), with a clickable **(i)** hint explaining interference fit and mandrels | `load.neckTension_mm` |
 | neck wall thickness | brass neck wall thickness (mm / in), listed under neck tension, with a clickable **(i)** hint on turning necks, OBM, clearance and micrometers | `load.neckWallThickness_mm` |
 | brass make | case make | `load.brassMake` |
+| brass case length | case length from head to mouth (mm / in), used with bullet length and COAL to find seating depth/bullet intrusion; also imported from a `.csrload` | `load.caseLength_mm` |
 | brass case volume | usable case capacity (ml / cm³ / grains of water) | `load.caseVolume_ml` |
 | brass lot | case lot number, listed right above primer make | `load.brassLot` |
 | primer make / model | primer make and model | `load.primerMake` / `primerModel` |
 | primer lot | primer lot | `load.primerLot` |
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
-| powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% shows the amount over and **Compressed** to the right; hover the value for the inputs | derived (not stored) |
+| powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% appends **(C)** in red; the unit dropdown switches the free/over amount between **ml** and **gr** (grains of water), and hover the value for the inputs | derived (not stored) |
 | file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
@@ -348,10 +358,12 @@ the others.
 
 ### Rifles (the rifle library)
 
-The rifle library lives in `rifles.json` at the logbook root — beside `config.json` and `index.json`,
-not inside `data/` (which holds the entry folders). Rifle photos are saved in a `photos/` folder
-beside it. Open the library from **File ▸ Rifles…**, from the **Rifles** button (browser), or from the
-Load card's rifle dropdown (**Manage rifles…**).
+The rifle library lives in `rifles/` at the logbook root — beside `config.json` and `index.json`,
+not inside `data/` (which holds the entry folders). Each rifle has its own
+`rifles/<name>_<caliber>/rifle.json` and `rifles/<name>_<caliber>/photos/`. Open the library from
+**File ▸ Rifles…**, from the **Rifles** button (browser), or from the Load card's rifle dropdown
+(**Manage rifles…**). **Tools ▸ Import Rifle…** copies a rifle data pack (`<name>_<caliber>/` with
+`rifle.json` and `photos/`) from another folder/computer into `rifles/`.
 
 The dialog lists the rifles on the left with **+** (new) and **−** (delete); clicking a name shows
 its profile on the right in three tabs:
@@ -377,16 +389,16 @@ its profile on the right in three tabs:
   time the rifle is saved. Entry records (`logbook.json`) carry the same two timestamps: `created_at` when
   the entry is made and `modified_at` on every save.
 - The dialog can be **resized** by dragging the little tab in its bottom-right corner (min 640×420).
-- **Save** writes the edited rifle(s) to `rifles.json`; **Close** with unsaved changes asks before
+- **Save** writes the edited rifle to its `rifles/<name>_<caliber>/rifle.json` (renaming the folder if name/caliber changed); **Close** with unsaved changes asks before
   discarding; **−** asks before deleting (`Targets that used it keep the values already copied into
   their entries`).
 
 **How the Load card uses it.** The Load card's top row is a **rifle dropdown**; selecting a rifle
-copies its basics into this logbook entry — `target.gun.id`/name (the link back to `rifles.json`),
+copies its basics into this logbook entry — `target.gun.id`/name (the link back to `rifles/`),
 `target.caliber`, `target.bulletDiameter_mm`, and the barrel length/twist values — so the user can
 still modify the copied values afterwards; the entry and the rifle library are separate copies. The
 **gun** row shows the linked rifle's name as a **link**: clicking it opens the Rifles dialog on that
-rifle's profile (all its information, tabs and all). Deleting a rifle removes it from `rifles.json` but
+rifle's profile (all its information, tabs and all). Deleting a rifle removes its folder from `rifles/` but
 leaves the copied values in existing entries; an unlinked gun name is shown as-is.
 
 **Report tab (shoot history).** The rifle dialog's **Report** tab shows the cached per-entry shoot
@@ -397,14 +409,14 @@ history — `date`, `location`, `shots` and a **Total shots** row — plus `shot
   (matching targets by `target.gun.id`; only **counted** holes — ignored/unmarked holes are left out —
   and entries with no counted holes for this rifle are skipped).
 - **Count (reset)** clears the cached rows and scans every entry again.
-- Both cache their result on the rifle in `rifles.json` (`shotCount`, `shotCountUpdatedAt`,
+- Both cache their result on the rifle in its `rifle.json` (`shotCount`, `shotCountUpdatedAt`,
   `shotUsage`) — the counter only changes when one of these buttons is pressed.
 - **Print rifle report** is a dedicated print on the rifle page: it prints the rifle's information
   (including photo, units, dates and formatted dates) and its shoot history (date · location · shots),
   with **Total shots · Entries** in the summary at the top and the entries listed newest first, oldest
   last, using the configured paper size and orientation. The entry report's **Print** remains separate.
 
-**Rifle photos.** The photos live in the logbook-root `photos/` folder beside `rifles.json`; the rifle
+**Rifle photos.** The photos live in `rifles/<name>_<caliber>/photos/`; the rifle
 record keeps `photo` (the primary, shown on the Rifle tab and in the printed rifle report) and `photos`
 (the additional gallery). **Add photo…** in the Photos tab uploads several photos at once (native
 multi-file dialog via `PickFiles`, or a multiple file input in a browser); with no primary yet the first
@@ -529,7 +541,9 @@ circle; the selected target's cards are drawn when their Group/Chronograph ticks
 small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows
 the pointer; **click again (or press Enter) to place it**, or **Escape** to put it back where it was. The
 placement is stored as a fraction of the picture, so it is the same in the page, the exported overlay and
-the printed report. That is what tells a Benchrest sheet's four groups apart.
+the printed report, and is painted above the overlay cards so a card cannot cover it. Each target in
+the *Targets* list has a **№** toggle to remove its number from the page or add it back (`hideNumber`
+in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet's four groups apart.
 
 ---
 
@@ -538,14 +552,28 @@ the printed report. That is what tells a Benchrest sheet's four groups apart.
 | Menu | Items |
 |:---|:---|
 | **Shooterslog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Shooterslog Logbook* (⌘Q) |
-| **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · **Rifles…** — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
+| **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose |
 | **Edit** | the platform's usual items |
+| **Tools** | *Import Entries…* — copy one or more complete entry data packs into this logbook · *Import Rifle…* — copy a rifle data pack into `rifles/` · *Export Overlay* — write the selected target's overlay PNG to `output_artefacts/` |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
 | **Help** | *About Shooterslog Logbook* · *Open Logbook Folder* |
 
 *Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
 that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is
 shown. Anything else is refused with the reason.
+
+*Tools ▸ Import Entries…* takes one or more folders that are complete **entry data packs** — a
+directory holding `logbook.json` together with its `source_artefacts/`, `chrono/`, `output_artefacts/`
+and `loads/` folders. On macOS the folder panel allows selecting several entry folders at once; on
+Windows/Linux, or anywhere, you can also point it at a parent folder holding several entry folders.
+Each pack is validated first; a validation failure shows a popup naming the failing field/element
+(e.g. `entry.date: date "…" is not yyyy-mm-dd`). The imported folder is named from the entry's
+date/location/shooter; if that name already exists, a prompt lets you change the shooter or location
+and retry. Sources are untouched and the first imported entry is opened. This is how entries are
+backed up on one computer and restored on another.
+
+*Tools ▸ Import Rifle…* takes one or more rifle data packs (`<name>_<caliber>/` containing
+`rifle.json` and optionally `photos/`) and copies them into `rifles/`.
 
 ---
 
@@ -647,8 +675,7 @@ units never changes a number's meaning.
 ├── run.sh                          starts the window
 ├── config.json                     the settings (Preferences)
 ├── index.json                      every entry: date, location, shooter, its pages, each page's targets
-├── rifles.json                     the rifle library (empty {"format":1,"rifles":[]} on bootstrap)
-├── photos/                         rifle photos (primary and additional), beside rifles.json
+├── rifles/                         the rifle library: <name>_<caliber>/{rifle.json,photos/}
 ├── data/                           the shoot records — one folder per entry
 │   └── 12122026_Vlakplaas_GLeonard/        ddmmyyyy_<location>_<shooter>
 │       ├── logbook.json           the entry: pages, targets, holes, sessions (+ created_at/modified_at)
@@ -669,10 +696,10 @@ units never changes a number's meaning.
 
 Keeping the records in `data/` and the program in `app/` means the two never mix: `data/` is what
 you back up or move to another machine, `app/` is what you replace when there is a new version. The
-root itself holds the settings (`config.json`), the derived index, the rifle library (`rifles.json`
+root itself holds the settings (`config.json`), the derived index (`index.json` with `entries` and `rifles`), the rifle library (`rifles/`)
 and its `photos/` folder), the launcher and the documents. On first start in an empty folder the root
-is bootstrapped: `config.json`, `index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`),
-`data/` and `photos/` are created.
+is bootstrapped: `config.json`, `index.json` (`{"entries":[],"rifles":[]}`), `rifles/`,
+`data/` and `rifles/` are created.
 
 **`index.json`** stays in the root (not in `data/`) and is derived: written on every save, never
 edited by hand, rebuilt when missing.
@@ -716,9 +743,9 @@ edited by hand, rebuilt when missing.
 Pixels (`aim`, `reference.from/to`) and card placements (`panel`, `panelChrono`) are stored as they are
 — pixels and fractions of the picture — never converted with the units.
 
-### rifles.json
+### rifles/
 
-`rifles.json` sits at the logbook root beside `config.json` and `index.json`. It is the **rifle library**
+`rifles/` sits at the logbook root beside `config.json` and `index.json`. It is the **rifle library**
 managed by **File ▸ Rifles…** (the library dialog):
 
 ```json
@@ -746,8 +773,8 @@ managed by **File ▸ Rifles…** (the library dialog):
       "suppressorMake": "Pixie", "suppressorModel": "…",
       "brakeMake": "Area 419", "brakeModel": "…",
       "gunLicenseNumber": "LIC-2026-99", "gunLicenseIssueDate": "2026-01-15",
-      "photo": "photos/rifle_1797….jpg",
-      "photos": ["photos/rifle_1797….png"],
+      "photo": "rifles/<name>_<caliber>/photos/rifle_1797….jpg",
+      "photos": ["rifles/<name>_<caliber>/photos/rifle_1797….png"],
       "notes": "…",
       "units": { "barrelLength_mm": "in" },
       "created_at": "2026-12-15T14:11:45Z",
@@ -776,7 +803,7 @@ managed by **File ▸ Rifles…** (the library dialog):
 | `scopeMountMake/Model/Height_mm/TubeDiam_mm/Cant_moa` | mount details; cant is always MOA (intentional rail cant or accidental tilt) |
 | `suppressorMake/Model`, `brakeMake/Model` | muzzle devices |
 | `gunLicenseNumber`, `gunLicenseIssueDate` (ISO `yyyy-mm-dd`) | licence details; issued date is shown/edited in the chosen date format |
-| `photo`, `photos` | paths relative to the logbook root under `photos/`: primary photo and additional photos |
+| `photo`, `photos` | paths relative to the logbook root under `rifles/<dir>/photos/`: primary photo and additional photos |
 | `notes` | free text |
 | `units` | per-field display overrides (e.g. `barrelLength_mm: "in"`); values themselves stay in base units (mm, metres) |
 | `created_at`, `modified_at` | timestamps: created when added, modified on every profile save |

@@ -20,13 +20,13 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   never hand-run a different Wails version. Native menu items live in `app/menu.go` and emit actions
   on the `menu` event handled by `bindWindow()` in `app.js`.
 - **Files are the contract.** `config.json` holds settings only (edited through Preferences), each
-  entry is `data/<entry>/logbook.json`, `rifles.json` + `photos/` are the rifle library, and
-  `index.json` is derived. Preserve existing JSON keys and read old records: the unit codec in
-  `internal/store/units.go` converts legacy plain keys (`coal`, `caseVolume`, `bulletDiameter`, …)
+  entry is `data/<entry>/logbook.json`, `rifles/<name>_<caliber>/{rifle.json,photos/}` is the rifle
+  library, and `index.json` is derived (`entries` + `rifles` arrays). Preserve existing JSON keys and read old records: the unit codec in
+  `internal/store/units.go` converts older plain keys (`coal`, `caseVolume`, `bulletDiameter`, …)
   between disk units and SI. Base values in memory are SI/base units; disk values use the entry's
   units. Save atomically and never drop unknown/extra data silently.
-- **Never commit personal or licensed data.** `.gitignore` excludes `/data/`, `/photos/`,
-  `rifles.json`, `/app/build/` and `/deploy/`; do not commit entries, photos, databases, original
+- **Never commit personal or licensed data.** `.gitignore` excludes `/data/`, `rifles.json`,
+  `/rifles/`, `/app/build/` and `/deploy/`; do not commit entries, photos, databases, original
   GRT/ChamberSim databases, or sample load-data CSVs. Load files chosen in the UI are copied into the
   entry's `loads/` folder; never write into the original load folder. Only read ChamberSim data
   (e.g. `data/propellants/*.json`) from where the user points `apps.chambersim`; do not bundle its
@@ -91,8 +91,7 @@ make deploy           # build all three platforms and package into deploy/
 │   └── testdata/
 ├── config.json           settings (Preferences; units, loads roots, apps, report, overlay, wheelZoom, …)
 ├── index.json            derived entry list
-├── rifles.json           rifle library + cached shoot history (ignored)
-├── photos/               rifle photos (ignored)
+├── rifles/<name>_<caliber>/  rifle.json + photos/ (ignored)
 ├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/
 ├── packaging/            prepare.sh, package.sh, Dockerfile.linux, README.md, DEPLOY.md
 ├── deploy/               generated deployment packages (ignored)

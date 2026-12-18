@@ -58,8 +58,11 @@ func TestRifleLibraryRoundTrip(t *testing.T) {
 		t.Errorf("a new rifle should get modified_at")
 	}
 	created := saved[0].CreatedAt
-	if _, err := os.Stat(filepath.Join(root, "rifles.json")); err != nil {
-		t.Errorf("rifles.json should sit at the logbook root: %v", err)
+	if saved[0].Dir == "" {
+		t.Errorf("a saved rifle should report its rifles/ folder")
+	}
+	if _, err := os.Stat(filepath.Join(root, "rifles", saved[0].Dir, "rifle.json")); err != nil {
+		t.Errorf("rifle.json should sit under rifles/<name>_<caliber>/: %v", err)
 	}
 
 	// updating keeps created_at and the same id
@@ -82,37 +85,40 @@ func TestRifleLibraryRoundTrip(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].ID != "R-2" {
 		t.Errorf("after delete = %+v (%v)", list, err)
 	}
-	raw, _ := os.ReadFile(filepath.Join(root, "rifles.json"))
-	if !strings.Contains(string(raw), `"format": 1`) {
-		t.Errorf("rifles.json should carry the format: %s", raw)
+	raw, _ := os.ReadFile(filepath.Join(root, "index.json"))
+	if !strings.Contains(string(raw), `"rifles"`) || !strings.Contains(string(raw), `"Tika_T3X_6.5CM"`) {
+		t.Errorf("index.json should list the rifle folders: %s", raw)
 	}
 }
 
 func TestRiflePhoto(t *testing.T) {
 	root := t.TempDir()
 	s := New(root)
-	rel, err := s.SaveRiflePhoto(bytes.NewReader([]byte{0x89, 'P', 'N', 'G'}), "Rifle Photo.PNG")
+	rel, dir, err := s.SaveRiflePhoto("R-1", "Emirates", "300 PRC", "", bytes.NewReader([]byte{0x89, 'P', 'N', 'G'}), "Rifle Photo.PNG")
 	if err != nil {
 		t.Fatalf("SaveRiflePhoto: %v", err)
 	}
-	if !strings.HasPrefix(rel, "photos/") || !strings.HasSuffix(rel, ".png") {
-		t.Errorf("photo path = %q", rel)
+	if !strings.HasPrefix(rel, "rifles/"+dir+"/photos/") || !strings.HasSuffix(rel, ".png") || dir == "" {
+		t.Errorf("photo path = %q dir = %q", rel, dir)
 	}
-	abs, err := s.RiflePhotoPath(filepath.Base(rel))
+	abs, err := s.RiflePhotoPath(dir, filepath.Base(rel))
 	if err != nil {
 		t.Fatalf("RiflePhotoPath: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "photos", filepath.Base(rel))); err != nil {
-		t.Errorf("photo should live in root photos/: %v", err)
+	if _, err := os.Stat(filepath.Join(root, "rifles", dir, "photos", filepath.Base(rel))); err != nil {
+		t.Errorf("photo should live in rifles/<dir>/photos/: %v", err)
 	}
-	if abs != filepath.Join(root, "photos", filepath.Base(rel)) {
+	if abs != filepath.Join(root, "rifles", dir, "photos", filepath.Base(rel)) {
 		t.Errorf("photo path on disk = %q", abs)
 	}
-	if _, err := s.SaveRiflePhoto(bytes.NewReader([]byte("x")), "not-a-picture.txt"); err == nil {
+	if _, _, err := s.SaveRiflePhoto("R-1", "Emirates", "300 PRC", "", bytes.NewReader([]byte("x")), "not-a-picture.txt"); err == nil {
 		t.Errorf("a non-picture should be refused")
 	}
-	if _, err := s.RiflePhotoPath("../secret.jpg"); err == nil {
+	if _, err := s.RiflePhotoPath("../secret", "x.jpg"); err == nil {
 		t.Errorf("a traversal name should be refused")
+	}
+	if _, err := s.RiflePhotoPath(dir, "../secret.jpg"); err == nil {
+		t.Errorf("a traversal photo name should be refused")
 	}
 }
 
@@ -146,8 +152,8 @@ func TestEntryTimestamps(t *testing.T) {
 	}
 }
 
-// A fresh root gets the minimum logbook shape: the root, data/, photos/, config.json, index.json and
-// rifles.json, with empty defaults.
+// A fresh root gets the minimum logbook shape: the root, data/, rifles/, config.json and
+// index.json, with empty defaults.
 func TestEnsureBootstrap(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "newlogbook")
 	if _, err := config.Ensure(root); err != nil {
@@ -160,21 +166,23 @@ func TestEnsureBootstrap(t *testing.T) {
 	for _, p := range []string{
 		filepath.Join(root, "config.json"),
 		filepath.Join(root, "index.json"),
-		filepath.Join(root, "rifles.json"),
-		filepath.Join(root, "photos"),
+		filepath.Join(root, "rifles"),
 		filepath.Join(root, "data"),
 	} {
 		if _, err := os.Stat(p); err != nil {
 			t.Errorf("bootstrap should create %s: %v", p, err)
 		}
 	}
+	if _, err := os.Stat(filepath.Join(root, "photos")); !os.IsNotExist(err) {
+		t.Errorf("a fresh root should not create a root photos/ folder: %v", err)
+	}
 	list, err := s.LoadRifles()
 	if err != nil || len(list) != 0 {
-		t.Errorf("a fresh rifles.json should be an empty library: %v %v", list, err)
+		t.Errorf("a fresh rifles/ folder should be an empty library: %v %v", list, err)
 	}
 	raw, _ := os.ReadFile(filepath.Join(root, "index.json"))
-	if strings.TrimSpace(string(raw)) != "[]" {
-		t.Errorf("a fresh index.json should be [], got %q", raw)
+	if !strings.Contains(string(raw), `"entries": []`) || !strings.Contains(string(raw), `"rifles": []`) {
+		t.Errorf("a fresh index.json should list entries and rifles arrays, got %q", raw)
 	}
 }
 
@@ -240,5 +248,75 @@ func TestRifleUsageUpdateAndReset(t *testing.T) {
 	}
 	if len(r.ShotUsage) != 3 || r.ShotCount != 11 || r.ShotUsage[0].Shots != 5 {
 		t.Errorf("reset update = %+v", r)
+	}
+}
+
+// An older root rifles.json (and its photos in root photos/) migrates into rifles/<name>_<caliber>/
+// with rifle.json and photos/, and the old file is renamed .migrated.
+func TestRifleFileMigration(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "photos"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "photos", "rifle_1.png"), []byte("pic"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldRifles := `{"format":1,"rifles":[{"id":"R-1","name":"Emirates","caliber":"300 PRC","photo":"photos/rifle_1.png"}]}`
+	if err := os.WriteFile(filepath.Join(root, "rifles.json"), []byte(oldRifles), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := New(root)
+	list, err := s.LoadRifles()
+	if err != nil {
+		t.Fatalf("LoadRifles after migration: %v", err)
+	}
+	if len(list) != 1 || list[0].Dir != "Emirates_300_PRC" || list[0].Photo != "rifles/Emirates_300_PRC/photos/rifle_1.png" {
+		t.Fatalf("migrated list = %+v", list)
+	}
+	if _, err := os.Stat(filepath.Join(root, "rifles", "Emirates_300_PRC", "rifle.json")); err != nil {
+		t.Errorf("rifle.json missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "rifles", "Emirates_300_PRC", "photos", "rifle_1.png")); err != nil {
+		t.Errorf("migrated photo missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "rifles.json.migrated")); err != nil {
+		t.Errorf("old rifles.json should be kept as .migrated: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "photos")); !os.IsNotExist(err) {
+		t.Errorf("empty root photos/ should have been removed: %v", err)
+	}
+}
+
+// Importing a rifle data pack copies rifle.json and its photos/ folder into rifles/<name>_<caliber>/.
+func TestImportRiflePack(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "pack")
+	if err := os.MkdirAll(filepath.Join(src, "photos"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rifle := `{"id":"R-9","name":"Imported","caliber":"6.5CM","photo":"photos/rifle_9.png"}`
+	if err := os.WriteFile(filepath.Join(src, "rifle.json"), []byte(rifle), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "photos", "rifle_9.png"), []byte("pic"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	s := New(root)
+	dir, err := s.ImportRiflePack(src)
+	if err != nil {
+		t.Fatalf("ImportRiflePack: %v", err)
+	}
+	if dir != "Imported_6.5CM" {
+		t.Errorf("imported dir = %q", dir)
+	}
+	if _, err := os.Stat(filepath.Join(root, "rifles", dir, "photos", "rifle_9.png")); err != nil {
+		t.Errorf("photo not copied: %v", err)
+	}
+	list, err := s.LoadRifles()
+	if err != nil || len(list) != 1 || list[0].Dir != dir || list[0].ID != "R-9" {
+		t.Errorf("loaded after import = %+v (%v)", list, err)
+	}
+	if _, err := s.ImportRiflePack(src); err == nil {
+		t.Error("a duplicate rifle import must fail")
 	}
 }

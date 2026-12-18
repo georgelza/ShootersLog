@@ -234,6 +234,63 @@ func (a *App) openPath(path string) (string, error) {
 	return name, nil
 }
 
+// expandEntryDirs turns the chosen folders into entry data packs: a selected folder that itself
+// holds logbook.json is one pack; a selected folder that holds entry folders (such as a copied
+// data/ directory) contributes each of them. Hidden and non-entry folders are ignored.
+func expandEntryDirs(paths []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(p string) {
+		if p == "" || seen[p] {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	for _, p := range paths {
+		if _, err := os.Stat(filepath.Join(p, "logbook.json")); err == nil {
+			add(p)
+			continue
+		}
+		ents, err := os.ReadDir(p)
+		if err != nil {
+			continue
+		}
+		for _, e := range ents {
+			if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			child := filepath.Join(p, e.Name())
+			if _, err := os.Stat(filepath.Join(child, "logbook.json")); err == nil {
+				add(child)
+			}
+		}
+	}
+	return out
+}
+
+// PickEntryDirs asks for one or more folders (multi-select on macOS) and returns the entry data
+// packs found in the selection: a selected entry folder itself, or the entry folders inside a
+// selected parent folder.
+func (a *App) PickEntryDirs() ([]string, error) {
+	if a.ctx == nil {
+		return nil, fmt.Errorf("no window")
+	}
+	paths, err := a.pickEntryDirs()
+	if err != nil || len(paths) == 0 {
+		return nil, err
+	}
+	return expandEntryDirs(paths), nil
+}
+
+// PickFolders asks for one or more folders without interpreting them (for rifle data packs).
+func (a *App) PickFolders() ([]string, error) {
+	if a.ctx == nil {
+		return nil, fmt.Errorf("no window")
+	}
+	return a.pickEntryDirs()
+}
+
 // SaveEntryAs writes a copy of the entry's document where the user chooses: the record can leave
 // the logbook without being moved out of it.
 func (a *App) SaveEntryAs(dir string) (string, error) {

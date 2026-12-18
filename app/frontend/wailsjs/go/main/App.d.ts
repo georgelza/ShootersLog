@@ -7,9 +7,13 @@ export function Open():Promise<string>;
 
 export function OpenURL(arg1:string):Promise<void>;
 
+export function PickEntryDirs():Promise<Array<string>>;
+
 export function PickFile(arg1:string):Promise<string>;
 
 export function PickFiles(arg1:string):Promise<Array<string>>;
+
+export function PickFolders():Promise<Array<string>>;
 
 export function Print():Promise<void>;
 

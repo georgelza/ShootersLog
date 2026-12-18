@@ -18,6 +18,8 @@ const state = {
   rifleTab: 'rifle',
   rifleDirty: new Set(), // rifles edited in the dialog but not yet saved
   riflePhotoMode: 'primary', // whether the hidden photo picker is for the primary photo or an extra
+  listDrag: null,            // a page or target row being dragged up/down in the sidebar
+  suppressListClickUntil: 0, // a drag just ended: the click that follows must not select the row
 };
 
 const el = (id) => document.getElementById(id);
@@ -94,6 +96,52 @@ function askYes(title, text, okLabel = 'OK') {
   });
 }
 
+// showMessage is a one-button information popup (used for import/validation errors).
+function showMessage(title, text) {
+  return new Promise((resolve) => {
+    const dialog = el('ask');
+    const cancel = dialog.querySelector('button[value="cancel"]');
+    el('ask-title').textContent = title;
+    el('ask-text').textContent = text || '';
+    el('ask-text').hidden = false;
+    el('ask-input').hidden = true;
+    if (cancel) cancel.hidden = true;
+    el('ask-ok').textContent = 'OK';
+    const end = () => { dialog.removeEventListener('close', end); if (cancel) cancel.hidden = false; resolve(); };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    dialog.showModal();
+    el('ask-ok').focus();
+  });
+}
+
+// askImportConflict asks for a new shooter/location when the canonical entry folder already exists.
+function askImportConflict(info) {
+  return new Promise((resolve) => {
+    const dialog = el('import-conflict');
+    el('import-conflict-text').textContent =
+      `An entry folder "${info.dir}" already exists. Change the shooter or location so this imported entry gets its own folder.`;
+    el('import-conflict-shooter').value = info.shooter || '';
+    el('import-conflict-location').value = info.location || '';
+    const end = () => {
+      dialog.removeEventListener('close', end);
+      resolve(dialog.returnValue === 'save' ? {
+        shooter: el('import-conflict-shooter').value.trim(),
+        location: el('import-conflict-location').value.trim(),
+      } : null);
+    };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    for (const inp of dialog.querySelectorAll('input')) {
+      inp.onkeydown = (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); el('import-conflict-save').click(); }
+      };
+    }
+    dialog.showModal();
+    el('import-conflict-shooter').focus();
+  });
+}
+
 // Enter confirms; in a one-field form the browser would pick the first submit button (Cancel).
 el('ask-input').addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter') { ev.preventDefault(); el('ask').close('ok'); }
@@ -145,6 +193,11 @@ async function loadEntries() {
     const name = document.createElement('span');
     name.textContent = `${fmtDate(e.date)} · ${e.location} · ${e.shooter}`;
     name.onclick = () => loadEntry(e.dir);
+    li.oncontextmenu = async (ev) => {
+      ev.preventDefault();
+      if (state.dir !== e.dir) await loadEntry(e.dir);
+      await openRenameEntry();
+    };
     const del = document.createElement('span');
     del.className = 'row-delete';
     del.textContent = '−';
@@ -160,14 +213,15 @@ async function loadEntries() {
         state.image = null;
       }
       await loadEntries();
-      if (!state.dir && list.length) await loadEntry(list.find(x => x.dir !== e.dir)?.dir || '');
       draw(); renderLists(); renderResults();
       setHint('entry deleted');
     };
     li.append(name, del);
     box.appendChild(li);
   }
-  if (!state.dir && list.length) await loadEntry(list[0].dir);
+  updateSectionTitles();
+  // no entry is opened automatically on startup: the user picks one from the list (this also
+  // makes the + buttons testable with no entry or no target page yet)
 }
 
 async function loadEntry(dir) {
@@ -185,6 +239,7 @@ async function loadEntry(dir) {
   resetDirty();
   if (reportTab()) loadReport();
   renderLists(); await loadImage(); fitView(); draw(); renderResults();
+  updateSectionTitles();
 }
 
 // The Entry (the name at the top and the open row in the Entry list) turns red when anything is
@@ -201,7 +256,7 @@ document.addEventListener('input', (ev) => {
   if (t.closest('dialog, #prefs, .toolbar')) return;
   setDirty(true);
 });
-const ENTRY_TITLE = 'Click to rename the entry — the directory follows (date · location · shooter)';
+const ENTRY_TITLE = 'Right-click to rename the entry — the directory follows (date · location · shooter)';
 
 function setDirty(on) {
   const label = el('entry-label');
@@ -220,6 +275,22 @@ function updateEntryLabel() {
   if (!state.doc) return;
   const e = state.doc.entry;
   el('entry-label').textContent = `${fmtDate(e.date)} · ${e.location.name} · ${e.shooter}`;
+}
+
+function updatePageLabel() {
+  const label = el('page-label');
+  if (!label) return;
+  const p = currentPlace();
+  label.textContent = p ? (p.label || `${p.distance_m} m`) : 'no target page';
+  label.title = p ? 'Right-click to rename the target page' : 'no target page selected';
+}
+
+// pluralize the sidebar fold headings by what they hold
+function updateSectionTitles() {
+  const set = (id, n, one, many) => { const e = el(id); if (e) e.textContent = n > 1 ? many : one; };
+  set('entries-title', el('entries')?.children.length || 0, 'Entry', 'Entries');
+  set('places-title', state.doc?.entry?.shotPlaces?.length || 0, 'Target Page', 'Target Pages');
+  set('targets-title', currentPlace()?.targets?.length || 0, 'Target', 'Targets');
 }
 
 // save writes the document. `quiet` is for form fields: it must not re-render the cards, or the
@@ -393,6 +464,8 @@ async function bindWindow() {
     if (action === 'report') { openReport(); return; }
     if (action === 'export') { await exportOverlay(); return; }
     if (action === 'about') { openAbout(); return; }
+    if (action === 'import-entries') { await importEntries(); return; }
+    if (action === 'import-rifle') { await importRifles(); return; }
     if (action === 'save-as') {
       await commitSave(); // the copy is of what is on disk, so write the record first
       try {
@@ -447,6 +520,93 @@ function openAbout() {
     a.onclick = (ev) => { ev.preventDefault(); openExternal(a.getAttribute('href')); };
   });
   dlg.showModal();
+}
+
+// Tools ▸ Import Entries…: pick one or more entry data packs (native multi-select on macOS),
+// validate each, and prompt for a new shooter/location if its canonical folder name is taken.
+async function importEntries() {
+  const native = napi();
+  if (!native || typeof native.PickEntryDirs !== 'function') {
+    setHint('import is only available in the desktop window');
+    return;
+  }
+  let paths = [];
+  try { paths = await native.PickEntryDirs() || []; } catch (err) {
+    await showMessage('Import failed', String(err.message || err));
+    return;
+  }
+  if (!paths.length) return;
+  const imported = [];
+  for (const path of paths) {
+    let edits = {};
+    for (;;) {
+      let res;
+      try {
+        res = await api('/api/entry-import', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path, ...edits }),
+        });
+      } catch (err) {
+        await showMessage('Import failed', `${path}\n\n${err.message || err}`);
+        break;
+      }
+      if (res.ok) { imported.push(res.dir); break; }
+      if (res.kind === 'conflict') {
+        const edit = await askImportConflict(res);
+        if (!edit) break;
+        edits = { ...edits, shooter: edit.shooter, location: edit.location };
+        continue;
+      }
+      const detail = (res.field ? `${res.field}: ` : '') + (res.error || 'unknown error');
+      await showMessage('Import failed', `${path}\n\n${detail}`);
+      break;
+    }
+  }
+  if (imported.length) {
+    await loadEntries();
+    await loadEntry(imported[0]);
+    setHint(`imported ${imported.length} entr${imported.length === 1 ? 'y' : 'ies'}: ${imported.join(', ')}`);
+  } else {
+    setHint('nothing imported');
+  }
+}
+
+// Tools ▸ Import Rifle…: import one or more rifle data packs (folders with rifle.json + photos/).
+async function importRifles() {
+  const native = napi();
+  if (!native || typeof native.PickFolders !== 'function') {
+    setHint('import is only available in the desktop window');
+    return;
+  }
+  let paths = [];
+  try { paths = await native.PickFolders() || []; } catch (err) {
+    await showMessage('Rifle import failed', String(err.message || err));
+    return;
+  }
+  if (!paths.length) return;
+  const imported = [];
+  for (const path of paths) {
+    let res;
+    try {
+      res = await api('/api/rifle-import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path }),
+      });
+    } catch (err) {
+      await showMessage('Rifle import failed', `${path}\n\n${err.message || err}`);
+      continue;
+    }
+    if (res.ok) imported.push(res.dir);
+    else await showMessage('Rifle import failed', `${path}\n\n${(res.field ? res.field + ': ' : '') + (res.error || 'unknown error')}`);
+  }
+  if (imported.length) {
+    await loadRifles();
+    renderResults();
+    if (el('rifles-dialog').open) renderRiflesDialog();
+    setHint(`imported rifle${imported.length === 1 ? '' : 's'}: ${imported.join(', ')}`);
+  } else {
+    setHint('nothing imported');
+  }
 }
 
 // ---------- tabs ----------
@@ -915,20 +1075,26 @@ function renderLists() {
   for (const p of places) {
     const li = document.createElement('li');
     li.classList.toggle('selected', p.id === state.placeId);
+    li.dataset.id = p.id;
+    li.addEventListener('mousedown', (ev) => beginListDrag(ev, 'places', p.id));
     const name = document.createElement('span');
     const gaps = [];
     if (!p.photo) gaps.push('no photo');
     if (!p.pxPerMm) gaps.push('no scale');
     name.textContent = `${p.label || p.distance_m + ' m'}${gaps.length ? ` (${gaps.join(', ')})` : ''}`;
     li.onclick = async () => {
+      if (Date.now() < (state.suppressListClickUntil || 0)) return;
       state.placeId = p.id; state.targetId = p.targets?.[0]?.id || null;
       state.highlightShot = 0; state.pendingShot = 0;
       renderLists(); await loadImage(); fitView(); draw(); renderResults();
     };
     li.ondblclick = async (ev) => {
       ev.stopPropagation();
-      const v = await askText('Page name', 'Shown in the sidebar and the report', p.label, 'Rename');
-      if (v) { p.label = v; await save(); renderLists(); }
+      await renamePlace(p);
+    };
+    li.oncontextmenu = (ev) => {
+      ev.preventDefault();
+      renamePlace(p);
     };
     const del = document.createElement('span');
     del.className = 'row-delete'; del.textContent = '−'; del.title = 'Delete this page';
@@ -947,17 +1113,23 @@ function renderLists() {
   }
 
   const here = currentPlace();
+  updatePageLabel();
+  updateSectionTitles();
   el('targets-page').textContent = here ? `· ${here.label || here.distance_m + ' m'}` : '';
   el('targets').innerHTML = '';
-  for (const t of here?.targets || []) {
+  const targets = here?.targets || [];
+  targets.forEach((t, idx) => {
     const li = document.createElement('li');
     li.classList.toggle('selected', t.id === state.targetId);
+    li.dataset.id = t.id;
+    li.addEventListener('mousedown', (ev) => beginListDrag(ev, 'targets', t.id));
     const name = document.createElement('span');
     const total = t.impacts?.length || 0;
     const counted = (t.impacts || []).filter(i => !i.ignored).length;
     name.textContent = `${t.label} · ${t.caliber || '—'} · ${total} hole${total === 1 ? '' : 's'}` +
       (counted === total ? '' : ` (${counted} counted)`);
     li.onclick = () => {
+      if (Date.now() < (state.suppressListClickUntil || 0)) return;
       state.targetId = t.id; state.highlightShot = 0; state.pendingShot = 0;
       renderLists(); draw(); renderResults();
     };
@@ -965,6 +1137,19 @@ function renderLists() {
       ev.stopPropagation();
       const v = await askText('Target name', 'Shown in the sidebar, the card and the report', t.label, 'Rename');
       if (v) { t.label = v; await save(); renderLists(); draw(); }
+    };
+    const num = document.createElement('button');
+    num.type = 'button';
+    num.className = 'mini number-toggle' + (t.hideNumber ? '' : ' active');
+    num.textContent = '№';
+    num.title = t.hideNumber ? 'Show this target’s number on the page' : 'Remove this target’s number from the page';
+    num.setAttribute('aria-label', num.title);
+    num.onclick = async (ev) => {
+      ev.stopPropagation();
+      if (state.numberPick?.target.id === t.id) { state.numberPick = null; setModeCursor(); }
+      if (t.hideNumber) delete t.hideNumber; else t.hideNumber = true;
+      await save(true); renderLists(); draw(); renderResults();
+      setHint(t.hideNumber ? `${t.label}: number hidden` : `${t.label}: number shown`);
     };
     const del = document.createElement('span');
     del.className = 'row-delete'; del.textContent = '−'; del.title = 'Delete this target';
@@ -977,9 +1162,9 @@ function renderLists() {
       state.targetId = place.targets[0]?.id || null;
       await save(); renderLists(); draw(); renderResults();
     };
-    li.append(name, del);
+    li.append(name, num, del);
     el('targets').appendChild(li);
-  }
+  });
 
   renderPhotos();
   renderChronoFiles();
@@ -1025,7 +1210,10 @@ async function renderPhotos() {
 }
 
 el('btn-add-photo').onclick = async () => {
-  if (!state.dir) { setHint('open an entry first'); return; }
+  if (!state.dir) {
+    await showMessage('No entry yet', 'Add or open an entry first, then import photos into it.');
+    return;
+  }
   const native = napi();
   if (!native) { el('photo-file').click(); return; }
   try {
@@ -1125,7 +1313,10 @@ async function renderChronoFiles() {
 }
 
 el('btn-add-chrono').onclick = async () => {
-  if (!state.dir) { setHint('open an entry first'); return; }
+  if (!state.dir) {
+    await showMessage('No entry yet', 'Add or open an entry first, then import a chronograph file.');
+    return;
+  }
   const native = napi();
   if (!native) { el('chrono-file').click(); return; }
   try {
@@ -1608,10 +1799,10 @@ function draw() {
     drawGroup(t, pxPerMm, selected);
   }
   drawReference(place);
-  drawNumbers();
   drawGhost();
   drawRubberBand();
   drawCards();
+  drawNumbers(); // numbers stay visible above overlay cards
 }
 
 // ---------- the targets' numbers ----------
@@ -1655,7 +1846,7 @@ function drawNumbers() {
   ctx.textBaseline = 'middle';
   ctx.font = `700 ${Math.max(10, font)}px system-ui, sans-serif`;
   (place.targets || []).forEach((t, i) => {
-    if (!t.aim || (!t.aim.x && !t.aim.y)) return;
+    if (t.hideNumber || !t.aim || (!t.aim.x && !t.aim.y)) return;
     const p = toScreen(numberPoint(t));
     ctx.beginPath();
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
@@ -1680,7 +1871,7 @@ function numberAt(sp) {
   if (!place || !img) return null;
   const r = Math.max(12, numberFont());
   for (const t of place.targets || []) {
-    if (!t.aim || (!t.aim.x && !t.aim.y)) continue;
+    if (t.hideNumber || !t.aim || (!t.aim.x && !t.aim.y)) continue;
     const p = toScreen(numberPoint(t));
     if (Math.hypot(sp.x - p.x, sp.y - p.y) <= r) return t;
   }
@@ -2269,7 +2460,10 @@ function newTarget(place) {
 }
 
 el('btn-add-place').onclick = async () => {
-  if (!state.doc) return;
+  if (!state.doc) {
+    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target page.');
+    return;
+  }
   const dist = parseFloat(await askText('Target distance', 'Metres from the firing point to the paper', '100', 'Create') || '0');
   if (!(dist > 0)) return;
   const place = {
@@ -2286,8 +2480,15 @@ el('btn-add-place').onclick = async () => {
 };
 
 el('btn-add-target').onclick = async () => {
+  if (!state.doc) {
+    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target page and a target.');
+    return;
+  }
   const place = currentPlace();
-  if (!place) { setHint('add a page first'); return; }
+  if (!place) {
+    await showMessage('No target page yet', 'Add a target page first (use the + next to Target Page), then add a target.');
+    return;
+  }
   const t = newTarget(place);
   state.targetId = t.id;
   await save(); renderLists(); draw(); renderResults();
@@ -2455,6 +2656,64 @@ async function maybeRename() {
   setHint('entry renamed to ' + res.dir);
 }
 
+// beginListDrag lets a page or target row be dragged up/down in its sidebar list. The data order
+// changes live while dragging; the order is saved when the mouse is released. A click without a
+// drag still selects the row (the click that follows a drag is suppressed).
+function beginListDrag(ev, kind, id) {
+  if (ev.button !== 0) return;
+  if (ev.target.closest('button, .row-delete, input')) return;
+  const list = el(kind);
+  const startY = ev.clientY;
+  let started = false, reordered = false;
+  const items = () => kind === 'places' ? state.doc?.entry?.shotPlaces : currentPlace()?.targets;
+  const onMove = (moveEv) => {
+    if (!started) {
+      if (Math.abs(moveEv.clientY - startY) < 5) return;
+      started = true;
+      state.listDrag = { kind, id };
+      document.body.classList.add('list-reordering');
+    }
+    const arr = items();
+    if (!Array.isArray(arr)) return;
+    const from = arr.findIndex(x => x.id === id);
+    if (from < 0) return;
+    const rows = [...list.querySelectorAll(':scope > li')];
+    if (!rows.length) return;
+    // insertion position in the current list, from the row midpoints
+    let insertAt = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].getBoundingClientRect();
+      if (moveEv.clientY > r.top + r.height / 2) insertAt = i + 1;
+    }
+    let to = insertAt > from ? insertAt - 1 : insertAt;
+    to = Math.max(0, Math.min(arr.length - 1, to));
+    if (to === from) return;
+    const [item] = arr.splice(from, 1);
+    arr.splice(to, 0, item);
+    reordered = true;
+    renderLists();
+    const row = list.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+    if (row) row.classList.add('dragging');
+  };
+  const onUp = async () => {
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+    if (!started) return;
+    document.body.classList.remove('list-reordering');
+    state.listDrag = null;
+    state.suppressListClickUntil = Date.now() + 250;
+    if (reordered) {
+      await save(true);
+      renderResults();
+      draw();
+      setHint(`${kind === 'places' ? 'Page' : 'Target'} order saved`);
+    }
+    renderLists();
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+}
+
 // The mapping list takes the room that is left in the sidebar, down to the status bar: unfolding
 // a section above it takes rows away, folding one gives them back.
 function fitSidebar() {
@@ -2476,8 +2735,18 @@ function mapsURL(loc) {
   return '';
 }
 
-// The title bar shows the entry's name: date · location · shooter. Clicking it asks for the three
-// parts, shows the directory they produce, and moves the whole directory with them.
+// Rename a target page: its label is what the sidebar, the title bar and the report show.
+async function renamePlace(p) {
+  if (!p) return;
+  const v = await askText('Page name', 'Shown in the sidebar, the title bar and the report', p.label, 'Rename');
+  if (v == null) return;
+  p.label = v.trim();
+  await save(true); renderLists(); renderResults();
+  setHint(`target page renamed to ${p.label || `${p.distance_m} m`}`);
+}
+
+// The title bar shows the entry's name: date · location · shooter. Right-clicking it asks for the
+// three parts, shows the directory they produce, and moves the whole directory with them.
 async function openRenameEntry() {
   const e = state.doc?.entry;
   if (!e) { setHint('open an entry first'); return; }
@@ -2525,8 +2794,9 @@ el('rename-entry').addEventListener('close', async () => {
   } catch (err) { setHint('could not rename: ' + err.message); }
 });
 
-el('entry-label').onclick = openRenameEntry;
-el('entry-label').title = 'Click to rename the entry — the directory follows (date · location · shooter)';
+el('entry-label').oncontextmenu = (ev) => { ev.preventDefault(); openRenameEntry(); };
+el('entry-label').title = ENTRY_TITLE;
+el('page-label').oncontextmenu = (ev) => { ev.preventDefault(); renamePlace(currentPlace()); };
 
 // the day itself: event, shooter, date, place
 function renderEntry() {
@@ -2750,6 +3020,73 @@ function tangentOgiveVolumeMm3(depth, R, nose) {
   return Math.PI * integral;
 }
 
+// fallbackCaseLength and fallbackBulletLength let a target borrow geometry from another target in
+// the same entry: case length is a property of the cartridge/brass (same caliber), and bullet length
+// can be borrowed from the same bullet make/model/mass. The tooltip names the source target.
+function sameCaliber(a, b) {
+  const ca = String(a?.caliber || '').trim().toLowerCase();
+  const cb = String(b?.caliber || '').trim().toLowerCase();
+  return !!ca && ca === cb;
+}
+
+function otherTargetsFirstSamePage(t) {
+  const out = [];
+  const seen = new Set([t?.id]);
+  const place = currentPlace();
+  for (const x of place?.targets || []) if (!seen.has(x.id)) { out.push(x); seen.add(x.id); }
+  for (const p of state.doc?.entry?.shotPlaces || []) {
+    for (const x of p.targets || []) if (!seen.has(x.id)) { out.push(x); seen.add(x.id); }
+  }
+  return out;
+}
+
+// sameBrass requires the same brass make and a matching case volume: different brass brands (or
+// internal dimensions) must not lend each other case geometry.
+function sameBrass(a, b) {
+  const la = a?.load || {}, lb = b?.load || {};
+  const norm = (x) => String(x || '').trim().toLowerCase();
+  const ma = norm(la.brassMake), mb = norm(lb.brassMake);
+  if (!ma || ma !== mb) return false;
+  const va = Number(la.caseVolume_ml), vb = Number(lb.caseVolume_ml);
+  if (!(va > 0) || !(vb > 0)) return false;
+  const tol = Math.max(0.05, Math.max(va, vb) * 0.01); // 1 % (or 0.05 mL) for rounded entries
+  return Math.abs(va - vb) <= tol;
+}
+
+// sameBullet requires the same bullet make, model and weight; if both targets carry a bullet
+// length, the lengths must agree too (one missing is what the borrow fills in).
+function sameBullet(a, b) {
+  const la = a?.load || {}, lb = b?.load || {};
+  const norm = (x) => String(x || '').trim().toLowerCase();
+  const makeA = norm(la.bulletMake), makeB = norm(lb.bulletMake);
+  const modelA = norm(la.bulletModel), modelB = norm(lb.bulletModel);
+  if (!makeA || makeA !== makeB) return false;
+  if (!modelA || modelA !== modelB) return false;
+  const ma = Number(la.projectileMass_gr), mb = Number(lb.projectileMass_gr);
+  if (!(ma > 0) || !(mb > 0) || Math.abs(ma - mb) > 0.5) return false;
+  const lena = Number(la.bulletLength_mm), lenb = Number(lb.bulletLength_mm);
+  if (lena > 0 && lenb > 0 && Math.abs(lena - lenb) > 0.25) return false;
+  return true;
+}
+
+function fallbackCaseLength(t) {
+  for (const x of otherTargetsFirstSamePage(t)) {
+    if (!sameCaliber(t, x) || !sameBrass(t, x) || !sameBullet(t, x)) continue;
+    const v = Number(x.load?.caseLength_mm);
+    if (v > 0) return { value: v, source: x.label || 'another target' };
+  }
+  return { value: 0, source: '' };
+}
+
+function fallbackBulletLength(t) {
+  for (const x of otherTargetsFirstSamePage(t)) {
+    if (!sameCaliber(t, x) || !sameBrass(t, x) || !sameBullet(t, x)) continue;
+    const v = Number(x.load?.bulletLength_mm);
+    if (v > 0) return { value: v, source: x.label || 'another target' };
+  }
+  return { value: 0, source: '' };
+}
+
 // powderFillData computes how full the brass case is for the current load:
 //   powder volume (mL) = charge_gr · 64.79891 / pcd_kg_m3
 //   available volume (mL) = caseVolume_ml − bullet volume seated inside the case (mL)
@@ -2772,8 +3109,16 @@ function powderFillData(t, L) {
   const powderVolMl = charge * 64.79891 / pcd;
   const diam = t && t.bulletDiameter_mm > 0 ? Number(t.bulletDiameter_mm) : 0;
   const num = (v) => (v != null && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
-  const caseLen = num(L.caseLength_mm);
-  const bulletLen = num(L.bulletLength_mm);
+  let caseLen = num(L.caseLength_mm), caseLenFrom = '';
+  if (!(caseLen > 0)) {
+    const fb = fallbackCaseLength(t);
+    if (fb.value > 0) { caseLen = fb.value; caseLenFrom = fb.source; }
+  }
+  let bulletLen = num(L.bulletLength_mm), bulletLenFrom = '';
+  if (!(bulletLen > 0)) {
+    const fb = fallbackBulletLength(t);
+    if (fb.value > 0) { bulletLen = fb.value; bulletLenFrom = fb.source; }
+  }
   const coal = num(L.coal_mm);
   const ogive = num(L.headspace_mm); // CBTO: cartridge base to comparator contact on the ogive, mm
 
@@ -2786,7 +3131,17 @@ function powderFillData(t, L) {
     seat = num(L.seatingDepth_mm);
     seatSource = 'seating depth (gdepth)';
   }
-  if (seat <= 0) seat = 0;
+  if (seat <= 0 || diam <= 0) {
+    const needs = [];
+    if (!(num(L.seatingDepth_mm) > 0)) {
+      if (!(caseLen > 0)) needs.push('brass case length');
+      if (!(bulletLen > 0)) needs.push('bullet length');
+      if (!(coal > 0)) needs.push('COAL');
+    }
+    if (!(diam > 0)) needs.push('bullet diameter');
+    if (!needs.length) needs.push('valid COAL / seating depth');
+    return { missingGeometry: true, needs, caseLenFrom, bulletLenFrom, pcd, rec };
+  }
   if (bulletLen > 0) seat = Math.min(seat, bulletLen);
 
   // where the full-diameter shank ends and the ogive begins, measured from the bullet's base
@@ -2855,58 +3210,69 @@ function powderFillData(t, L) {
   const availableMl = caseMl - bulletVolMl;
   if (availableMl <= 0) return {
     pct: null, powderVolMl, availableMl, bulletVolMl, seat, seatSource, geometry,
-    ogive, ogiveStart, ogiveKnown, ogiveInside, pcd, rec, caseMl,
+    ogive, ogiveStart, ogiveKnown, ogiveInside, pcd, rec, caseMl, caseLenFrom, bulletLenFrom,
   };
   const pct = powderVolMl / availableMl * 100;
   return {
     pct, powderVolMl, availableMl, bulletVolMl, seat, seatSource, geometry,
-    ogive, ogiveStart, ogiveKnown, ogiveInside, pcd, rec, caseMl, charge,
+    ogive, ogiveStart, ogiveKnown, ogiveInside, pcd, rec, caseMl, charge, caseLenFrom, bulletLenFrom,
     compressed: pct > 100,
   };
+}
+
+// fillVolumeChoice is the unit the powder fill's free/over amount is shown in: ml or gr (grains of
+// water), defaulting to the case volume's chosen unit; the dropdown's choice is stored on the
+// target as units.fillVolume.
+function fillVolumeChoice(t) {
+  const choices = quantityById('volume').choices || [];
+  const own = t?.units?.fillVolume;
+  const base = unitForTarget(t, 'volume')?.id;
+  const id = own === 'gr' || own === 'ml' ? own : (base === 'gr' ? 'gr' : 'ml');
+  return choices.find(c => c.id === id) || { id: 'ml', factor: 1, decimals: 2 };
 }
 
 function refreshPowderFill(t = currentTarget()) {
   const cell = document.getElementById('load-fill');
   if (!cell || !t) return;
+  const textEl = document.getElementById('load-fill-text') || cell;
+  const unit = fillVolumeChoice(t);
   const L = t.load;
   const f = powderFillData(t, L);
   if (!f) {
-    cell.textContent = '—';
+    textEl.textContent = '—';
     cell.classList.remove('compressed');
     cell.title = '';
     return;
   }
   if (f.missing === 'pcd') {
-    cell.textContent = '— (pick a powder with bulk density)';
+    textEl.textContent = '— (pick a powder with bulk density)';
     cell.classList.remove('compressed');
     cell.title = 'Select a powder from the ChamberSim library or load a ChamberSim file that carries pcd (bulk density).';
     return;
   }
   if (f.missing === 'inputs') {
-    cell.textContent = '— (needs powder charge and brass case volume)';
+    textEl.textContent = '— (needs powder charge and brass case volume)';
     cell.classList.remove('compressed');
     cell.title = 'Enter the powder charge and the brass case volume to estimate powder fill.';
     return;
   }
+  if (f.missingGeometry) {
+    textEl.textContent = `— (needs ${f.needs.join(', ')})`;
+    cell.classList.remove('compressed');
+    cell.title = `Powder fill needs ${f.needs.join(', ')}. Enter them in the Load card, or load a ChamberSim load file; another target with the same caliber/bullet can also supply them.`;
+    return;
+  }
   if (f.pct == null) {
-    cell.textContent = '— (no space for powder after the seated bullet)';
+    textEl.textContent = '— (no space for powder after the seated bullet)';
     cell.classList.add('compressed');
     cell.title = `case ${f.caseMl.toFixed(2)} mL − bullet ${f.bulletVolMl.toFixed(2)} mL = ${f.availableMl.toFixed(2)} mL`;
     return;
   }
-  const free = f.availableMl - f.powderVolMl;
+  const freeMl = f.availableMl - f.powderVolMl;
   const compressed = f.pct > 100;
   cell.classList.toggle('compressed', compressed);
-  cell.textContent = `${f.pct.toFixed(2)}% · ` + (compressed
-    ? `${Math.abs(free).toFixed(2)} mL over`
-    : `${free.toFixed(2)} mL free`)
-    + (f.geometry ? '' : ' (case volume only)');
-  if (compressed) {
-    const flag = document.createElement('strong');
-    flag.className = 'fill-flag';
-    flag.textContent = 'Compressed';
-    cell.appendChild(flag);
-  }
+  const amount = (Math.abs(freeMl) * unit.factor).toFixed(unit.decimals);
+  textEl.textContent = `${f.pct.toFixed(2)}% · ${amount} ${unit.id}${compressed ? ' (C)' : ' free'}`;
   let title = `powder ${f.powderVolMl.toFixed(2)} mL (${f.charge} gr, bulk density ${f.pcd} kg/m³) of `
     + `${f.availableMl.toFixed(2)} mL available (case ${f.caseMl.toFixed(2)} mL − bullet ${f.bulletVolMl.toFixed(2)} mL`;
   if (f.geometry) {
@@ -2918,8 +3284,10 @@ function refreshPowderFill(t = currentTarget()) {
       title += `; ogive reading ${f.ogive.toFixed(2)} mm not used without bullet length + COAL + case length`;
     }
   } else {
-    title += ', no bullet geometry)';
+    title += ', no bullet geometry — bullet volume not subtracted; enter brass case length (with bullet length and COAL) or load a ChamberSim load file to include it)';
   }
+  if (f.caseLenFrom) title += ` · case length borrowed from ${f.caseLenFrom}`;
+  if (f.bulletLenFrom) title += ` · bullet length borrowed from ${f.bulletLenFrom}`;
   cell.title = title + (f.rec && f.rec.source ? ` · ${f.rec.source}` : '');
 }
 
@@ -3210,6 +3578,7 @@ function renderLoad() {
   num('neck tension', 'length', () => L.neckTension_mm, (v) => { L.neckTension_mm = v ?? undefined; }, touch, 'neckTension', LOAD_HINTS.neckTension);
   num('neck wall thickness', 'headspace', () => L.neckWallThickness_mm, (v) => { L.neckWallThickness_mm = v ?? undefined; }, touch, 'neckWall', LOAD_HINTS.neckWall);
   text('brass make', () => L.brassMake, (v) => { L.brassMake = v; }, touch);
+  num('brass case length', 'length', () => L.caseLength_mm, (v) => { L.caseLength_mm = v ?? undefined; }, touch, 'caseLength');
   num('brass case volume', 'volume', () => L.caseVolume_ml, (v) => { L.caseVolume_ml = v ?? undefined; }, touch);
   text('brass lot', () => L.brassLot, (v) => { L.brassLot = v; }, touch);
   text('primer make', () => L.primerMake, (v) => { L.primerMake = v; }, touch);
@@ -3219,8 +3588,32 @@ function renderLoad() {
   // the powder fill value, directly above load source / the Load… buttons. It is filled once the
   // list is attached below (refreshPowderFill looks the cell up by id).
   {
-    const dt = document.createElement('dt'); dt.textContent = 'powder fill';
+    const dt = document.createElement('dt');
+    const span = document.createElement('span');
+    span.className = 'with-hint'; span.textContent = 'powder fill';
+    span.appendChild(hintButton(LOAD_HINTS.powderFill, 'About powder fill'));
+    dt.appendChild(span);
     const dd = document.createElement('dd'); dd.id = 'load-fill'; dd.className = 'fill-value';
+    const value = document.createElement('span');
+    value.id = 'load-fill-text'; value.className = 'fill-text';
+    const unitSel = document.createElement('select');
+    unitSel.id = 'load-fill-unit'; unitSel.className = 'fill-unit';
+    unitSel.title = 'Show the free/over amount in millilitres (ml) or grains of water (gr)';
+    for (const [id, label] of [['ml', 'ml'], ['gr', 'gr']]) {
+      const o = document.createElement('option');
+      o.value = id; o.textContent = label;
+      if (id === fillVolumeChoice(t).id) o.selected = true;
+      unitSel.appendChild(o);
+    }
+    unitSel.onchange = async () => {
+      // keep the chosen unit explicitly: the default follows the case-volume unit, so deleting
+      // the override when 'ml' was picked would fall back to 'gr' on a gr case-volume target
+      t.units = t.units || {};
+      t.units.fillVolume = unitSel.value === 'gr' ? 'gr' : 'ml';
+      await save(true);
+      refreshPowderFill(t);
+    };
+    dd.append(value, unitSel);
     dl.append(dt, dd);
   }
 
@@ -3474,6 +3867,13 @@ function renderConditions() {
 
 const rifleBy = (id) => (state.rifles || []).find(r => r.id === id) || null;
 
+// riflePhotoURL builds the URL for a photo stored in the rifle's own photos/ folder.
+function riflePhotoURL(r, rel) {
+  const dir = r?.dir || '';
+  const name = String(rel || '').split('/').pop();
+  return `/rifle-photo/${encodeURIComponent(dir)}/${encodeURIComponent(name)}?t=${Date.now()}`;
+}
+
 async function loadRifles() {
   try { state.rifles = await api('/api/rifles'); } catch { state.rifles = []; }
   if (!Array.isArray(state.rifles)) state.rifles = [];
@@ -3589,6 +3989,13 @@ Right click to select/deselect which fields to include in the overlay box`,
 };
 
 const LOAD_HINTS = {
+  powderFill: `Powder fill estimates how full the brass case is:
+
+• Required: powder bulk density (pcd — from the ChamberSim propellant library or a .csrload), powder charge, and brass case volume (the case capacity to the mouth).
+• For the space left under the seated bullet: brass case length, bullet length and COAL are needed to work out the seating depth (or a .csrload's gdepth can supply the seating depth directly).
+• Optional: bullet tail dimensions refine the boat-tail/hollow-base volume, and the ogive (CBTO) reading refines any nose section that reaches into the case.
+
+Formula: powder volume (mL) = charge_gr × 64.79891 / pcd; available volume (mL) = brass case volume − bullet volume seated inside the case; fill % = powder volume / available volume × 100. Over 100% is shown in red as (C) — compressed. Without case length/bullet length/COAL (or a load file's seating depth), the bullet volume is not subtracted and the percentage is of the full brass case volume.`,
   neckWall: `When turning neck brass, the primary measurement is the neck wall thickness (also called case neck thickness or wall thickness)—how thick the brass wall is around the case neck.
 Reloaders also track a couple of related measurements around it:
 • Loaded neck diameter (or over-bullet measurement / OBM): The outside diameter of the neck with a bullet seated inside. You can estimate wall thickness from it with (loaded neck OD − bullet diameter) ÷ 2.
@@ -3854,7 +4261,7 @@ function renderRifleForm() {
     if (r.photo) {
       const img = document.createElement('img');
       img.alt = 'Primary rifle photo';
-      img.src = `/rifle-photo/${encodeURIComponent(r.photo.split('/').pop())}?t=${Date.now()}`;
+      img.src = riflePhotoURL(r, r.photo);
       photoRow.appendChild(img);
       const cap = document.createElement('span'); cap.className = 'hint'; cap.textContent = 'primary photo';
       photoRow.appendChild(cap);
@@ -3933,7 +4340,7 @@ function renderRifleForm() {
       const card = document.createElement('div'); card.className = 'rifle-photo-card' + (item.primary ? ' primary' : '');
       const thumb = document.createElement('div'); thumb.className = 'photo-thumb';
       const img = document.createElement('img'); img.alt = item.path;
-      img.src = `/rifle-photo/${encodeURIComponent(item.path.split('/').pop())}?t=${Date.now()}`;
+      img.src = riflePhotoURL(r, item.path);
       const star = document.createElement('button'); star.type = 'button';
       star.className = 'photo-star' + (item.primary ? ' active' : '');
       star.textContent = item.primary ? '★' : '☆';
@@ -4159,7 +4566,7 @@ async function printRifleReport(r) {
   rows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.dir || '').localeCompare(a.dir || ''));
   const total = rows.reduce((n, u) => n + (u.shots || 0), 0);
   const photo = r.photo
-    ? `<img class="rdoc-photo" alt="rifle photo" src="/rifle-photo/${encodeURIComponent(r.photo.split('/').pop())}?t=${Date.now()}">`
+    ? `<img class="rdoc-photo" alt="rifle photo" src="${riflePhotoURL(r, r.photo)}">`
     : '';
   const infoHtml = addRows.map(([k, v]) => `<tr><td class="l">${escHtml(k)}</td><td class="l">${escHtml(v)}</td></tr>`).join('');
   const usageHtml = rows.length
@@ -4183,7 +4590,7 @@ async function printRifleReport(r) {
 
   // wait for the photo so it is in the printed page
   if (r.photo) {
-    const url = `/rifle-photo/${encodeURIComponent(r.photo.split('/').pop())}`;
+    const url = riflePhotoURL(r, r.photo);
     await new Promise((resolve) => {
       const img = new Image(); img.onload = resolve; img.onerror = resolve; img.src = url;
       setTimeout(resolve, 800);
@@ -4255,7 +4662,7 @@ async function deleteSelectedRifle() {
   const r = rifleBy(state.rifleId);
   if (!r) { el('rifle-hint').textContent = 'no rifle selected'; return; }
   const sure = await askYes('Delete the rifle',
-    `"${r.name || 'This rifle'}" leaves rifles.json. Targets that used it keep the values already copied into their entries.`, 'Delete');
+    `"${r.name || 'This rifle'}" and its photos leave the rifle library. Targets that used it keep the values already copied into their entries.`, 'Delete');
   if (!sure) return;
   try {
     const list = await api('/api/rifles/' + encodeURIComponent(r.id), { method: 'DELETE' });
@@ -4339,7 +4746,11 @@ async function uploadRiflePhoto(mode) {
       if (!paths.length) return;
       const photos = [];
       for (const path of paths) {
-        const res = await api('/api/rifle-photo-path', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path }) });
+        const res = await api('/api/rifle-photo-path', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path, id: r.id, name: r.name, caliber: r.caliber, dir: r.dir || '' }),
+        });
+        if (res.dir) r.dir = res.dir;
         photos.push(res.photo);
       }
       applyRiflePhotos(mode, photos);
@@ -4409,6 +4820,8 @@ function removeRiflePhoto(photo) {
 el('rifle-photo-file').onchange = async (ev) => {
   const files = [...(ev.target.files || [])];
   if (!files.length) return;
+  const r = rifleBy(state.rifleId);
+  if (!r) return;
   const mode = state.riflePhotoMode || 'primary';
   const use = mode === 'extra' ? files : files.slice(0, 1);
   try {
@@ -4416,7 +4829,9 @@ el('rifle-photo-file').onchange = async (ev) => {
     for (const file of use) {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await api('/api/rifle-photo', { method: 'POST', body: fd });
+      const q = `?id=${encodeURIComponent(r.id || '')}&name=${encodeURIComponent(r.name || '')}&caliber=${encodeURIComponent(r.caliber || '')}&dir=${encodeURIComponent(r.dir || '')}`;
+      const res = await api('/api/rifle-photo' + q, { method: 'POST', body: fd });
+      if (res.dir) r.dir = res.dir;
       photos.push(res.photo);
     }
     applyRiflePhotos(mode, photos);
@@ -4425,7 +4840,69 @@ el('rifle-photo-file').onchange = async (ev) => {
   state.riflePhotoMode = 'primary';
 };
 
+// ---------- resizing the left and right panels ----------
+// The two dividers beside the sidebars drag horizontally; the widths are remembered in the
+// window's localStorage (a view preference, not logbook data).
+function layoutWidth(side) {
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(side === 'left' ? '--left-w' : '--right-w'));
+  return Number.isFinite(v) ? v : (side === 'left' ? 260 : 429);
+}
+
+function restoreLayout() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('shooterslog.layout') || 'null');
+    if (saved && Number.isFinite(saved.left)) document.documentElement.style.setProperty('--left-w', `${saved.left}px`);
+    if (saved && Number.isFinite(saved.right)) document.documentElement.style.setProperty('--right-w', `${saved.right}px`);
+  } catch { /* storage unavailable: defaults apply */ }
+}
+
+function setupResizer(id, side) {
+  const handle = el(id);
+  if (!handle) return;
+  let startX = 0, startW = 0, otherW = 0;
+  const onMove = (ev) => {
+    const min = side === 'left' ? 170 : 260;
+    const max = Math.max(min, window.innerWidth - otherW - 300);
+    const delta = side === 'left' ? ev.clientX - startX : startX - ev.clientX;
+    const w = Math.round(Math.min(max, Math.max(min, startW + delta)));
+    document.documentElement.style.setProperty(side === 'left' ? '--left-w' : '--right-w', `${w}px`);
+    draw();
+  };
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+    document.body.classList.remove('col-resizing');
+    try {
+      localStorage.setItem('shooterslog.layout', JSON.stringify({
+        left: layoutWidth('left'), right: layoutWidth('right'),
+      }));
+    } catch { /* storage unavailable */ }
+    fitSidebar();
+    draw();
+  };
+  handle.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    const panel = side === 'left'
+      ? document.querySelector('main > aside.panel')
+      : document.querySelector('main > section.results');
+    const other = side === 'left'
+      ? document.querySelector('main > section.results')
+      : document.querySelector('main > aside.panel');
+    if (!panel) return;
+    startX = ev.clientX;
+    startW = panel.getBoundingClientRect().width;
+    otherW = other ? other.getBoundingClientRect().width : (side === 'left' ? 429 : 260);
+    document.body.classList.add('col-resizing');
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+}
+
 // ---------- start ----------
+restoreLayout();
+setupResizer('resizer-left', 'left');
+setupResizer('resizer-right', 'right');
 document.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggle', () => requestAnimationFrame(fitSidebar)));
 
 (async () => {
@@ -4433,6 +4910,7 @@ document.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggl
   await loadPropellants();
   await loadRifles();
   await loadEntries();
+  if (!state.dir) { renderLists(); renderResults(); draw(); }
   setModeCursor();
 })().catch(err => { setHint('error: ' + err.message); console.error(err); });
 window.addEventListener('resize', () => { fitView(); draw(); fitSidebar(); });

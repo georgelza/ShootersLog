@@ -79,3 +79,39 @@ func TestClassifyFolder(t *testing.T) {
 		t.Error("only a visible folder with a document makes a logbook")
 	}
 }
+
+// Importing accepts several selected entry folders, or a folder that holds several entries (such as
+// a copied data/ directory); stray and hidden folders are ignored and duplicates collapse.
+func TestExpandEntryDirs(t *testing.T) {
+	root := t.TempDir()
+	mk := func(rel string) string {
+		dir := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "logbook.json"), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	one := mk("backup/entry-one")
+	two := mk("backup/entry-two")
+	if err := os.MkdirAll(filepath.Join(root, "backup", "not-an-entry"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = mk("backup/.hidden")
+
+	// selecting the parent folder picks up its entry children only
+	got := expandEntryDirs([]string{filepath.Join(root, "backup")})
+	if len(got) != 2 || got[0] != one || got[1] != two {
+		t.Errorf("parent folder -> %v, want [%s %s]", got, one, two)
+	}
+	// selecting an entry directly and also through its parent does not duplicate it
+	got = expandEntryDirs([]string{one, filepath.Join(root, "backup")})
+	if len(got) != 2 {
+		t.Errorf("direct + parent -> %v", got)
+	}
+	if got := expandEntryDirs([]string{filepath.Join(root, "backup", "not-an-entry")}); len(got) != 0 {
+		t.Errorf("a non-entry folder -> %v", got)
+	}
+}

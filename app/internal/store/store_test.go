@@ -321,14 +321,17 @@ func TestIndexListsPagesAndTheirTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var idx []Summary
+	var idx struct {
+		Entries []Summary `json:"entries"`
+		Rifles  []string  `json:"rifles"`
+	}
 	if err := json.Unmarshal(raw, &idx); err != nil {
 		t.Fatal(err)
 	}
-	if len(idx) != 1 {
-		t.Fatalf("expected one entry, got %d", len(idx))
+	if len(idx.Entries) != 1 {
+		t.Fatalf("expected one entry, got %d", len(idx.Entries))
 	}
-	e := idx[0]
+	e := idx.Entries[0]
 	if len(e.Pages) != 2 {
 		t.Fatalf("pages should be a list, got %+v", e.Pages)
 	}
@@ -383,5 +386,111 @@ func TestImportLoadFile(t *testing.T) {
 	// importing the local copy again is a no-op, not an error
 	if rel2, err := s.ImportLoadFile(dir, "page1 50 m", "Target 1", abs); err != nil || rel2 != wantRel {
 		t.Errorf("re-import = %q (%v)", rel2, err)
+	}
+}
+
+// An entry data pack is a whole entry directory: importing it copies the document and every
+// artefact into this logbook's data/ folder, leaves the source alone, and gives a colliding
+// folder a unique name.
+func TestImportEntryPack(t *testing.T) {
+	srcRoot := t.TempDir()
+	src := New(srcRoot)
+	src.Units = config.Default()
+	srcDir, _, err := src.Create("2026-12-12", "Matroos", "GLeonard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(srcRoot, "data", srcDir)
+	for rel, content := range map[string]string{
+		"source_artefacts/photo.jpg":            "photo-bytes",
+		"chrono/session.csv":                    "shot,velocity\n1,800\n",
+		"loads/page1/Target 1/load.csrload":     "<load/>",
+		"output_artefacts/page1_t1_overlay.png": "png-bytes",
+	} {
+		path := filepath.Join(entry, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	dstRoot := t.TempDir()
+	dst := New(dstRoot)
+	dst.Units = config.Default()
+	if err := dst.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := dst.ImportEntryPack(entry)
+	if err != nil {
+		t.Fatalf("ImportEntryPack: %v", err)
+	}
+	if got != srcDir {
+		t.Errorf("imported dir = %q, want %q", got, srcDir)
+	}
+	for rel, want := range map[string]string{
+		"source_artefacts/photo.jpg":            "photo-bytes",
+		"chrono/session.csv":                    "shot,velocity\n1,800\n",
+		"loads/page1/Target 1/load.csrload":     "<load/>",
+		"output_artefacts/page1_t1_overlay.png": "png-bytes",
+	} {
+		b, err := os.ReadFile(filepath.Join(dstRoot, "data", got, filepath.FromSlash(rel)))
+		if err != nil || string(b) != want {
+			t.Errorf("copied %s = %q, err %v", rel, string(b), err)
+		}
+	}
+	loaded, err := dst.Load(got)
+	if err != nil {
+		t.Fatalf("Load imported: %v", err)
+	}
+	if loaded.Entry.Folder != got || loaded.Entry.Date != "2026-12-12" || loaded.Entry.Location.Name != "Matroos" {
+		t.Errorf("imported document = %+v", loaded.Entry)
+	}
+	if entries, err := dst.Entries(); err != nil || len(entries) != 1 || entries[0].Dir != got {
+		t.Errorf("index after import = %+v, %v", entries, err)
+	}
+	// the source is untouched
+	if _, err := os.Stat(filepath.Join(entry, "logbook.json")); err != nil {
+		t.Errorf("source entry disappeared: %v", err)
+	}
+
+	// a second import of the same pack conflicts on the canonical folder name; changing the
+	// shooter (or location) resolves it
+	if _, err := dst.ImportEntryPack(entry); err == nil {
+		t.Fatal("a colliding entry folder must return a conflict")
+	} else if pe, ok := err.(*EntryPackError); !ok || pe.Kind != "conflict" || pe.Dir != srcDir {
+		t.Errorf("conflict error = %#v", err)
+	}
+	again, err := dst.ImportEntryPack(entry, EntryPackEdit{Shooter: "Other Shooter"})
+	if err != nil {
+		t.Fatalf("ImportEntryPack with new shooter: %v", err)
+	}
+	if again == srcDir || !strings.HasPrefix(again, "12122026_Matroos_Other_Shooter") {
+		t.Errorf("collision-resolved import dir = %q", again)
+	}
+	if entries, err := dst.Entries(); err != nil || len(entries) != 2 {
+		t.Errorf("two entries expected after second import: %+v, %v", entries, err)
+	}
+	// validation failures name the offending field
+	bad := filepath.Join(t.TempDir(), "bad")
+	if err := os.MkdirAll(bad, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bad, "logbook.json"), []byte(`{"format":1,"entry":{"id":"E","date":"not-a-date","shooter":"S","location":{"name":"L"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dst.ImportEntryPack(bad); err == nil {
+		t.Error("an invalid entry date must be refused")
+	} else if pe, ok := err.(*EntryPackError); !ok || pe.Kind != "validation" || pe.Field != "entry.date" {
+		t.Errorf("validation error = %#v", err)
+	}
+
+	// a folder without a document, or a folder already inside data/, is refused
+	if _, err := dst.ImportEntryPack(t.TempDir()); err == nil {
+		t.Error("a folder without logbook.json must be refused")
+	}
+	if _, err := dst.ImportEntryPack(filepath.Join(dstRoot, "data", got)); err == nil {
+		t.Error("an entry already in this logbook's data folder must be refused")
 	}
 }

@@ -14,7 +14,9 @@
     <button id="tab-logbook" class="tab active" data-tab="logbook" title="The entry, its pages and its targets">Logbook</button>
   </nav>
   <button id="btn-print" class="mini" title="Print the report" hidden>Print</button>
-  <span id="entry-label" class="entry-label">no entry</span>
+  <span id="entry-label" class="entry-label" title="Right-click to rename the entry — the directory follows (date · location · shooter)">no entry</span>
+  <span class="title-sep" aria-hidden="true">-</span>
+  <span id="page-label" class="entry-label page-label" title="Right-click to rename the target page">no target page</span>
   <span class="spacer"></span>
   <input type="file" id="photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
   <input type="file" id="chrono-file" accept=".fit,.csv,.xlsx,.CSV,.FIT,.XLSX" hidden>
@@ -28,17 +30,17 @@
 <main>
   <aside class="panel">
     <details class="fold" open>
-      <summary>Entry <button id="btn-new-entry" class="mini" title="New entry">+</button></summary>
+      <summary><span id="entries-title">Entry</span> <button id="btn-new-entry" class="mini" title="New entry">+</button></summary>
       <ul id="entries" class="list"></ul>
     </details>
 
     <details class="fold" open>
-      <summary>Target Page <button id="btn-add-place" class="mini" title="New target page">+</button></summary>
+      <summary><span id="places-title">Target Page</span> <button id="btn-add-place" class="mini" title="New target page">+</button></summary>
       <ul id="places" class="list"></ul>
     </details>
 
     <details class="fold" open>
-      <summary>Targets <span id="targets-page" class="fold-note"></span><button id="btn-add-target" class="mini" title="Add a target to this page">+</button></summary>
+      <summary><span id="targets-title">Target</span> <span id="targets-page" class="fold-note"></span><button id="btn-add-target" class="mini" title="Add a target to this page">+</button></summary>
       <ul id="targets" class="list"></ul>
     </details>
 
@@ -57,6 +59,7 @@
       <ol id="shots" class="list small shots"></ol>
     </details>
   </aside>
+  <div class="resizer" id="resizer-left" title="Drag to resize the left panel"></div>
 
   <section class="stage">
     <div class="toolbar">
@@ -79,6 +82,7 @@
       <p id="empty" class="empty">No page yet — add a page, then upload a photo.</p>
     </div>
   </section>
+  <div class="resizer" id="resizer-right" title="Drag to resize the right panel"></div>
 
   <section class="results">
     <div class="cards">
@@ -90,7 +94,7 @@
       <div class="card" id="card-chrono"></div>
     </div>
     <table id="impacts">
-      <thead><tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Mapping list">velocity</th><th>x</th><th>y</th><th>ign</th></tr></thead>
+      <thead><tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Mapping list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr></thead>
       <tbody></tbody>
     </table>
   </section>
@@ -134,6 +138,21 @@
     <div class="dialog-actions">
       <button value="cancel">Cancel</button>
       <button id="btn-rename" value="save" class="primary">Rename</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="import-conflict">
+  <form method="dialog">
+    <h2>Entry name already exists</h2>
+    <p class="hint" id="import-conflict-text"></p>
+    <div class="settings">
+      <label class="rename-row"><span>Shooter</span><input id="import-conflict-shooter" type="text"></label>
+      <label class="rename-row"><span>Location</span><input id="import-conflict-location" type="text"></label>
+    </div>
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+      <button id="import-conflict-save" value="save" class="primary">Import</button>
     </div>
   </form>
 </dialog>

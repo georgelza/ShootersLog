@@ -2942,7 +2942,7 @@ A first version of the rifle library:
   every body child except `#rifle-print-view` and shows it; `showView()` / the entry report's Print clear the class.
 - **Per-field units.** `target.units` and `rifle.units` are now keyed by field (`neckTension`, `shoulder`,
   `bulletLength`, `barrelLength_mm`, `twistRate_mm`, …) instead of sharing `length`: changing neck tension's unit no
-  longer changes shoulder/bullet length, and changing barrel length no longer drags twist rate/scope height. Legacy
+  longer changes shoulder/bullet length, and changing barrel length no longer drags twist rate/scope height. Older
   `length` overrides migrate onto the fields that shared them (JS `migrateTargetUnits`/`migrateRifleUnits`, report
   `fieldUnit` fallback), so old records keep their display and individual changes stay individual. The rifle form's
   gun license issue date is a formatted text field using `fmtDate`/`parseDateValue` now.
@@ -3056,7 +3056,7 @@ field is built. First hint, on **scope sight height** (`scopeHeight_mm`):
 The Load card gained **neck wall thickness** (`load.neckWallThickness_mm`) directly under **neck tension**. Its unit
 picker offers `mm` and `in` (it uses the headspace quantity's choices, with its own per-target override key `neckWall`,
 so changing it cannot move headspace or any other field; `fieldUnit`/`unitForTarget` only fall back to the old shared
-`length` override from legacy records). The Report load table prints `neck wall thickness` right after `neck tension`
+`length` override from older records). The Report load table prints `neck wall thickness` right after `neck tension`
 using that field's unit.
 
 Both labels carry a clickable **(i)** (the generic hint popover works in the Load card as well as the rifle dialog;
@@ -3110,8 +3110,7 @@ stays selectable; **Custom…** restores free text). Picking a model snapshots t
 Seating depth is `caseLength_mm + bulletLength_mm − coal_mm` (fallback `seatingDepth_mm`/`gdepth`); the seated
 bullet volume accounts for a boat-tail frustum or hollow-base cavity, the full-diameter shank, and — when the
 ogive comparator reading (`headspace_mm`, CBTO) locates where the ogive begins — any tangent-ogive nose that reaches
-into the case. >100% shows `… mL over` with **Compressed** to the right, otherwise `… mL free`; without bullet geometry it says
-`(case volume only)`. Hovering shows the inputs (`powder … mL of … mL available (case … − bullet …, seated … mm …)`,
+into the case. >100% shows `… (C)` in red, otherwise `… free`; the unit dropdown switches the amount between ml and gr. Hovering shows the inputs (`powder … mL of … mL available (case … − bullet …, seated … mm …)`,
 including whether the ogive was reached).
 
 **Per-shot hover card and Chronograph card.** Alongside energy, power factor and speed at target, the hover card

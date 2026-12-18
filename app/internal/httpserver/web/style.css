@@ -183,7 +183,13 @@ main { flex: 1; min-height: 0; }
 .card dd button { white-space: nowrap; }
 
 /* the right column: room for labels and values, labels never wrap */
-main { grid-template-columns: 260px 1fr 429px; }
+main { grid-template-columns: var(--left-w, 260px) 5px minmax(0, 1fr) 5px var(--right-w, 429px); }
+.resizer { cursor: col-resize; background: transparent; position: relative; touch-action: none; }
+.resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 1px; background: transparent;
+}
+.resizer:hover::after, body.col-resizing .resizer::after { background: var(--link); }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
 .card dt { white-space: nowrap; font-size: 12px; }
 .card dl { grid-template-columns: 92px 1fr; }
 .card dd input[type="number"], .card dd input[type="text"] { width: 100%; }
@@ -520,9 +526,13 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 #card-load dd select.powder-select {
   flex: 1 1 auto; width: 100%; max-width: none; text-align: left; padding: 4px 6px;
 }
-#card-load dd.fill-value { white-space: normal; font-size: 12.5px; line-height: 1.35; padding: 2px 0; gap: 6px; }
+#card-load dd.fill-value {
+  justify-content: flex-start; text-align: left;
+  white-space: normal; font-size: 12.5px; line-height: 1.35; padding: 2px 0; gap: 6px;
+}
+#card-load dd.fill-value .fill-text { flex: 1 1 auto; min-width: 0; text-align: left; }
+#card-load dd.fill-value select.fill-unit { flex: 0 0 62px; width: 62px; }
 #card-load dd.fill-value.compressed { color: var(--bad); font-weight: 600; }
-#card-load dd.fill-value .fill-flag { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; font-size: 11px; }
 #card-load dd.file-row { padding-top: 2px; }
 
 /* Preferences ▸ Overlay: the tick lists for the two overlay cards */
@@ -558,3 +568,32 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 .about-desc { margin: 0 0 12px; line-height: 1.45; }
 .about-by { margin: 0; line-height: 1.5; }
 #about-dialog a { color: var(--link); text-decoration: underline; cursor: pointer; }
+
+/* the impact/hit table's delete mark is always visible: clicking it removes the shot */
+#impacts td.row-delete-cell { width: 24px; padding-left: 2px; padding-right: 2px; text-align: center; }
+#impacts .row-delete {
+  display: inline-block; vertical-align: middle; visibility: visible; opacity: .75;
+  width: 18px; height: 18px; line-height: 16px; cursor: pointer;
+}
+#impacts tr:hover .row-delete { opacity: 1; }
+#impacts .row-delete:hover { background: var(--bad); color: #fff; }
+
+/* target number show/hide toggle in the Targets list */
+#targets li { gap: 4px; }
+#targets li .number-toggle {
+  flex: 0 0 auto; min-width: 15px; width: 15px; height: 16px; min-height: 16px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10px; line-height: 1; opacity: .5;
+}
+#targets li .number-toggle.active { opacity: .95; color: var(--link); border-color: var(--link); }
+
+/* dragging a page or target row up/down in its sidebar list */
+#places li, #targets li { cursor: grab; }
+.list li.dragging { opacity: .45; outline: 1px dashed var(--link); outline-offset: -1px; }
+body.list-reordering, body.list-reordering * { cursor: grabbing !important; user-select: none !important; }
+
+/* the target page name beside the entry name in the title bar, with the same dotted rename cue */
+.entry-label.page-label { margin-left: 4px; }
+
+/* the hyphen between the entry name and the target page name in the title bar */
+.title-sep { color: var(--placeholder); }

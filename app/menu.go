@@ -68,9 +68,6 @@ func (a *App) menu() *menu.Menu {
 		menu.Text("Rifles…", nil, func(*menu.CallbackData) {
 			a.emit("rifles")
 		}),
-		menu.Text("Export Overlay", nil, func(*menu.CallbackData) {
-			a.emit("export")
-		}),
 		menu.Separator(),
 		menu.Text("Save", keys.CmdOrCtrl("s"), func(*menu.CallbackData) {
 			a.emit("save")
@@ -78,6 +75,12 @@ func (a *App) menu() *menu.Menu {
 		menu.Text("Save As…", keys.Combo("s", keys.CmdOrCtrlKey, keys.ShiftKey), func(*menu.CallbackData) {
 			a.emit("save-as")
 		}),
+	)
+	tools := menu.NewMenuFromItems(
+		menu.Text("Import Entries…", nil, func(*menu.CallbackData) { a.emit("import-entries") }),
+		menu.Text("Import Rifle…", nil, func(*menu.CallbackData) { a.emit("import-rifle") }),
+		menu.Separator(),
+		menu.Text("Export Overlay", nil, func(*menu.CallbackData) { a.emit("export") }),
 	)
 	// Window: the report as a tab, and the usual window items. The toolkit's Window-menu role is a
 	// whole submenu of its own and cannot carry an extra item, so the items are named here.
@@ -114,6 +117,7 @@ func (a *App) menu() *menu.Menu {
 		menu.SubMenu("Shooterslog", application),
 		menu.SubMenu("File", file),
 		menu.EditMenu(),
+		menu.SubMenu("Tools", tools),
 		menu.SubMenu("Window", window),
 		menu.SubMenu("Help", help),
 	)

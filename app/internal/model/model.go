@@ -203,6 +203,7 @@ func (l *LoadRef) PowderName() string {
 // reachable through the entry's gun id.
 type Rifle struct {
 	ID                   string   `json:"id"`
+	Dir                  string   `json:"dir,omitempty"` // folder under rifles/ holding rifle.json and photos/
 	Name                 string   `json:"name"`
 	Make                 string   `json:"make,omitempty"`
 	Model                string   `json:"model,omitempty"`
@@ -290,7 +291,9 @@ type Target struct {
 	PanelChrono Placement `json:"panelChrono,omitempty"`
 	// Number is where this target's number is drawn on the picture (a fraction of it), so a sheet of
 	// several targets says which one is which. Absent: the number sits beside the point of aim.
-	Number *Placement `json:"number,omitempty"`
+	// HideNumber removes the number from the page (the placement is kept so it can be shown again).
+	Number     *Placement `json:"number,omitempty"`
+	HideNumber bool       `json:"hideNumber,omitempty"`
 	// Units are this target's own unit choices, a deviation from the defaults in config.json: one
 	// target's calibre may be written in millimetres, another's in inches, on the same page.
 	Units map[string]string `json:"units,omitempty"`

@@ -43,6 +43,7 @@ package httpserver
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg"
@@ -746,12 +747,13 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		defer file.Close()
-		photo, err := s.Store.SaveRiflePhoto(file, header.Filename)
+		q := r.URL.Query()
+		photo, dir, err := s.Store.SaveRiflePhoto(q.Get("id"), q.Get("name"), q.Get("caliber"), q.Get("dir"), file, header.Filename)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		writeJSON(w, map[string]string{"photo": photo})
+		writeJSON(w, map[string]string{"photo": photo, "dir": dir})
 	})
 	mux.HandleFunc("/api/rifle-photo-path", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -759,7 +761,11 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		var req struct {
-			Path string `json:"path"`
+			Path    string `json:"path"`
+			ID      string `json:"id"`
+			Name    string `json:"name"`
+			Caliber string `json:"caliber"`
+			Dir     string `json:"dir"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -771,16 +777,21 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		defer f.Close()
-		photo, err := s.Store.SaveRiflePhoto(f, filepath.Base(req.Path))
+		photo, dir, err := s.Store.SaveRiflePhoto(req.ID, req.Name, req.Caliber, req.Dir, f, filepath.Base(req.Path))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		writeJSON(w, map[string]string{"photo": photo})
+		writeJSON(w, map[string]string{"photo": photo, "dir": dir})
 	})
 	mux.HandleFunc("/rifle-photo/", func(w http.ResponseWriter, r *http.Request) {
-		name := strings.TrimPrefix(r.URL.Path, "/rifle-photo/")
-		path, err := s.Store.RiflePhotoPath(name)
+		rest := strings.TrimPrefix(r.URL.Path, "/rifle-photo/")
+		parts := strings.SplitN(rest, "/", 2)
+		if len(parts) != 2 {
+			http.NotFound(w, r)
+			return
+		}
+		path, err := s.Store.RiflePhotoPath(parts[0], parts[1])
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -791,6 +802,64 @@ func (s *Server) Handler() http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		http.ServeFile(w, r, path)
+	})
+
+	// import one or more entry data packs (the Tools menu asks the page for the folders first)
+	mux.HandleFunc("/api/entry-import", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Path     string `json:"path"`
+			Date     string `json:"date"`
+			Location string `json:"location"`
+			Shooter  string `json:"shooter"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		dir, err := s.Store.ImportEntryPack(req.Path, store.EntryPackEdit{
+			Date: req.Date, Location: req.Location, Shooter: req.Shooter,
+		})
+		if err != nil {
+			var pe *store.EntryPackError
+			if errors.As(err, &pe) {
+				writeJSON(w, map[string]any{"ok": false, "error": pe.Message, "kind": pe.Kind, "field": pe.Field,
+					"dir": pe.Dir, "date": pe.Date, "location": pe.Location, "shooter": pe.Shooter})
+				return
+			}
+			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "dir": dir})
+	})
+
+	// import one rifle data pack (rifles/<name>_<caliber>/rifle.json + photos/)
+	mux.HandleFunc("/api/rifle-import", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		dir, err := s.Store.ImportRiflePack(req.Path)
+		if err != nil {
+			var pe *store.EntryPackError
+			if errors.As(err, &pe) {
+				writeJSON(w, map[string]any{"ok": false, "error": pe.Message, "kind": pe.Kind, "field": pe.Field, "dir": pe.Dir})
+				return
+			}
+			writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "dir": dir})
 	})
 
 	// choosing a load file copies it into the entry's own folder (loads/<page>/<target>/) first, so

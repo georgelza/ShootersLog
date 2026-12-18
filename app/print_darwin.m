@@ -24,6 +24,8 @@
 
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+#include <stdlib.h>
+#include <string.h>
 
 static WKWebView *findWebView(NSView *view)
 {
@@ -67,4 +69,43 @@ void shooterslogPrint(double widthPt, double heightPt, int landscape)
       NSPrintOperation *operation = [webView printOperationWithPrintInfo:info];
       [operation runOperation];
     });
+}
+
+
+// shooterslogPickEntryDirs opens a native folder panel that allows choosing several directories at
+// once. The selected paths are returned as a NUL-separated malloc buffer (caller frees it); NULL
+// means the panel was cancelled.
+char *shooterslogPickEntryDirs(const char *startDir)
+{
+    __block NSArray<NSURL *> *paths = nil;
+    dispatch_block_t work = ^{
+        NSOpenPanel *panel = [NSOpenPanel openPanel];
+        panel.canChooseFiles = NO;
+        panel.canChooseDirectories = YES;
+        panel.allowsMultipleSelection = YES;
+        panel.canCreateDirectories = NO;
+        panel.prompt = @"Import";
+        panel.message = @"Select one or more entry data packs (folders containing logbook.json)";
+        if (startDir && startDir[0] != 0) {
+            panel.directoryURL = [NSURL fileURLWithPath:[NSString stringWithUTF8String:startDir]];
+        }
+        if ([panel runModal] == NSModalResponseOK) {
+            paths = [panel.URLs copy];
+        }
+    };
+    if ([NSThread isMainThread]) work();
+    else dispatch_sync(dispatch_get_main_queue(), work);
+    if (paths == nil || paths.count == 0) return NULL;
+    NSMutableData *data = [NSMutableData data];
+    for (NSURL *url in paths) {
+        const char *p = url.path.UTF8String;
+        if (!p) continue;
+        [data appendBytes:p length:strlen(p)];
+        char nul = 0;
+        [data appendBytes:&nul length:1];
+    }
+    char *out = malloc(data.length);
+    if (!out) return NULL;
+    memcpy(out, data.bytes, data.length);
+    return out;
 }

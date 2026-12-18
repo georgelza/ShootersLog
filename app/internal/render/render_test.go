@@ -206,3 +206,31 @@ func TestOverlayAtzAndFlightRowsAndVisibility(t *testing.T) {
 		t.Error("an older target without overlayShow should show both boxes")
 	}
 }
+
+// A target's number can be removed from the page; the placement is kept so showing it again puts it
+// back in the same spot.
+func TestTargetNumberCanBeHidden(t *testing.T) {
+	place := model.ShotPlace{
+		ID: "P", PxPerMm: 5,
+		Targets: []model.Target{{
+			ID: "T1", Label: "Target 1", BulletMm: 7.82, Aim: model.Point{X: 150, Y: 150},
+			Number: &model.Placement{X: 0.5, Y: 0.5},
+		}},
+	}
+	dark := func(img image.Image, x, y int) bool {
+		r, _, _, _ := img.At(x, y).RGBA()
+		return r < 0x8080
+	}
+	shown := Target(blankPhoto(), place, place.Targets[0], model.Entry{}, groupmath.Stats{}, groupmath.Session{}, config.Default(), Options{})
+	if !dark(shown, 300-8, 300) {
+		t.Error("the target number should be drawn at its stored placement")
+	}
+	place.Targets[0].HideNumber = true
+	hidden := Target(blankPhoto(), place, place.Targets[0], model.Entry{}, groupmath.Stats{}, groupmath.Session{}, config.Default(), Options{})
+	if dark(hidden, 300-8, 300) {
+		t.Error("a hidden target number should not be drawn")
+	}
+	if place.Targets[0].Number == nil || place.Targets[0].Number.X != 0.5 {
+		t.Error("hiding the number should keep its placement")
+	}
+}

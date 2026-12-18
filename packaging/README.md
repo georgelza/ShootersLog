@@ -1,13 +1,13 @@
-# Shooterslog Logbook — preparing, building and deploying
+# Shooterslog — preparing, building and deploying
 
 This guide covers the whole path from a fresh machine to a running, self-contained logbook:
 prepare the host, build the platform binaries, package them, and deploy a package into a logbook
-root folder. Run every command from the `logbook/` directory.
+root folder. Run every command from the `shooterslog/` directory.
 
 ## 1. Prepare the host (`make prepare`)
 
 ```sh
-cd logbook
+cd shooterslog
 make prepare
 ```
 
@@ -46,7 +46,7 @@ go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
 
 ## 2. Build
 
-From `logbook/`:
+From `shooterslog/`:
 
 | Command | What it builds | Where |
 |:---|:---|:---|
@@ -76,7 +76,7 @@ make deploy
 ```
 
 This builds macOS arm64, Linux amd64 (Docker if the host is not Linux) and Windows amd64, then runs
-`packaging/package.sh`. The packages are written to `logbook/deploy/`:
+`packaging/package.sh`. The packages are written to `deploy/`:
 
 | Package | Contents | How to run |
 |:---|:---|:---|
@@ -105,11 +105,13 @@ are ignored by git.
    Linux (keep its executable bit; the zip preserves it).
 
 On first start the app finds `config.json` beside it (its default root searches the executable's
-folder and its ancestors) and anchors to that directory. It bootstraps `index.json` (`[]`),
-`rifles.json` (`{"format":1,"rifles":[]}`), `data/` and `photos/` there if they are missing. That
-folder is now a self-contained logbook: back it up or move it freely.
+folder and its ancestors) and anchors to that directory. It bootstraps `index.json`
+(`{"entries":[],"rifles":[]}`), `data/` (with `data/report/` for saved report PDFs) and `rifles/`
+there if they are missing. An older logbook's `rifles.json` and root `photos/` are migrated into
+`rifles/<name>_<caliber>/` automatically. That folder is now a self-contained logbook: back it up or
+move it freely.
 
-Optionally verify the downloads in `logbook/deploy/`:
+Optionally verify the downloads in `deploy/`:
 
 ```sh
 shasum -a 256 -c SHA256SUMS        # macOS
@@ -117,7 +119,7 @@ sha256sum -c SHA256SUMS            # Linux
 ```
 
 The unpacked `shooterslog-*` folders beside the zips in `deploy/` are the same packages ready to
-inspect or run directly from `logbook/deploy`.
+inspect or run directly from `deploy/`.
 
 The deployment packages carry their own short install guide (`deploy/README.md`), generated from
 `packaging/DEPLOY.md` by `packaging/package.sh`; edit that file to change the guide shipped with the

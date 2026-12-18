@@ -1,4 +1,4 @@
-# Shooterslog Logbook — deployment packages
+# Shooterslog — deployment packages
 
 Each package contains the built application for one platform, the documentation (`README.md`,
 `logbook.md`, `License.md`) and a clean default `config.json`.
@@ -17,11 +17,13 @@ Each package contains the built application for one platform, the documentation 
 3. Double-click the app (`shooterslog.app`, `shooterslog.exe` or `shooterslog`).
 
 On first start the app anchors to that folder because `config.json` sits beside it and bootstraps
-`index.json` (`[]`), `rifles.json` (`{"format":1,"rifles":[]}`), `data/` and `photos/` there if they
-are missing. That folder is now a self-contained logbook: back it up or move it freely.
+`index.json` (`{"entries":[],"rifles":[]}`), `data/` (with `data/report/` for saved report PDFs) and
+`rifles/` there if they are missing. An older logbook's `rifles.json` and root `photos/` are migrated
+into `rifles/<name>_<caliber>/` automatically. That folder is now a self-contained logbook: back it up
+or move it freely.
 
 The unpacked `shooterslog-*` folders beside the zips are the same packages ready to inspect or run
-directly from `logbook/deploy`.
+directly from `deploy/`.
 
 ---
 *End of Document*

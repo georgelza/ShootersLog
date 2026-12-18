@@ -1,5 +1,5 @@
 #!/bin/sh
-# Packages the built platform binaries into logbook/deploy: one unpacked folder and one .zip per
+# Packages the built platform binaries into deploy/: one unpacked folder and one .zip per
 # platform, each holding the app, README.md, logbook.md, License.md and the default config.json.
 set -eu
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

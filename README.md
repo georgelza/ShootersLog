@@ -115,10 +115,10 @@ modules, Wails CLI, Xcode Command Line Tools / GTK3+WebKitGTK packages / WebView
 their own short install guide, [deploy/README.md](deploy/README.md). The summary below is the short
 version.
 
-## Packaging and deploying (`logbook/deploy`)
+## Packaging and deploying (`deploy/`)
 
 `make deploy` builds all three targets and runs `packaging/package.sh`, which writes these packages to
-`logbook/deploy/`:
+`deploy/`:
 
 | Package | Platform | Binary inside | Size |
 |:---|:---|:---|:---|
@@ -142,9 +142,9 @@ all at the top level of the archive — **no enclosing folder** — so extractin
 3. Double-click the app — `shooterslog.app` on macOS, `shooterslog.exe` on Windows, `shooterslog` on Linux.
 
 The app finds `config.json` beside it (its `-root` default searches the executable's folder and
-ancestors), so it anchors to that directory; on first start it bootstraps `index.json` (`[]`),
-`data/` and `rifles/` there. That folder is then a
-self-contained logbook. (The zip packages are what you copy to deploy; the unpacked folders in `deploy/`
+ancestors), so it anchors to that directory; on first start it bootstraps `index.json`
+(`{"entries":[],"rifles":[]}`), `data/` (with `data/report/` for saved report PDFs) and `rifles/`
+there. That folder is then a self-contained logbook. (The zip packages are what you copy to deploy; the unpacked folders in `deploy/`
 are the same contents ready to inspect or run directly.)
 
 ---

@@ -324,7 +324,16 @@ func (s *Server) Handler() http.Handler {
 				for _, place := range doc.Entry.Places {
 					nums := []int{}
 					for ti, t := range place.Targets {
-						if t.Dataset != "" && ids[t.Dataset] {
+						reads := t.Dataset != "" && ids[t.Dataset]
+						if !reads {
+							for _, im := range t.Impacts {
+								if id := impactDatasetID(t, im); id != "" && ids[id] {
+									reads = true
+									break
+								}
+							}
+						}
+						if reads {
 							nums = append(nums, ti+1)
 						}
 					}
@@ -1211,12 +1220,6 @@ func (s *Server) export(dir string, doc *model.Document, placeID, targetID strin
 func stats(doc *model.Document, place model.ShotPlace, t model.Target) (groupmath.Stats, groupmath.Session) {
 	var pts []groupmath.Point
 	var speeds []float64
-	var ds *model.Dataset
-	for i := range doc.Entry.Datasets {
-		if doc.Entry.Datasets[i].ID == t.Dataset {
-			ds = &doc.Entry.Datasets[i]
-		}
-	}
 	if !place.IsSteel() {
 		for _, im := range t.Impacts {
 			if im.Ignored {
@@ -1233,6 +1236,7 @@ func stats(doc *model.Document, place model.ShotPlace, t model.Target) (groupmat
 			speeds = append(speeds, *im.Velocity)
 			continue
 		}
+		ds := datasetByID(doc, impactDatasetID(t, im))
 		if ds == nil {
 			continue
 		}
@@ -1299,7 +1303,6 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 			pts := make([]groupmath.Point, 0, len(t.Impacts))
 			var speeds []float64
 			shots := make([]ShotView, 0, len(t.Impacts))
-			ds := datasetByID(doc, t.Dataset)
 			var massGr float64
 			if t.Load != nil && t.Load.MassGr != nil {
 				massGr = *t.Load.MassGr
@@ -1326,25 +1329,27 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 					tstr := string(*im.Time)
 					sv.Time = &tstr
 				}
-				if ds != nil && im.DatasetShot != -1 && (t.First > 0 || im.DatasetShot > 0) {
-					idx := 0
-					if im.DatasetShot > 0 {
-						idx = im.DatasetShot - 1 // this hole's own shot, chosen in the mapping list
-					} else {
-						idx = t.First + im.N - 2
-					}
-					if idx >= 0 && idx < len(ds.Shots) {
-						sh := ds.Shots[idx]
-						linked = &sh
-						v := sh.Velocity
-						sv.Shot = sh.N
-						sv.Velocity = &v
-						if sh.Time != nil {
-							tstr := string(*sh.Time)
-							sv.Time = &tstr
+				if im.DatasetShot != -1 && (t.First > 0 || im.DatasetShot > 0) {
+					if ds := datasetByID(doc, impactDatasetID(t, im)); ds != nil {
+						idx := 0
+						if im.DatasetShot > 0 {
+							idx = im.DatasetShot - 1 // this hole's own shot, chosen in the mapping list
+						} else {
+							idx = t.First + im.N - 2
 						}
-						if !im.Ignored {
-							speeds = append(speeds, v)
+						if idx >= 0 && idx < len(ds.Shots) {
+							sh := ds.Shots[idx]
+							linked = &sh
+							v := sh.Velocity
+							sv.Shot = sh.N
+							sv.Velocity = &v
+							if sh.Time != nil {
+								tstr := string(*sh.Time)
+								sv.Time = &tstr
+							}
+							if !im.Ignored {
+								speeds = append(speeds, v)
+							}
 						}
 					}
 				}
@@ -1378,6 +1383,15 @@ func derive(doc *model.Document) map[string]map[string]TargetView {
 		out[place.ID] = per
 	}
 	return out
+}
+
+// impactDatasetID is the chronograph session a hole or steel reading belongs to: the impact's
+// own dataset when it was mapped from a file, else the target's default session (paper range).
+func impactDatasetID(t model.Target, im model.Impact) string {
+	if im.Dataset != "" {
+		return im.Dataset
+	}
+	return t.Dataset
 }
 
 func datasetByID(doc *model.Document, id string) *model.Dataset {

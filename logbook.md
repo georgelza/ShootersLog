@@ -3321,6 +3321,60 @@ fields and unit overrides.
   doing the same and **×** to unlink the profile (keeping the copied caliber/diameter/load values,
   with the former rifle name then shown as a plain unlinked **gun** row). A target with no linked
   rifle and no gun name shows no gun row at all. **Manage rifles…** stays in the rifle dropdown.
+- **Sidebar sections share available height:** the fixed `max-height: 168px` caps on the sidebar
+  lists are gone. The panel is a flex column; `fitSidebar()` water-fills the open folds — short
+  lists keep their natural height, taller lists take the remaining height and scroll inside only
+  when their rows no longer fit. Collapsing a fold hands its space to the others; expanding a fold
+  takes space back and adds scroll bars as required. Fit is re-run after lists render, on fold
+  toggles and on window resize.
+- **Multi-file assignments (`Impact.Dataset`):** `model.Impact` gained `dataset` (`json:"dataset,omitempty"`).
+  `impactDatasetID(t, im)` resolves a reading's session as the impact's own `dataset`, else the
+  target's `dataset` (default paper range). `derive`, `stats`, `impactShot`, report file headings and
+  `/api/chrono-files` target usage all resolve per impact, so a single target/plate can read shots
+  from several chronograph sessions; `store.RepointTargets` repoints impact datasets when sessions
+  fold. Tests cover a target with holes on two datasets (`TestImpactReadsItsOwnDataset`) and
+  repointing folded session ids on impacts (`TestFoldSessions`).
+- **Chronograph Files are a mapping source, not a hard target tie:** clicking a file now sets a
+  transient per-target `state.mappingDs` and the Mappings list shows that session's shots; it no
+  longer clears a steel plate or asks to change a paper target's session. Empty paper targets take
+  the clicked file as their default `firstShot` slice; targets with holes keep their default slice
+  and can link individual holes from other files by dragging a row (or choosing a shot in Mark
+  impact mode), storing `impact.dataset`. `activeDatasetFor(t)` chooses the clicked session, else
+  the target default, else the first dataset on its impacts.
+- **Steel plates mix files:** `setSteelSelectedShots(t, dsId, selected)` rebuilds only that
+  session's rows on the plate (`{..., dataset: dsId, datasetShot: n}`), preserving rows and
+  hit/ignored flags from other sessions and renumbering `n`. Ticking/unticking updates the list
+  immediately so a freed record is available again before the save round-trip.
+- **Ownership is per `(dataset, shot)`:** `shotOwnersMap` filters each impact by its own
+  `impactDatasetId`; same shot number in different files is independent. Paper mapping lists and
+  drags check the active dataset. `syncSteelTargets` now cleans per-impact references when a
+  session disappears, migrates old steel `target.dataset` onto the plate's impacts once, and stops
+  steel targets carrying a default dataset. The steel card hint points at the Chronograph File list
+  and mentions switching files.
+- **Mapping list scroll and drag clarity:** clicking/selecting a target or plate (or switching its
+  Chronograph File) scrolls the mapping list to the first record selected for that target/plate;
+  ticking/unticking keeps the current scroll position. Clicking a Chronograph File now forces this
+  re-alignment even if that file was already the active one (`state.mappingKey` reset), and
+  `fitSidebar()` now saves/restores each sidebar list's `scrollTop` around clearing `max-height`
+  (which previously clamped the mapping list back to the top right after the scroll). Steel
+  mapping records are ticked by clicking anywhere on the record row; the `☐`/`☑` glyph at the right
+  is a selected-state indicator, not a separate checkbox control (README and tooltips now say so). Dragging a mapping record onto the
+  steel shot table's **column headings** adds a new record row; dropping it on an **existing row**
+  replaces that row's record; dropping on another mapping row reorders the session. `thead.title`
+  states the add-vs-replace rule. Paper mapping scroll now targets the first shot the target actually
+  reads (including explicit links from another file) instead of always the default `firstShot`.
+- **Paper/steel UX aligned:** greyed mapping rows show `· locked: <owner>` inline. Clicking a linked
+  **shot** number in the steel shot table unlinks that record from the row (the HIT/MISS row stays
+  with `datasetShot: -1`, time/velocity cleared), mirroring paper's shot-column unlink; the row can
+  then receive another dragged record. Steel shot rows are reorderable by dragging them up/down
+  (keeping hit/miss/counted flags and renumbering `n`); `#impacts` cells show a grab cursor and the
+  dragged row dims. `syncSteelTargets` preserves these unlinked steel rows (only missing-session
+  mapped shots become unlinked rather than dropped).
+- **Hovering a shot row frames its source file:** each primary Chronograph Files row carries
+  `data-dataset-id`; `highlightChronoFile(datasetId, on)` toggles `.file-hover` (outline + alt
+  background) on the matching primary file line, and mouseenter/mouseleave on every paper or steel
+  shot table row calls it with the row's resolved impact dataset (so a reading from a file other
+  than the one selected in the sidebar is visibly framed). `renderResults` clears stale highlights.
 
 #### 16.5 Settings and units
 

@@ -77,11 +77,14 @@ type Impact struct {
 	Hit bool `json:"hit,omitempty"`
 	// DatasetShot: 1-based shot this hole reads; 0 = follow the target's firstShot range; -1 = this
 	// hole deliberately reads no shot (unlinked in the shot table, so it has no time or velocity).
-	DatasetShot int      `json:"datasetShot,omitempty"`
-	Velocity    *float64 `json:"velocity_mps,omitempty"` // only when typed in
-	Time        *Clock   `json:"time,omitempty"`         // only when typed in
-	Ignored     bool     `json:"ignored,omitempty"`
-	Remark      string   `json:"remark,omitempty"`
+	DatasetShot int `json:"datasetShot,omitempty"`
+	// Dataset is the chronograph session this hole/shot reads when it differs from (or overrides)
+	// the target's default session; empty on an implicit paper hole means the target's dataset.
+	Dataset  string   `json:"dataset,omitempty"`
+	Velocity *float64 `json:"velocity_mps,omitempty"` // only when typed in
+	Time     *Clock   `json:"time,omitempty"`         // only when typed in
+	Ignored  bool     `json:"ignored,omitempty"`
+	Remark   string   `json:"remark,omitempty"`
 }
 
 // Reference is the two points that give the photo its scale, and what they are apart on paper.

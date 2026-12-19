@@ -156,6 +156,11 @@ func RepointTargets(doc *model.Document, renamed map[string]string) {
 			if id, ok := renamed[t.Dataset]; ok {
 				t.Dataset = id
 			}
+			for ii := range t.Impacts {
+				if id, ok := renamed[t.Impacts[ii].Dataset]; ok {
+					t.Impacts[ii].Dataset = id
+				}
+			}
 		}
 	}
 }

@@ -172,7 +172,10 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 
 The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
 the **cards** are the record of what is selected. The sidebar headings pluralise with their contents
-(`Entry`/`Entries`, `Target`/`Targets`, `Target`/`Targets`). The entry name in the title
+(`Entry`/`Entries`, `Target`/`Targets`, `Target`/`Targets`). Expanded sidebar sections share the
+available height: short lists keep their rows, taller lists take the remaining space and scroll only
+when their rows do not fit; collapsing a section hands its space to the others, and expanding one
+takes space back and adds scroll bars where needed. The entry name in the title
 bar is renamed by **right-clicking** it. Drag the divider beside the left sidebar or the
 right-hand cards to resize either panel (the widths are remembered in the window). Edits write as you go; the Entry name turns red
 while changes have not been confirmed by *File ▸ Save* (⌘S), which also commits a field still being
@@ -251,8 +254,19 @@ The shots of the session the selected target reads, as a table: shot number, vel
 - **Hover the shot table's shot, time or velocity cell** to light the matching record in the Chronograph Mappings
   list; the cell's tooltip names the shot and the chronograph file it comes from
   (`shot 3 of Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx`).
+- **Hover any shot table row** to also put a frame around the matching primary line in the
+  **Chronograph Files** list — even when that file is not the one currently selected in the
+  sidebar — so a reading from another chronograph file is visible at a glance.
 - Click a row to highlight the hole it belongs to (or, in *Mark impact* mode, to choose the shot the
   next hole will be bound to).
+- **A shot record belongs to one target/plate/hole only** within its session. Records already assigned
+  to another target or plate using the same chronograph file are shown greyed out in Chronograph
+  Mappings with `· locked: `<owner>`` in the row and named in the tooltip/status message; their records
+  cannot be clicked, dragged or bound. Unticking a record on the plate that owns it frees it again
+  immediately (the row updates before the save round-trip), so it can be ticked again unless another
+  target/plate still maps it. A paper target's holes count as mapping their slice of the session. A
+  target's **first shot** range cannot be moved onto records already used elsewhere, and a new paper
+  target starts after the last shot already used in that session.
 - The list **starts at the target's first shot**: choosing a target (or changing its first shot) puts
   that shot at the top, so shots 3, 4 and 6 are visible together instead of only the last one. Within the
   same slice, marking holes only scrolls far enough to keep the shot being read in sight; that row carries
@@ -330,11 +344,22 @@ to target, speed at target, Mach transition and spin) and can hold **multiple pl
   stored in that entry's **`data/<entry>/photos/`** folder as `photos/steel_<plate-id>.<ext>` (the
   same entry photo library as other pictures) and shown in the stage area; it is not used for
   geometry, the overlay or the report.
-- **Pick the session and its shots.** A steel plate starts with no session. Select the plate, then **click
-  its chronograph file** in the left **Chronograph File(s)** list. The **Chronograph Mappings** list then shows every shot in that session; **click a shot row to tick/untick it** — only
-  the ticked records belong to this plate. Nothing is seeded automatically, so several plates can
-  share one session by picking different records. Changing a plate's session clears its selected shots
-  (after asking). The shot table shows the selected shots with their shot number, time and velocity.
+- **Pick the session and its shots.** A steel plate starts with no session. Select the plate, then **click a
+  chronograph file** in the left **Chronograph File(s)** list. The **Chronograph Mappings** list then
+  shows that file's shots (scrolled to the records already selected for the plate/target when you
+  open it). **Click anywhere on a record row to tick/untick it** for the plate — the `☐`/`☑` glyph
+  at its right is only the selected-state indicator, not a separate checkbox control. You can also
+  **drag a record onto the steel shot table**: drop it on the
+  **column headings** to add a new record row, or drop it on an **existing row** to replace that
+  row's record. Each ticked/dragged record is stored on the plate's impact with that file's
+  `dataset` id and shot number, so a plate may take shots from several files (clicking another file
+  switches the list without clearing what is already ticked). Clicking a linked number in the steel
+  shot table's **shot** column unlinks that record from the row (the hit/miss row stays), and rows
+  can be reordered by dragging them up/down as the hits were recorded. Nothing is seeded
+  automatically; several plates can share one session by picking different records: a record ticked
+  on one plate is greyed and locked on the others (with its owner shown as `· locked: …`) and can
+  only be unticked on the plate that owns it. The shot table shows the selected shots across files
+  with their shot number, time and velocity.
 - **Hit / Miss per shot.** Every selected row has a **HIT / MISS** toggle; click it to record whether
   that shot hit the plate. The `counted` tick excludes a row from the statistics (misses stay part of
   the shot count; an excluded shot is neither a hit nor a miss).
@@ -581,9 +606,9 @@ Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity
   a muzzle velocity already at or below Mach 1 is noted as at the muzzle.
 - **Spin** is muzzle rotation in rpm: `velocity (m/s) × 60 / (twist length (mm) / 1000)` from the load's
   barrel twist (`twistLength_mm`, copied from the rifle or the load file).
-- **Drag a row from Chronograph Mappings onto a row** to make that hole read that shot. **One shot, one hole**: a shot
-  already read by another hole is refused with the message *"shot 6 already belongs to hole 1 — unlink it
-  in the shot table first"*.
+- **Drag a row from Chronograph Mappings onto a row** to make that hole read that shot. **One shot, one hole, one target/plate**: a shot
+  already read by another hole or assigned to another target/plate using the same session is refused
+  with the status bar naming its owner; free it there first.
 - Click the tick (`ign` column) to leave a hole out of the group: the hole turns grey on the page and
   stops being counted.
 - `−` deletes the hole; the remaining holes are renumbered.
@@ -875,11 +900,15 @@ with `datasetShot` and `"hit": true` (omitted = miss), for example:
 
 ```json
 { "id": "P-…", "label": "300 m", "distance_m": 300, "kind": "steel",
-  "targets": [ { "id": "T-…", "label": "Plate 1", "dataset": "D-…", "firstShot": 1,
+  "targets": [ { "id": "T-…", "label": "Plate 1", "firstShot": 1,
     "visual": "photos/steel_T-….jpg",
-    "impacts": [ { "n": 1, "x_mm": 0, "y_mm": 0, "datasetShot": 1, "hit": true },
-                  { "n": 2, "x_mm": 0, "y_mm": 0, "datasetShot": 2 } ] } ] }
+    "impacts": [ { "n": 1, "x_mm": 0, "y_mm": 0, "dataset": "D-…", "datasetShot": 1, "hit": true },
+                  { "n": 2, "x_mm": 0, "y_mm": 0, "dataset": "D-…", "datasetShot": 2 } ] } ] }
 ```
+
+A paper target's holes follow its default session (`"dataset"` on the target + `"firstShot"`), or a
+hole can name its own `"dataset"` and `"datasetShot"` when linked from another chronograph file.
+Steel plate rows always carry their own `"dataset"` and `"datasetShot"`, so one plate can mix files.
 
 The plate `visual` path is relative to the entry; the file lives in `data/<entry>/photos/` and is
 only a visual reference. Older `shotPlaces[].visual` root-photos references are migrated onto the
@@ -982,8 +1011,13 @@ richest reading is kept as the primary (the one the targets read), the others ar
 encodings and clicking them changes nothing. (The FIT carries no energy or power factor; where the file
 gives none, the logbook calculates them from the velocity and the target's bullet mass.)
 
-Each target reads a **slice** of the session: `firstShot` plus one shot per hole. A new target on a
-page starts where the previous ones ended.
+Each paper target reads a **slice** of its default session: `firstShot` plus one shot per hole. A
+new paper target on a page starts where the previous ones ended. A hole can explicitly linked to a
+record from any chronograph file (`impact.dataset` + `datasetShot`), so one target may mix files;
+steel plates store their own dataset on each selected shot row. Clicking a Chronograph File just
+chooses which session's shots the **Chronograph Mappings** list shows (the file is not exclusive to a
+target/page; it can serve any number of them), and an empty paper target takes the clicked file as
+its default slice.
 
 ---
 

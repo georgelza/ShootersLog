@@ -62,7 +62,14 @@ label.file:hover { background: var(--midlight); }
 
 main { flex: 1; display: grid; grid-template-columns: 260px 1fr 320px; min-height: 0; }
 
-.panel { border-right: 1px solid var(--mid); padding: 10px; overflow: auto; }
+/* the sidebar folds share the panel height; fitSidebar() sets each open list's cap so short
+   lists keep their rows and taller lists split the remaining height and scroll inside */
+.panel { border-right: 1px solid var(--mid); padding: 10px; display: flex; flex-direction: column;
+  gap: 6px; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.panel details.fold { margin: 0; min-height: 0; flex: 0 0 auto; }
+.panel details.fold[open] { display: flex; flex-direction: column; }
+.panel details.fold > summary { flex: 0 0 auto; margin: 0; }
+.panel details.fold > .list { margin: 0; max-height: none; min-height: 0; overflow: auto; }
 .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
   color: var(--placeholder); margin: 14px 0 6px; }
 .panel h2:first-child { margin-top: 0; }
@@ -128,10 +135,13 @@ dialog h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter
 .row-delete:hover { background: var(--bad); color: #fff; }
 .note { font-size: 10px; text-transform: none; letter-spacing: 0; color: var(--placeholder); }
 .sep { width: 1px; height: 20px; background: var(--mid); margin: 0 4px; }
-.shots { max-height: 220px; overflow: auto; }
+.shots { overflow: auto; }
 .shots li { cursor: grab; font-variant-numeric: tabular-nums; }
 .shots li.steel-shot { cursor: pointer; }
 .shots li.steel-shot .map-check { flex: 0 0 auto; color: var(--link); font-size: 14px; }
+.shots li.used-elsewhere { opacity: .45; cursor: not-allowed; }
+.shots li.used-elsewhere:hover { background: transparent; }
+.shots li.used-elsewhere .map-check { color: var(--placeholder); }
 .shots li.drag-over { outline: 1px dashed var(--link); }
 #dataset-select { width: 100%; margin-bottom: 6px; }
 .shots li.selected { background: rgba(240,160,32,.18); color: var(--text); }
@@ -215,9 +225,9 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 #card-entry input, #card-entry textarea { min-height: 22px; padding: 2px 6px; font-size: 12.5px; }
 .card dd input, .card dd select { min-height: 24px; padding: 2px 6px; }
 
-/* the sidebar: each section keeps its own height and scrolls; the mapping list is given whatever
-   is left down to the status bar by fitSidebar() in app.js */
-#entries, #places, #targets, #photos, #chrono-files { max-height: 168px; overflow: auto; }
+/* the sidebar: each open section shares the panel height via fitSidebar() in app.js; its list
+   scrolls only when its rows exceed the space it gets */
+#entries, #places, #targets, #photos, #chrono-files { overflow: auto; }
 #shots { overflow: auto; }
 
 /* latitude and longitude on one line; the label is the map link */
@@ -310,6 +320,13 @@ main[hidden] { display: none !important; }
 #impacts input.cell:hover { border-color: var(--mid); }
 #impacts input.cell:focus { border-color: var(--accent); background: var(--window); outline: none; }
 #impacts tr.drag-over { outline: 2px solid var(--accent); outline-offset: -2px; }
+#impacts.drag-over { outline: 2px solid var(--accent); outline-offset: -2px; }
+#impacts tr.reorderable { cursor: grab; }
+#impacts tr.reorderable .shotCell,
+#impacts tr.reorderable button,
+#impacts tr.reorderable .incl { cursor: pointer; }
+#impacts tr.row-dragging { opacity: .45; }
+body.row-reordering, body.row-reordering * { cursor: grabbing !important; user-select: none !important; }
 
 /* the Load heading: the target's name, and a way to copy another target's rifle and load */
 #card-load h3 { display: flex; align-items: center; gap: 6px; }
@@ -516,6 +533,7 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 .hint-pop { max-height: min(76vh, 520px); overflow: auto; }
 
 /* Photos tab: the star and the small − sit on the thumbnail itself */
+#chrono-files li.file-hover { outline: 2px solid var(--link); outline-offset: -2px; background: var(--alt); }
 .rifle-photo-card { padding: 0; border: 1px solid var(--mid); border-radius: 4px; overflow: visible; }
 .rifle-photo-card.primary { border-color: var(--accent); }
 .photo-thumb {

@@ -81,55 +81,39 @@
         },
         {
           "id": "P-49d2eb49",
-          "label": "Matroos 100 m",
+          "label": "Matroos 1 100 m",
           "distance_m": 100,
           "targets": [
             {
               "id": "T-d2c7a186",
               "label": "Plate 1",
               "caliber": "300 PRC",
-              "holes": 2,
-              "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
+              "holes": 2
             }
           ]
         },
         {
           "id": "P-5696f8f9",
-          "label": "Matroos 100 m",
+          "label": "Matroos 2 100 m",
           "distance_m": 100,
           "targets": [
             {
               "id": "T-6fb66cb1",
               "label": "Plate 1",
               "caliber": "300 PRC",
-              "holes": 2,
-              "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
+              "holes": 3
             },
             {
               "id": "T-19a7cacd",
               "label": "Plate 2",
               "caliber": "300 PRC",
-              "holes": 1,
-              "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
-            }
-          ]
-        },
-        {
-          "id": "P-5d283d7a",
-          "label": "300 m",
-          "distance_m": 300,
-          "targets": [
-            {
-              "id": "T-2862cc89",
-              "label": "Plate 1",
-              "caliber": "300 PRC",
-              "holes": 0
+              "holes": 4
             }
           ]
         }
       ],
-      "targets": 11,
-      "holes": 30
+      "targets": 10,
+      "holes": 34
     },
     {
       "dir": "12122026_Matroosberg_G_Leonard",

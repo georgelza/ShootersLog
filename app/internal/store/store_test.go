@@ -249,13 +249,22 @@ func TestFoldSessions(t *testing.T) {
 	}
 
 	doc := &model.Document{}
-	doc.Entry.Places = []model.ShotPlace{{Targets: []model.Target{{Dataset: "fit"}, {Dataset: "other"}}}}
+	doc.Entry.Places = []model.ShotPlace{{Targets: []model.Target{
+		{Dataset: "fit", Impacts: []model.Impact{{N: 1, Dataset: "fit", DatasetShot: 1}}},
+		{Dataset: "other", Impacts: []model.Impact{{N: 1, Dataset: "other", DatasetShot: 1}}},
+	}}}
 	RepointTargets(doc, renamed)
 	if got := doc.Entry.Places[0].Targets[0].Dataset; got != "csv" {
 		t.Errorf("a page on a folded dataset should follow it, got %q", got)
 	}
+	if got := doc.Entry.Places[0].Targets[0].Impacts[0].Dataset; got != "csv" {
+		t.Errorf("a hole's own dataset should follow the fold, got %q", got)
+	}
 	if got := doc.Entry.Places[0].Targets[1].Dataset; got != "other" {
 		t.Errorf("an unrelated dataset must not move, got %q", got)
+	}
+	if got := doc.Entry.Places[0].Targets[1].Impacts[0].Dataset; got != "other" {
+		t.Errorf("an unrelated hole dataset must not move, got %q", got)
 	}
 
 	// one file of the session can go without losing the session

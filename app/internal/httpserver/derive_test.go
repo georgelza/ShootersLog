@@ -140,6 +140,42 @@ func TestImpactShotNamesTheFileAndShot(t *testing.T) {
 	}
 }
 
+// A hole/shot can name its own chronograph session; a target can mix records from several files
+// (e.g. a paper target with one hole linked to another session), and the same shot number in two
+// different files is independent.
+func TestImpactReadsItsOwnDataset(t *testing.T) {
+	doc := &model.Document{}
+	doc.Entry.Datasets = []model.Dataset{
+		{ID: "A", File: "chrono/a.xlsx", Shots: []model.ChronoShot{{N: 1, Velocity: 800}, {N: 2, Velocity: 810}}},
+		{ID: "B", File: "chrono/b.xlsx", Shots: []model.ChronoShot{{N: 1, Velocity: 900}, {N: 2, Velocity: 910}}},
+	}
+	tgt := model.Target{
+		ID: "T-1", Dataset: "A", First: 1,
+		Impacts: []model.Impact{
+			{N: 1, Dataset: "A", DatasetShot: 1},
+			{N: 2, Dataset: "B", DatasetShot: 1},
+		},
+	}
+	doc.Entry.Places = []model.ShotPlace{{
+		ID: "P-1", Targets: []model.Target{tgt},
+	}}
+	sv := derive(doc)["P-1"]["T-1"].Speeds
+	if sv[0].Shot != 1 || sv[0].Velocity == nil || *sv[0].Velocity != 800 {
+		t.Errorf("hole 1 should read shot 1 of A: %+v", sv[0])
+	}
+	if sv[1].Shot != 1 || sv[1].Velocity == nil || *sv[1].Velocity != 900 {
+		t.Errorf("hole 2 should read shot 1 of B: %+v", sv[1])
+	}
+	ds, sh, n := impactShot(doc, tgt, tgt.Impacts[1])
+	if ds == nil || ds.ID != "B" || sh == nil || n != 1 || sh.Velocity != 900 {
+		t.Errorf("impactShot should follow the hole's own dataset: %+v %+v %d", ds, sh, n)
+	}
+	g, sess := stats(doc, doc.Entry.Places[0], tgt)
+	if g.Count != 2 || sess.Count != 2 || sess.Average == nil || *sess.Average != 850 {
+		t.Errorf("stats should average both files' shots: group=%+v session=%+v", g, sess)
+	}
+}
+
 // Energy and power factor come from the chronograph file when it carries them, and otherwise from
 // the velocity and the target's bullet mass: E = ½mv² and PF = grains × fps / 1000.
 func TestEnergyAndPower(t *testing.T) {

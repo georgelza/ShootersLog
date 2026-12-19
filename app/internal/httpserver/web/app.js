@@ -9,7 +9,9 @@ const state = {
   view: { scale: 1, ox: 0, oy: 0 },
   hover: null, drag: null, cardDrag: null,
   pendingShot: 0,      // a chronograph row picked for the next hole
+  pendingShotDataset: '', // the session that picked chronograph row came from
   suppressShotClick: false, // a Chronograph Mappings row just finished being dragged: its click is not a pick
+  mappingDs: {},       // target id -> session whose shots the Mappings list shows (not persisted)
   awaitingPhoto: null, // page id waiting for its photo
   awaitingVisual: null, // steel target id waiting for its visualization picture
   propellants: [],     // ChamberSim's propellant library (data/propellants/*.json), read from disk
@@ -302,6 +304,7 @@ async function loadEntry(dir) {
   if (res.quantities) state.quantities = res.quantities;
   state.placeId = state.doc.entry.shotPlaces?.[0]?.id || null;
   state.targetId = state.doc.entry.shotPlaces?.[0]?.targets?.[0]?.id || null;
+  state.mappingDs = {};
   updateEntryLabel();
   // the entry list shows which entry is open
   document.querySelectorAll('#entries li').forEach(li => li.classList.toggle('selected', li.dataset.dir === dir));
@@ -1300,10 +1303,42 @@ const currentPlace = () => state.doc?.entry.shotPlaces?.find(p => p.id === state
 const currentTarget = () => currentPlace()?.targets?.find(t => t.id === state.targetId) || null;
 const isSteelPlace = (place) => place?.kind === 'steel';
 const view = (place, target) => state.derived?.[place?.id]?.[target?.id] || null;
-const datasets = () => state.doc?.entry.datasets || [];
+const datasets = () => state.doc?.entry?.datasets || [];
 const datasetOf = (t) => datasets().find(d => d.id === t?.dataset) || null;
 const datasetFileName = (ds) => ds ? String(ds.file || (ds.files && ds.files[0]) || '').split('/').pop() : '';
-const currentDataset = () => datasetOf(currentTarget()) || datasets()[0] || null;
+// frame the Chronograph Files line of the session a hovered shot record came from, so a reading
+// in a file other than the one selected in the sidebar is obvious
+function highlightChronoFile(datasetId, on) {
+  const list = el('chrono-files');
+  if (!list) return;
+  for (const li of list.querySelectorAll('li[data-dataset-id]')) {
+    li.classList.toggle('file-hover', !!on && !!datasetId && li.dataset.datasetId === String(datasetId));
+  }
+}
+// a hole/steel row's own session when mapped from a file, else the target's default session
+const impactDatasetId = (t, im) => String(im?.dataset || t?.dataset || '');
+// the session whose shots the Chronograph Mappings list shows for this target/plate: the file
+// most recently clicked for it, else its default/linked session. Not stored on the target.
+function activeDatasetFor(t) {
+  if (!t) return null;
+  const chosen = state.mappingDs?.[t.id];
+  if (chosen) {
+    const ds = datasets().find(d => d.id === chosen);
+    if (ds) return ds;
+  }
+  if (t.dataset) {
+    const ds = datasetOf(t);
+    if (ds) return ds;
+  }
+  for (const im of t.impacts || []) {
+    if (im.dataset) {
+      const ds = datasets().find(d => d.id === im.dataset);
+      if (ds) return ds;
+    }
+  }
+  return null;
+}
+const currentDataset = () => activeDatasetFor(currentTarget()) || datasets()[0] || null;
 // the shot a hole reads: its own link, else the target's firstShot range; 0 = none (unlinked)
 const effectiveShot = (target, im) => {
   if (im.datasetShot === -1) return 0;
@@ -1313,62 +1348,137 @@ const effectiveShot = (target, im) => {
 const linkedShot = (t, im) => im.datasetShot || (t.firstShot ? t.firstShot + im.n - 1 : 0);
 const state_highlight = () => state.highlightShot || 0;
 
-// setSteelSelectedShots rebuilds a steel target's rows from the shot numbers the user picked in
-// the Chronograph Mappings list, keeping the hit/ignored flags of shots that stay selected.
-function setSteelSelectedShots(t, selected) {
+// A chronograph shot record belongs to one target/plate/hole only within its session. These
+// helpers collect the records already assigned elsewhere in the entry (each impact's own dataset
+// or its target default; targets on other sessions are independent) and the numbers a target
+// reads with a given first shot.
+function shotOwnersMap(datasetId, exceptTarget = null) {
+  const owners = new Map();
+  if (!datasetId) return owners;
+  const want = String(datasetId);
+  for (const place of state.doc?.entry?.shotPlaces || []) {
+    for (const target of place.targets || []) {
+      if (!target) continue;
+      if (exceptTarget && target.id === exceptTarget.id) continue;
+      for (const im of target.impacts || []) {
+        if (String(impactDatasetId(target, im)) !== want) continue;
+        const n = effectiveShot(target, im);
+        if (n > 0 && !owners.has(n)) owners.set(n, { target, place, impact: im });
+      }
+    }
+  }
+  return owners;
+}
+function shotOwnerLabel(owner) {
+  const tgt = owner?.target?.label || 'another target';
+  const page = owner?.place?.label ? ` (${owner.place.label})` : '';
+  return tgt + page;
+}
+function targetReadShots(target, firstOverride = null, datasetId = null) {
+  const first = firstOverride == null ? target?.firstShot : firstOverride;
+  const out = [];
+  for (const im of target?.impacts || []) {
+    if (datasetId != null && String(impactDatasetId(target, im)) !== String(datasetId)) continue;
+    let n = 0;
+    if (im.datasetShot === -1) n = 0;
+    else if (im.datasetShot > 0) n = im.datasetShot;
+    else if (first > 0) n = first + im.n - 1;
+    if (n > 0) out.push({ n, im });
+  }
+  return out;
+}
+function firstShotConflict(target, datasetId, first) {
+  const read = targetReadShots(target, first, datasetId);
+  const seen = new Map();
+  for (const { n, im } of read) {
+    if (seen.has(n)) return `shot ${n} would be read by hole ${seen.get(n)} and hole ${im.n} — unlink one of them first`;
+    seen.set(n, im.n);
+  }
+  const others = shotOwnersMap(datasetId, target);
+  for (const { n } of read) {
+    if (others.has(n)) return `shot ${n} is already assigned to ${shotOwnerLabel(others.get(n))} — choose another first shot`;
+  }
+  return '';
+}
+
+// setSteelSelectedShots replaces a steel target's rows for one session from the shot numbers the
+// user ticked in the Chronograph Mappings list, preserving rows from other sessions and the
+// hit/ignored flags of shots that stay selected.
+function setSteelSelectedShots(t, dsId, selected) {
   const wanted = new Set(selected);
+  const ds = datasets().find(d => d.id === dsId) || null;
   const prev = new Map();
+  const others = [];
   for (const im of t.impacts || []) {
+    if (String(impactDatasetId(t, im)) !== String(dsId)) { others.push(im); continue; }
     const n = effectiveShot(t, im);
     if (n > 0) prev.set(n, im);
   }
-  const ds = datasetOf(t);
   const order = [];
   if (ds) {
     for (const s of ds.shots || []) if (wanted.has(s.n)) order.push(s.n);
   } else {
     for (const n of selected) if (!order.includes(n)) order.push(n);
   }
-  t.impacts = order.map((shotNo, i) => {
+  const fresh = order.map((shotNo) => {
     const old = prev.get(shotNo);
-    const row = { n: i + 1, x_mm: 0, y_mm: 0, datasetShot: shotNo };
+    const row = { n: 0, x_mm: 0, y_mm: 0, dataset: dsId, datasetShot: shotNo };
     if (old && old.hit) row.hit = true;
     if (old && old.ignored) row.ignored = true;
     return row;
   });
+  t.impacts = [...others, ...fresh];
+  t.impacts.forEach((im, i) => { im.n = i + 1; });
 }
 
-// syncSteelTargets drops steel selections whose session or shots no longer exist (for example
-// after a chronograph file is removed or replaced). It never adds shots on its own: the user
-// chooses each plate's records from the session in the Chronograph Mappings list.
+// syncSteelTargets drops steel/mapped references whose session or shots no longer exist (for
+// example after a chronograph file is removed or replaced). It never adds shots on its own.
 function syncSteelTargets() {
   let changed = false;
+  const byId = new Map(datasets().map(d => [d.id, d]));
   for (const place of state.doc?.entry?.shotPlaces || []) {
-    if (!isSteelPlace(place)) continue;
-    for (const t of place.targets || []) {
-      const ds = datasetOf(t);
-      if (!ds) {
-        if (t.dataset) { delete t.dataset; changed = true; }
-        if ((t.impacts || []).length) { t.impacts = []; changed = true; }
-        continue;
-      }
-      const valid = new Map((ds.shots || []).map(s => [s.n, s]));
-      const prev = new Map();
-      for (const im of t.impacts || []) {
-        const n = effectiveShot(t, im);
-        if (valid.has(n)) prev.set(n, im);
-      }
-      const kept = (ds.shots || []).filter(s => prev.has(s.n));
-      if (kept.length !== (t.impacts || []).length) {
-        t.impacts = kept.map((s, i) => {
-          const old = prev.get(s.n);
-          const row = { n: i + 1, x_mm: 0, y_mm: 0, datasetShot: s.n };
-          if (old && old.hit) row.hit = true;
-          if (old && old.ignored) row.ignored = true;
-          return row;
-        });
+    for (const target of place.targets || []) {
+      if (target.dataset && !byId.has(target.dataset)) {
+        delete target.dataset;
         changed = true;
       }
+      if (!isSteelPlace(place)) {
+        // an explicit link from a deleted session becomes unlinked; implicit range stays
+        for (const im of target.impacts || []) {
+          if (im.dataset && !byId.has(im.dataset)) {
+            delete im.dataset;
+            if (im.datasetShot > 0) im.datasetShot = -1;
+            changed = true;
+          }
+        }
+        continue;
+      }
+      const kept = [];
+      for (const im of target.impacts || []) {
+        if (im.datasetShot === -1) { kept.push(im); continue; }
+        const ds = byId.get(impactDatasetId(target, im));
+        const n = effectiveShot(target, im);
+        const ok = !!ds && n > 0 && (ds.shots || []).some(s => s.n === n);
+        if (!ok) {
+          // session/shot disappeared: keep the hit/miss row but unlink its chronograph record
+          im.datasetShot = -1;
+          delete im.dataset;
+          im.time = undefined;
+          im.velocity_mps = undefined;
+          changed = true;
+          kept.push(im);
+          continue;
+        }
+        if (!im.dataset) { im.dataset = ds.id; changed = true; }
+        if (!(im.datasetShot > 0)) { im.datasetShot = n; changed = true; }
+        kept.push(im);
+      }
+      if (kept.length !== (target.impacts || []).length) {
+        kept.forEach((im, i) => { im.n = i + 1; });
+        target.impacts = kept;
+      }
+      // steel plates are no longer tied to one default session: every impact names its own
+      if (target.dataset) { delete target.dataset; changed = true; }
     }
   }
   return changed;
@@ -1402,7 +1512,7 @@ function renderLists() {
     li.onclick = async () => {
       if (Date.now() < (state.suppressListClickUntil || 0)) return;
       state.placeId = p.id; state.targetId = p.targets?.[0]?.id || null;
-      state.highlightShot = 0; state.pendingShot = 0;
+      state.highlightShot = 0; state.pendingShot = 0; state.pendingShotDataset = '';
       renderLists(); await loadImage(); fitView(); draw(); renderResults();
     };
     li.ondblclick = async (ev) => {
@@ -1456,7 +1566,7 @@ function renderLists() {
     }
     li.onclick = async () => {
       if (Date.now() < (state.suppressListClickUntil || 0)) return;
-      state.targetId = t.id; state.highlightShot = 0; state.pendingShot = 0;
+      state.targetId = t.id; state.highlightShot = 0; state.pendingShot = 0; state.pendingShotDataset = '';
       if (steelPage) { await loadImage(); fitView(); }
       renderLists(); draw(); renderResults();
     };
@@ -1509,11 +1619,11 @@ function renderLists() {
 // The entry's photo library: every picture imported into photos/, viewable full size.
 async function renderPhotos() {
   const list = el('photos');
-  if (!state.dir) { list.innerHTML = ''; return; }
+  if (!state.dir) { list.innerHTML = ''; fitSidebar(); return; }
   let files = [];
   try { files = await api('/api/photos/' + encodeURIComponent(state.dir)); } catch { /* none */ }
   list.innerHTML = '';
-  if (!files.length) { list.innerHTML = '<li class="hint">no photos yet — use +</li>'; return; }
+  if (!files.length) { list.innerHTML = '<li class="hint">no photos yet — use +</li>'; fitSidebar(); return; }
   for (const f of files) {
     const rel = f.path || `photos/${f.name}`; // photos/x.jpg or output_artefacts/y_overlay.png
     const li = document.createElement('li');
@@ -1542,6 +1652,7 @@ async function renderPhotos() {
     li.append(del);
     list.appendChild(li);
   }
+  fitSidebar();
 }
 
 el('btn-add-photo').onclick = async () => {
@@ -1568,12 +1679,12 @@ async function renderChronoFiles() {
     const title = el('chrono-title');
     if (title) title.textContent = n === 1 ? 'Chronograph File' : 'Chronograph Files';
   };
-  if (!state.dir) { list.innerHTML = ''; setTitle(0); return; }
+  if (!state.dir) { list.innerHTML = ''; setTitle(0); fitSidebar(); return; }
   let files = [];
   try { files = await api('/api/chrono-files/' + encodeURIComponent(state.dir)); } catch { /* none */ }
   setTitle(files.length);
   list.innerHTML = '';
-  if (!files.length) { list.innerHTML = '<li class="hint">no files yet — use +</li>'; return; }
+  if (!files.length) { list.innerHTML = '<li class="hint">no files yet — use +</li>'; fitSidebar(); return; }
   const t = currentTarget();
   for (const f of files) {
     const li = document.createElement('li');
@@ -1585,8 +1696,10 @@ async function renderChronoFiles() {
     const primaryName = ds ? String(ds.file || (ds.files && ds.files[0]) || '').split('/').pop() : '';
     // exactly one file of the session is the one the targets read: the primary. The other
     // encodings (CSV, FIT of the same session) were never used and are never selected or assigned
-    li.classList.toggle('selected', !!ds && t && t.dataset === ds.id && primary);
+    const activeDs = t ? activeDatasetFor(t) : null;
+    li.classList.toggle('selected', !!ds && !!activeDs && activeDs.id === ds.id && primary);
     li.classList.toggle('alt', !!ds && !primary);
+    if (ds && primary) li.dataset.datasetId = ds.id;
     const name = document.createElement('span');
     const alt = ds && ds.files && ds.files.length > 1 ? (primary ? ` · 1 of ${ds.files.length} files` : '') : '';
     name.textContent = `${f.name}${f.used ? ` · ${f.used} dataset(s)` : ''}${alt}`;
@@ -1616,29 +1729,25 @@ async function renderChronoFiles() {
         return;
       }
       if (!t) { setHint('pick a target first'); return; }
-      if (t.dataset === ds.id) { setHint(`${t.label} already reads ${f.name}`); return; }
-      // clicking the file a session is recorded with points the selected target at it. A target
-      // that already reads another session asks first: clicking around the list must not silently
-      // move its mapping to a different session.
-      const from = datasetOf(t);
-      const fromName = from ? (from.name || datasetFileName(from) || 'another session') : '';
-      if (from && from.id !== ds.id) {
-        const ok = await askYes('Change the session this target reads',
-          `${t.label} on ${currentPlace()?.label || 'this page'} reads ${fromName}.\nPoint it at ${ds.name || f.name} instead?`,
-          'Point it here');
-        if (!ok) return;
+      // clicking a file selects which session's shots the Chronograph Mappings list shows for
+      // the current target/plate; it never clears or rewrites what is already assigned.
+      state.mappingDs = state.mappingDs || {};
+      state.mappingDs[t.id] = ds.id;
+      state.pendingShot = 0; state.pendingShotDataset = ''; state.highlightShot = 0;
+      // force the Mappings list to re-align to the first selected record on the next render
+      state.mappingKey = '';
+      let changed = false;
+      if (!isSteelPlace(currentPlace()) && !(t.impacts || []).length && t.dataset !== ds.id) {
+        // an empty paper target uses the first chosen file as its default firstShot session
+        t.dataset = ds.id;
+        t.firstShot = t.firstShot || 1;
+        changed = true;
       }
-      t.dataset = ds.id;
-      if (isSteelPlace(currentPlace())) {
-        t.firstShot = 1;
-        t.impacts = [];
-        await save(true); renderLists(); renderResults(); draw();
-        setHint(`${t.label} now reads ${ds.name || f.name} — pick its shots in the Chronograph Mappings list`);
-        return;
-      }
-      t.firstShot = t.firstShot || 1;
-      await save(true); renderLists(); renderResults(); draw();
-      setHint(`${t.label} now reads ${ds.name || f.name}${ds.series ? ' · series ' + ds.series : ''}`);
+      if (changed) await save(true);
+      renderLists(); renderResults(); draw();
+      setHint(isSteelPlace(currentPlace())
+        ? `${t.label}: showing ${ds.name || f.name} in Chronograph Mappings — tick the shots for this plate`
+        : `${t.label}: showing ${ds.name || f.name} in Chronograph Mappings — drag a shot onto a hole to link it`);
     };
     const del = document.createElement('span');
     del.className = 'row-delete';
@@ -1658,6 +1767,7 @@ async function renderChronoFiles() {
     li.append(name, badge, del);
     list.appendChild(li);
   }
+  fitSidebar();
 }
 
 el('btn-add-chrono').onclick = async () => {
@@ -1892,16 +2002,32 @@ window.addEventListener('resize', hideShotPop);
 
 // ---------- mapping: which dataset, in which order, and which shot for which hole ----------
 
-function renderSteelMapping(t, ds, list) {
-  const selected = new Set((t.impacts || []).map(im => effectiveShot(t, im)).filter(n => n > 0));
+function steelBindingConflict(t, dsId, shotNo, exceptImpact = null) {
+  const own = (t.impacts || []).find(x => (!exceptImpact || x.n !== exceptImpact.n)
+    && String(impactDatasetId(t, x)) === String(dsId) && effectiveShot(t, x) === shotNo);
+  if (own) return `shot ${shotNo} already belongs to row ${own.n} — unlink it in the shot table first`;
+  const owner = shotOwnersMap(dsId, t).get(shotNo);
+  if (owner) return `shot ${shotNo} is already assigned to ${shotOwnerLabel(owner)} — free it there first`;
+  return '';
+}
+
+function renderSteelMapping(t, ds, list, prevScroll = 0) {
+  const selected = new Set((t.impacts || [])
+    .filter(im => String(impactDatasetId(t, im)) === String(ds.id))
+    .map(im => effectiveShot(t, im)).filter(n => n > 0));
+  const ownersByOthers = shotOwnersMap(ds.id, t);
   const picked = [...selected].sort((a, b) => a - b);
+  const sliceKey = `steel|${t.id}|${ds.id}`;
+  const realign = state.mappingKey !== sliceKey;
+  state.mappingKey = sliceKey;
   const info = document.createElement('li');
   info.className = 'map-control';
   info.style.cursor = 'default';
+  info.title = `Chronograph session: ${ds.name || datasetFileName(ds) || ds.id}`;
   const lead = document.createElement('span');
   lead.textContent = `${t.label} picks shots`;
   const tail = document.createElement('span');
-  tail.textContent = picked.length ? `selected: ${picked.join(', ')}` : 'none selected — click shots below';
+  tail.textContent = picked.length ? `selected: ${picked.join(', ')}` : 'none selected — click or drag shots below';
   info.append(lead, tail);
   list.appendChild(info);
   ds.shots.forEach((shot, i) => {
@@ -1910,67 +2036,190 @@ function renderSteelMapping(t, ds, list) {
     li.dataset.index = String(i);
     li.dataset.shot = String(shot.n);
     const on = selected.has(shot.n);
+    const owner = ownersByOthers.get(shot.n);
+    const blocked = !!owner && !on;
     li.classList.add('steel-shot');
     li.classList.toggle('in-range', on);
+    li.classList.toggle('used-elsewhere', blocked);
+    if (owner) {
+      const what = blocked
+        ? `Shot ${shot.n} is already assigned to ${shotOwnerLabel(owner)} — untick it there first`
+        : `Shot ${shot.n} is also assigned to ${shotOwnerLabel(owner)} — untick it on one of these targets`;
+      li.title = what;
+    }
     const text = document.createElement('span');
-    text.textContent = `${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}`;
+    text.textContent = `${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}` + (owner ? ` · locked: ${shotOwnerLabel(owner)}` : '');
     const box = document.createElement('span');
     box.className = 'map-check';
     box.textContent = on ? '☑' : '☐';
-    box.title = on ? 'Selected for this plate — click to remove' : 'Click to include this shot for this plate';
+    box.title = blocked
+      ? `Already on ${shotOwnerLabel(owner)} — untick it there first`
+      : `Click anywhere on this record row to ${on ? 'untick' : 'tick'} it for this plate (or drag it to the shot table)`;
     li.append(text, box);
     li.onclick = async () => {
+      if (state.suppressShotClick) return;
+      if (blocked) {
+        setHint(`shot ${shot.n} is already assigned to ${shotOwnerLabel(owner)} — untick it there first`);
+        return;
+      }
       const next = new Set(selected);
       if (on) next.delete(shot.n); else next.add(shot.n);
-      setSteelSelectedShots(t, [...next]);
+      setSteelSelectedShots(t, ds.id, [...next]);
+      // redraw the list immediately so an unticked row is available again before the save round-trip
+      renderMapping();
       await save(true); renderLists(); renderResults(); draw();
       setHint(`${t.label}: shot ${shot.n} ${on ? 'removed' : 'selected'} — ${(t.impacts || []).length} selected`);
     };
+    li.onmousedown = (ev) => {
+      if (blocked) return;
+      if (ev.button !== 0 || state.suppressShotClick) return;
+      ev.preventDefault();
+      const drag = { from: i, shot, li, startX: ev.clientX, startY: ev.clientY, active: false };
+      const clearHints = () => {
+        document.querySelectorAll('#impacts tr.drag-over, #impacts.drag-over, #shots li.drag-over')
+          .forEach((e) => e.classList.remove('drag-over'));
+      };
+      const onMove = (mv) => {
+        if (!drag.active) {
+          if (Math.hypot(mv.clientX - drag.startX, mv.clientY - drag.startY) < 5) return;
+          drag.active = true;
+          document.body.classList.add('shot-dragging');
+          showDragEnvelope(`${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}`, mv);
+        }
+        moveDragEnvelope(mv);
+        clearHints();
+        const under = document.elementFromPoint(mv.clientX, mv.clientY);
+        const tr = under && under.closest('#impacts tbody tr');
+        const tbl = under && under.closest('#impacts');
+        const row = under && under.closest('#shots li');
+        if (tr) tr.classList.add('drag-over');
+        else if (tbl) tbl.classList.add('drag-over');
+        else if (row && row !== li) row.classList.add('drag-over');
+      };
+      const onUp = async (up) => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        hideDragEnvelope();
+        clearHints();
+        document.body.classList.remove('shot-dragging');
+        if (!drag.active) return;
+        state.suppressShotClick = true;
+        setTimeout(() => { state.suppressShotClick = false; }, 60);
+        if (up.preventDefault) up.preventDefault();
+        const under = document.elementFromPoint(up.clientX, up.clientY);
+        const row = under && under.closest('#shots li');
+        if (row && row !== li) {
+          const to = Number(row.dataset.index);
+          if (!Number.isFinite(to) || to === drag.from) return;
+          const [moved] = ds.shots.splice(drag.from, 1);
+          ds.shots.splice(to, 0, moved);
+          ds.shots.forEach((s, n) => { s.n = n + 1; });
+          await save(); renderMapping(); renderResults();
+          setHint('chronograph order changed');
+          return;
+        }
+        const shotNo = drag.shot.n;
+        const tr = under && under.closest('#impacts tbody tr');
+        if (tr) {
+          const n = Number(tr.dataset.n);
+          const im = (t.impacts || []).find(x => x.n === n);
+          if (!im) return;
+          if (im.datasetShot === shotNo && String(impactDatasetId(t, im)) === String(ds.id)) {
+            setHint(`shot ${shotNo} is already on row ${im.n} of ${t.label}`);
+            return;
+          }
+          const conflict = steelBindingConflict(t, ds.id, shotNo, im);
+          if (conflict) { setHint(conflict); draw(); return; }
+          im.dataset = ds.id;
+          im.datasetShot = shotNo;
+          im.time = undefined;
+          im.velocity_mps = undefined;
+          setHint(`shot ${shotNo} linked to row ${im.n} of ${t.label}`);
+        } else if (under && under.closest('#impacts')) {
+          const conflict = steelBindingConflict(t, ds.id, shotNo, null);
+          if (conflict) { setHint(conflict); draw(); return; }
+          t.impacts = t.impacts || [];
+          t.impacts.push({ n: t.impacts.length + 1, x_mm: 0, y_mm: 0, dataset: ds.id, datasetShot: shotNo });
+          setHint(`shot ${shotNo} added to ${t.label}`);
+        } else {
+          return;
+        }
+        await save(true); renderLists(); renderResults(); draw();
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    };
     list.appendChild(li);
   });
+  // Scroll to the record rows selected for this plate when the plate/file changes; keep the
+  // current scroll position while ticking/unticking rows on the same view.
+  if (realign) {
+    const row = picked.length
+      ? list.querySelector(`li.steel-shot[data-shot="${picked[0]}"]`)
+      : null;
+    if (row) {
+      const lr = list.getBoundingClientRect(), rr = row.getBoundingClientRect();
+      list.scrollTop += rr.top - lr.top;
+    } else {
+      list.scrollTop = 0;
+    }
+  } else {
+    list.scrollTop = prevScroll;
+  }
 }
 
 function renderMapping() {
   const t = currentTarget();
   const list = el('shots');
+  const prevScroll = list.scrollTop;
   list.innerHTML = '';
   const place = currentPlace();
   if (isSteelPlace(place)) {
     if (!t) { list.innerHTML = '<li class="hint">add a plate to pick its shots</li>'; fitSidebar(); return; }
     if (!datasets().length) { list.innerHTML = '<li class="hint">no chronograph imported</li>'; fitSidebar(); return; }
-    const ds = datasetOf(t);
-    if (!ds) { list.innerHTML = '<li class="hint">choose a chronograph session for this plate in the Steel card</li>'; fitSidebar(); return; }
-    renderSteelMapping(t, ds, list);
+    const ds = activeDatasetFor(t);
+    if (!ds) { list.innerHTML = '<li class="hint">click a Chronograph File on the left for this plate</li>'; fitSidebar(); return; }
+    renderSteelMapping(t, ds, list, prevScroll);
     fitSidebar();
     return;
   }
-  const ds = currentDataset();
-  if (!ds) { list.innerHTML = '<li class="hint">no chronograph imported</li>'; fitSidebar(); return; }
+  const ds = activeDatasetFor(t) || (t ? null : (datasets()[0] || null));
+  if (!ds) {
+    list.innerHTML = datasets().length
+      ? '<li class="hint">click a Chronograph File on the left to show its shots here</li>'
+      : '<li class="hint">no chronograph imported</li>';
+    fitSidebar();
+    return;
+  }
+  const ownersByOthers = t ? shotOwnersMap(ds.id, t) : new Map();
+  const defaultDs = t ? datasetOf(t) : null;
+  const isDefaultSession = !!defaultDs && String(defaultDs.id) === String(ds.id);
 
-  // Which slice of the session this target takes. One session can hold several strings of shots:
-  // target 1 on a page reads 1–5, target 2 the next five.
+  // Which slice of the default session this target takes, plus any holes explicitly linked to
+  // this file (a target can read records from several chronograph files).
   const info = document.createElement('li');
   info.className = 'map-control';
   info.style.cursor = 'default';
+  info.title = `Chronograph session: ${ds.name || datasetFileName(ds) || ds.id}`;
   const n = t ? (t.impacts?.length || 0) : 0;
   const first = (t && t.firstShot) || 1;
   const last = Math.min(ds.shots.length, first + Math.max(n, 1) - 1);
-  // the shots this target's holes actually read: the range, except where a hole was linked to a
-  // particular shot (e.g. hole 3 reads shot 15, so 15 is lit and 12 is not)
-  const onSession = !!t && t.dataset === ds.id;
-  const readShots = onSession
-    ? (t.impacts || []).map(im => effectiveShot(t, im)).filter(v => v > 0)
+  const readShots = t
+    ? (t.impacts || [])
+      .filter(im => String(impactDatasetId(t, im)) === String(ds.id))
+      .map(im => effectiveShot(t, im)).filter(v => v > 0)
     : [];
   const readSet = new Set(readShots);
   const readSorted = [...new Set(readShots)].sort((a, b) => a - b);
-  const contiguous = onSession && n > 0 && readShots.length === n
+  const contiguous = isDefaultSession && n > 0 && readShots.length === n
     && readSorted.length === n && readSorted.every((v, k) => v === first + k);
   // the shot the list should show: the one picked for the next hole, else the last one read
-  const currentShotIndex = state.pendingShot > 0
+  const pendingHere = state.pendingShot > 0 && String(state.pendingShotDataset || '') === String(ds.id);
+  const currentShotIndex = pendingHere
     ? Math.min(ds.shots.length, state.pendingShot) - 1
-    : (onSession && readSorted.length
+    : (readSorted.length
       ? Math.min(ds.shots.length, readSorted[readSorted.length - 1]) - 1
-      : Math.max(0, Math.min(ds.shots.length - 1, first + Math.max(n, 1) - 2)));
+      : (isDefaultSession ? Math.max(0, Math.min(ds.shots.length - 1, first + Math.max(n, 1) - 2)) : -1));
   // A different target or range re-aligns the list to the first shot it reads — the user should see
   // 3, 4 and 6 from the top, not only the last one. Within the same slice, marking holes only scrolls
   // far enough to keep the shot being read in sight.
@@ -1980,25 +2229,36 @@ function renderMapping() {
   if (t) {
     const lead = document.createElement('span');
     lead.textContent = `${t.label} reads shots`;
-    const from = document.createElement('input');
-    from.type = 'number'; from.min = '1'; from.max = String(ds.shots.length); from.step = '1';
-    from.value = String(first);
-    from.title = 'The first shot of this session the target takes';
-    from.onchange = async () => {
-      const v = Math.max(1, Math.min(ds.shots.length, parseInt(from.value, 10) || 1));
-      t.firstShot = v;
-      await save(true); renderLists(); renderMapping(); renderResults(); draw();
-      setHint(`${t.label} reads shots ${v}–${Math.min(ds.shots.length, v + Math.max(n, 1) - 1)} of ${ds.shots.length}`);
-    };
     const tail = document.createElement('span');
-    if (!onSession) {
-      tail.textContent = `–${last} of ${ds.shots.length} (this target is not on this session)`;
-    } else if (contiguous || n === 0) {
-      tail.textContent = `–${last} of ${ds.shots.length}`;
+    if (isDefaultSession) {
+      const from = document.createElement('input');
+      from.type = 'number'; from.min = '1'; from.max = String(ds.shots.length); from.step = '1';
+      from.value = String(first);
+      from.title = 'The first shot of this session the target takes';
+      from.onchange = async () => {
+        const v = Math.max(1, Math.min(ds.shots.length, parseInt(from.value, 10) || 1));
+        const conflict = firstShotConflict(t, ds.id, v);
+        if (conflict) {
+          setHint(conflict);
+          from.value = String(t.firstShot || 1);
+          return;
+        }
+        t.firstShot = v;
+        await save(true); renderLists(); renderMapping(); renderResults(); draw();
+        setHint(`${t.label} reads shots ${v}–${Math.min(ds.shots.length, v + Math.max(n, 1) - 1)} of ${ds.shots.length}`);
+      };
+      if (contiguous || n === 0) {
+        tail.textContent = `–${last} of ${ds.shots.length}`;
+      } else {
+        tail.textContent = ` of ${ds.shots.length} · holes read ${readSorted.join(', ')}`;
+      }
+      info.append(lead, from, tail);
     } else {
-      tail.textContent = ` of ${ds.shots.length} · holes read ${readSorted.join(', ')}`;
+      tail.textContent = readSorted.length
+        ? ` from ${ds.name || datasetFileName(ds) || 'this file'}: ${readSorted.join(', ')}`
+        : ` — no holes linked to ${ds.name || datasetFileName(ds) || 'this file'} (drag a row onto a hole, or pick a shot below)`;
+      info.append(lead, tail);
     }
-    info.append(lead, from, tail);
   } else {
     const label = document.createElement('span');
     label.textContent = `${ds.shots.length} shots in this session`;
@@ -2010,17 +2270,33 @@ function renderMapping() {
     li.draggable = false;
     li.dataset.index = String(i);
     li.dataset.shot = String(shot.n);
-    li.classList.toggle('selected', state.pendingShot === shot.n);
-    // the rows this target's holes read (including shots linked one hole at a time), only when it
-    // is on this session — a target not yet pointed at it must not look mapped to its shots
-    li.classList.toggle('in-range', onSession && readSet.has(shot.n));
-    li.classList.toggle('current', onSession && i === currentShotIndex);
-    li.textContent = `${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}`;
+    const owner = ownersByOthers.get(shot.n);
+    const usedElsewhere = !!owner;
+    li.classList.toggle('selected', pendingHere && state.pendingShot === shot.n);
+    // rows this target's holes read from this file (implicit range or explicit link)
+    li.classList.toggle('in-range', readSet.has(shot.n));
+    li.classList.toggle('current', !!t && currentShotIndex >= 0 && i === currentShotIndex);
+    li.classList.toggle('used-elsewhere', usedElsewhere);
+    if (usedElsewhere) li.title = `Shot ${shot.n} is already assigned to ${shotOwnerLabel(owner)} — free it there first`;
+    li.textContent = `${shot.n} · ${fmt('velocity', shot.velocity_mps, false)} ${unitOf('velocity').id}${shot.time ? ' · ' + fmtTime(shot.time) : ''}` + (usedElsewhere ? ` · locked: ${shotOwnerLabel(owner)}` : '');
     li.onclick = () => {
       if (state.suppressShotClick) return;
+      if (usedElsewhere) {
+        setHint(`shot ${shot.n} is already assigned to ${shotOwnerLabel(owner)} — free it there first`);
+        return;
+      }
       if (state.mode === 'impact') {
-        // marking: the next hole is bound to this shot
-        state.pendingShot = state.pendingShot === shot.n ? 0 : shot.n;
+        const own = t ? (t.impacts || []).find(im => String(impactDatasetId(t, im)) === String(ds.id) && effectiveShot(t, im) === shot.n) : null;
+        if (own) {
+          setHint(`shot ${shot.n} already belongs to hole ${own.n} — unlink it in the shot table first`);
+          return;
+        }
+        // marking: the next hole is bound to this shot of this file
+        if (pendingHere && state.pendingShot === shot.n) {
+          state.pendingShot = 0; state.pendingShotDataset = '';
+        } else {
+          state.pendingShot = shot.n; state.pendingShotDataset = ds.id;
+        }
         state.highlightShot = state.pendingShot;
       } else {
         // looking: show which hole this reading belongs to
@@ -2035,6 +2311,7 @@ function renderMapping() {
     // hole on the right links that shot to it, over another Chronograph Mappings row reorders the session.
     // Mouse events rather than the browser's drag-and-drop, which the macOS webview drops here.
     li.onmousedown = (ev) => {
+      if (usedElsewhere) return;
       if (ev.button !== 0 || state.suppressShotClick) return;
       ev.preventDefault();
       const drag = { from: i, shot, li, startX: ev.clientX, startY: ev.clientY, active: false };
@@ -2091,13 +2368,22 @@ function renderMapping() {
         const im = (t.impacts || []).find(x => x.n === hole);
         if (!im) return;
         const shotNo = drag.shot.n;
-        // one shot, one hole: a shot already read by another hole has to be unlinked there first
-        const other = (t.impacts || []).find(x => x.n !== im.n && effectiveShot(t, x) === shotNo);
+        // one shot, one hole: a shot already read by another hole (from this file, here or on
+        // another target/plate) has to be freed there first
+        const other = (t.impacts || []).find(x => x.n !== im.n
+          && String(impactDatasetId(t, x)) === String(ds.id) && effectiveShot(t, x) === shotNo);
         if (other) {
           setHint(`shot ${shotNo} already belongs to hole ${other.n} — unlink it in the shot table first`);
           draw();
           return;
         }
+        const ownerOther = shotOwnersMap(ds.id, t).get(shotNo);
+        if (ownerOther) {
+          setHint(`shot ${shotNo} is already assigned to ${shotOwnerLabel(ownerOther)} — free it there first`);
+          draw();
+          return;
+        }
+        im.dataset = ds.id;
         im.datasetShot = shotNo;
         im.time = undefined;
         im.velocity_mps = undefined;
@@ -2110,14 +2396,23 @@ function renderMapping() {
     list.appendChild(li);
   });
   fitSidebar();
-  const row = list.querySelector(`li[data-index="${realign ? Math.max(0, first - 1) : currentShotIndex}"]`);
+  // When the target/file/range changes, scroll to the first shot the target reads; otherwise
+  // only nudge the list if the current shot has left the pane.
+  const targetIndex = realign
+    ? (readSorted.length
+      ? Math.min(ds.shots.length, readSorted[0]) - 1
+      : (isDefaultSession ? Math.max(0, Math.min(ds.shots.length - 1, first - 1)) : 0))
+    : currentShotIndex;
+  const row = targetIndex >= 0 ? list.querySelector(`li[data-index="${targetIndex}"]`) : null;
   if (row) {
     if (realign) {
       const lr = list.getBoundingClientRect(), rr = row.getBoundingClientRect();
-      list.scrollTop += rr.top - lr.top; // the slice's first shot at the top of the list
+      list.scrollTop += rr.top - lr.top; // the target's first selected shot at the top of the list
     } else {
       row.scrollIntoView({ block: 'nearest' }); // only when it has left the pane
     }
+  } else if (realign) {
+    list.scrollTop = 0;
   }
 }
 
@@ -2387,7 +2682,8 @@ function drawImpacts(t, pxPerMm, selected) {
     if (!t.aim.x && !t.aim.y) continue;
     const p = toScreen({ x: t.aim.x + im.x_mm * pxPerMm, y: t.aim.y - im.y_mm * pxPerMm });
     const shot = linkedShot(t, im);
-    const bound = state.pendingShot && shot === state.pendingShot;
+    const bound = !!state.pendingShot && shot === state.pendingShot
+      && (!state.pendingShotDataset || String(state.pendingShotDataset) === String(impactDatasetId(t, im)));
     const highlighted = state_highlight() && shot === state_highlight();
     ctx.save();
     const r = im.ignored ? RING_OUT : highlighted ? RING_HL : RING_IN;
@@ -2800,13 +3096,37 @@ canvas.addEventListener('click', async (ev) => {
     if (!t || !place.pxPerMm) { setHint('pick a target and set the scale first'); return; }
     if (!t.aim.x && !t.aim.y) { setHint('set the point of aim first'); return; }
     const n = (t.impacts?.length || 0) + 1;
+    const dsId = String((state.pendingShot ? state.pendingShotDataset : '') || t.dataset || '');
+    const shotNo = state.pendingShot || (t.firstShot ? t.firstShot + n - 1 : 0);
+    if (dsId && shotNo > 0) {
+      const own = (t.impacts || []).find(im => String(impactDatasetId(t, im)) === dsId && effectiveShot(t, im) === shotNo);
+      if (own) {
+        setHint(`shot ${shotNo} already belongs to hole ${own.n} — unlink it in the shot table first`);
+        state.pendingShot = 0; state.pendingShotDataset = '';
+        renderMapping(); draw();
+        return;
+      }
+      const owner = shotOwnersMap(dsId, t).get(shotNo);
+      if (owner) {
+        setHint(`shot ${shotNo} is already assigned to ${shotOwnerLabel(owner)} — free it there first`);
+        state.pendingShot = 0; state.pendingShotDataset = '';
+        renderMapping(); draw();
+        return;
+      }
+    }
     t.impacts = t.impacts || [];
     const impact = {
       n,
       x_mm: (p.x - t.aim.x) / place.pxPerMm,
       y_mm: -(p.y - t.aim.y) / place.pxPerMm,
     };
-    if (state.pendingShot) { impact.datasetShot = state.pendingShot; state.pendingShot = 0; }
+    if (dsId) impact.dataset = dsId;
+    if (state.pendingShot) {
+      impact.dataset = state.pendingShotDataset || dsId;
+      impact.datasetShot = state.pendingShot;
+      state.pendingShot = 0;
+      state.pendingShotDataset = '';
+    }
     t.impacts.push(impact);
     await save(); renderLists(); draw(); renderMapping(); renderResults();
     setHint(`${n} hole(s)`);
@@ -2899,11 +3219,21 @@ el('zoom-fit').onclick = () => { fitView(); draw(); };
 
 // The first shot of the session this target takes: the one after whatever the page's targets
 // already read, so target 1 takes 1–5, target 2 takes 6–10, from one session.
-function nextShot(place) {
+function nextShot(datasetId) {
   let end = 0;
-  for (const t of place.targets || []) {
-    const first = t.firstShot || 1;
-    end = Math.max(end, first + Math.max(t.impacts?.length || 0, 1) - 1);
+  const want = String(datasetId || '');
+  if (!want) return 1;
+  for (const place of state.doc?.entry?.shotPlaces || []) {
+    for (const t of place.targets || []) {
+      for (const im of t.impacts || []) {
+        if (String(impactDatasetId(t, im)) !== want) continue;
+        const n = effectiveShot(t, im);
+        if (n > end) end = n;
+      }
+      if (String(t.dataset || '') === want && t.firstShot) {
+        end = Math.max(end, t.firstShot + Math.max(t.impacts?.length || 0, 1) - 1);
+      }
+    }
   }
   return end + 1;
 }
@@ -2915,7 +3245,7 @@ function newTarget(place) {
     id: newId('T'),
     label: steel ? `Plate ${(place.targets?.length || 0) + 1}` : `Target ${(place.targets?.length || 0) + 1}`,
     aim: { x: 0, y: 0 }, gun: { name: '' }, caliber: '', bulletDiameter_mm: 0,
-    impacts: [], dataset: ds?.id || '', firstShot: steel ? 1 : nextShot(place),
+    impacts: [], dataset: ds?.id || '', firstShot: steel ? 1 : nextShot(ds?.id || ''),
     panel: { x: 0.62, y: 0.06, scale: 1 },
   };
   place.targets = place.targets || [];
@@ -3263,15 +3593,54 @@ function beginListDrag(ev, kind, id) {
   window.addEventListener('mouseup', onUp);
 }
 
-// The mapping list takes the room that is left in the sidebar, down to the status bar: unfolding
-// a section above it takes rows away, folding one gives them back.
+// The sidebar's open sections share the panel height (water-filling): each list keeps its
+// natural height until the available height is gone; small lists stay whole and the taller ones
+// split the remainder evenly, scrolling only when their rows still do not fit. Collapsing a view
+// hands its space to the others; expanding one takes space back and adds scroll bars as needed.
 function fitSidebar() {
-  const list = el('shots');
-  const status = el('status');
-  if (!list) return;
-  const bottom = (status ? status.getBoundingClientRect().top : window.innerHeight) - 12;
-  const top = list.getBoundingClientRect().top;
-  list.style.maxHeight = Math.max(90, Math.floor(bottom - top)) + 'px';
+  const panel = document.querySelector('aside.panel');
+  if (!panel) return;
+  const folds = [...panel.querySelectorAll(':scope > details.fold')];
+  if (!folds.length) return;
+  const items = [];
+  const scrolls = new Map();
+  for (const fold of folds) {
+    const list = fold.querySelector(':scope > ul, :scope > ol');
+    if (!list) continue;
+    scrolls.set(list, list.scrollTop);
+    list.style.maxHeight = '';
+    if (fold.open) items.push({ fold, list });
+  }
+  const cs = getComputedStyle(panel);
+  const inner = panel.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  const gap = parseFloat(cs.rowGap) || parseFloat(cs.gap) || 0;
+  let fixed = gap * Math.max(0, folds.length - 1);
+  for (const fold of folds) {
+    const summary = fold.querySelector(':scope > summary');
+    if (summary) fixed += summary.getBoundingClientRect().height;
+  }
+  const avail = Math.max(0, inner - fixed);
+  const desired = items.map((it) => ({ ...it, desired: it.list.scrollHeight }));
+  const sorted = [...desired].sort((a, b) => a.desired - b.desired);
+  let remaining = avail;
+  for (let i = 0; i < sorted.length; i++) {
+    const rest = sorted.length - i;
+    if (sorted[i].desired <= remaining / rest) {
+      sorted[i].height = sorted[i].desired;
+      remaining -= sorted[i].desired;
+    } else {
+      const cap = remaining / rest;
+      for (let j = i; j < sorted.length; j++) sorted[j].height = cap;
+      remaining = 0;
+      break;
+    }
+  }
+  for (const it of desired) {
+    const h = Number.isFinite(it.height) ? it.height : it.desired;
+    it.list.style.maxHeight = h <= 0 ? '0px' : Math.max(24, Math.floor(h)) + 'px';
+  }
+  // clearing max-height above clamps scrollTop to 0; put each list back where it was
+  for (const [list, top] of scrolls) if (top > 0) list.scrollTop = top;
 }
 
 // Where the entry is on a map: the coordinates if it has them, else the place's name.
@@ -4585,6 +4954,7 @@ function renderLoad() {
 }
 
 function renderResults() {
+  highlightChronoFile('', false);
   renderEntry();
   renderPage();
   renderLoad();
@@ -4650,8 +5020,8 @@ function renderResults() {
     g.appendChild(dl);
     const pickHint = document.createElement('p');
     pickHint.className = 'hint';
-    pickHint.textContent = t.dataset
-      ? 'Pick the shots for this plate in the Chronograph Mappings list (left).'
+    pickHint.textContent = activeDatasetFor(t)
+      ? 'Pick shots for this plate in the Chronograph Mappings list (left); click another Chronograph File to switch files.'
       : 'Click a Chronograph File on the left for this plate, then pick its shots in the Chronograph Mappings list.';
     g.appendChild(pickHint);
     const extras = chronoExtrasFor(dv);
@@ -4692,8 +5062,11 @@ function renderResults() {
   hideShotPop();
   const thead = el('impacts').querySelector('thead');
   thead.innerHTML = steel
-    ? '<tr><th title="chronograph shot number">shot</th><th>time</th><th title="from the chronograph">velocity</th><th title="Hit or miss on this steel plate">hit</th><th title="Exclude this shot from the statistics">counted</th></tr>'
+    ? '<tr><th title="chronograph shot number — click to unlink a row">shot</th><th>time</th><th title="from the chronograph">velocity</th><th title="Hit or miss on this steel plate">hit</th><th title="Exclude this shot from the statistics">counted</th></tr>'
     : '<tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Chronograph Mappings list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr>';
+  thead.title = steel
+    ? 'Drop a Chronograph Mappings record on these headings to add a new row; drop it on an existing row to replace that row\'s record'
+    : 'Drop a Chronograph Mappings record on a hole row to link that shot';
   const tb = el('impacts').querySelector('tbody');
   tb.innerHTML = '';
   const velUnit = unitOf('velocity');
@@ -4705,17 +5078,24 @@ function renderResults() {
     const reads = effectiveShot(t, im);
     // what shot of which chronograph file this hole reads: shown in the cells' tooltips and used
     // to light the matching Chronograph Mappings row when the mouse is over shot, time or velocity
-    const assocFile = datasetFileName(datasetOf(t)) || datasetFileName(currentDataset());
+    const imDs = datasets().find(d => d.id === impactDatasetId(t, im)) || null;
+    const assocFile = datasetFileName(imDs) || datasetFileName(datasetOf(t));
     const assoc = reads
       ? `shot ${reads}${assocFile ? ' of ' + assocFile : ''}`
       : (unlinked ? 'no shot (unlinked)' : 'no shot');
     if (steel) {
-      tr.innerHTML = `<td>${reads || im.n}</td>
+      const shotTitle = linked
+        ? `shot ${im.datasetShot} — click to unlink it from this plate`
+        : (unlinked ? 'no chronograph shot — drag a Chronograph Mappings row here to link one'
+          : 'drag a Chronograph Mappings row here to link one');
+      tr.innerHTML = `<td class="shotCell ${linked ? 'linked' : unlinked ? 'unlinked' : 'implicit'}"
+          title="${shotTitle} (${assoc})">${reads || '–'}</td>
         <td>${sv?.time ? fmtTime(sv.time) : ''}</td>
         <td>${sv?.velocity_mps != null ? fmt('velocity', sv.velocity_mps, false) : ''}</td>
         <td><button type="button" class="hit-toggle ${im.hit ? 'hit' : 'miss'}" title="click to toggle hit / miss">${im.hit ? 'HIT' : 'MISS'}</button></td>
         <td class="incl">${im.ignored ? '' : '✓'}</td>`;
       tr.dataset.n = String(im.n);
+      tr.classList.add('reorderable');
       if (im.ignored) tr.classList.add('excluded');
       // hovering a steel shot record lights the chronograph record it reads in Chronograph Mappings (left),
       // the same highlight the paper table gives over its shot/time/velocity cells
@@ -4724,8 +5104,29 @@ function renderResults() {
         const row = mapRow();
         if (row) row.classList.toggle('hover', on);
       };
-      tr.addEventListener('mouseenter', () => { showShotPop(tr, sv); lightMapping(true); });
-      tr.addEventListener('mouseleave', () => { hideShotPop(); lightMapping(false); });
+      tr.addEventListener('mouseenter', () => {
+        showShotPop(tr, sv);
+        lightMapping(true);
+        highlightChronoFile(reads ? String(imDs?.id || '') : '', true);
+      });
+      tr.addEventListener('mouseleave', () => {
+        hideShotPop();
+        lightMapping(false);
+        highlightChronoFile('', false);
+      });
+      tr.querySelector('.shotCell').onclick = async (ev) => {
+        ev.stopPropagation();
+        if (linked) {
+          im.datasetShot = -1;
+          delete im.dataset;
+          im.time = undefined;
+          im.velocity_mps = undefined;
+          setHint(`row ${im.n} of ${t.label} unlinked from shot ${reads}`);
+          await save(true); renderLists(); renderResults(); draw();
+        } else {
+          setHint('drag a Chronograph Mappings row onto this row to link a shot');
+        }
+      };
       tr.querySelector('.hit-toggle').onclick = async (ev) => {
         ev.stopPropagation();
         im.hit = !im.hit;
@@ -4736,6 +5137,51 @@ function renderResults() {
         im.ignored = !im.ignored;
         await save(true); renderLists(); renderResults(); draw();
       };
+      // steel shot rows can be dragged up/down to reorder the hits as they were recorded
+      tr.addEventListener('mousedown', (ev) => {
+        if (ev.button !== 0 || ev.target.closest('button, .shotCell, .incl')) return;
+        const startY = ev.clientY;
+        let active = false;
+        const clear = () => document.querySelectorAll('#impacts tbody tr').forEach(r => r.classList.remove('drag-over'));
+        const onMove = (mv) => {
+          if (!active) {
+            if (Math.abs(mv.clientY - startY) < 5) return;
+            active = true;
+            tr.classList.add('row-dragging');
+            document.body.classList.add('row-reordering');
+          }
+          clear();
+          const under = document.elementFromPoint(mv.clientX, mv.clientY);
+          const row = under && under.closest('#impacts tbody tr');
+          if (row && row !== tr) row.classList.add('drag-over');
+        };
+        const onUp = async (up) => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          clear();
+          tr.classList.remove('row-dragging');
+          document.body.classList.remove('row-reordering');
+          if (!active) return;
+          if (up.preventDefault) up.preventDefault();
+          const under = document.elementFromPoint(up.clientX, up.clientY);
+          const row = under && under.closest('#impacts tbody tr');
+          if (!row || row === tr) return;
+          const toN = Number(row.dataset.n);
+          const from = (t.impacts || []).findIndex(x => x.n === im.n);
+          if (from < 0) return;
+          const after = up.clientY > row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2;
+          const [moved] = t.impacts.splice(from, 1);
+          const targetIdx = t.impacts.findIndex(x => x.n === toN);
+          if (targetIdx < 0) { t.impacts.splice(from, 0, moved); return; }
+          const at = after ? targetIdx + 1 : targetIdx;
+          t.impacts.splice(at, 0, moved);
+          t.impacts.forEach((x, i) => { x.n = i + 1; });
+          await save(true); renderLists(); renderResults(); draw();
+          setHint(`${t.label}: row moved to ${at + 1}`);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
       tb.appendChild(tr);
       continue;
     }
@@ -4771,13 +5217,15 @@ function renderResults() {
         }
       }
       im.time = parsed;
-      im.datasetShot = 0; // typed in by hand: it no longer reads the session for this hole
+      delete im.dataset;
+      im.datasetShot = -1; // typed in by hand: it no longer reads the session for this hole
       await save(true); renderLists(); draw(); renderResults();
     };
     velCell.onchange = async () => {
       const v = parseFloat(velCell.value.replace(',', '.'));
       im.velocity_mps = Number.isNaN(v) ? undefined : (v - (velUnit.offset || 0)) / velUnit.factor;
-      im.datasetShot = 0;
+      delete im.dataset;
+      im.datasetShot = -1;
       await save(true); renderLists(); draw(); renderResults();
     };
 
@@ -4786,10 +5234,27 @@ function renderResults() {
       ev.stopPropagation();
       if (linked) {
         im.datasetShot = -1;
+        delete im.dataset;
         im.time = undefined;
         im.velocity_mps = undefined;
         setHint(`hole ${im.n} no longer reads shot ${reads} — its time and velocity are gone`);
       } else if (unlinked) {
+        const implicit = t.firstShot ? t.firstShot + im.n - 1 : 0;
+        const defaultDs = String(t.dataset || '');
+        if (defaultDs && implicit > 0) {
+          const owner = shotOwnersMap(defaultDs, t).get(implicit);
+          if (owner) {
+            setHint(`shot ${implicit} is already assigned to ${shotOwnerLabel(owner)} — leave this hole unlinked or link a free shot`);
+            return;
+          }
+          const own = (t.impacts || []).find(x => x.n !== im.n
+            && String(impactDatasetId(t, x)) === defaultDs && effectiveShot(t, x) === implicit);
+          if (own) {
+            setHint(`shot ${implicit} already belongs to hole ${own.n} — leave this hole unlinked or link a free shot`);
+            return;
+          }
+        }
+        if (defaultDs) im.dataset = defaultDs; else delete im.dataset;
         im.datasetShot = 0;
         setHint(`hole ${im.n} reads the target's shots again`);
       } else {
@@ -4801,8 +5266,14 @@ function renderResults() {
 
     // hovering a shot record shows its energy and power factor (calculated from its velocity and
     // the target's bullet mass, or the values the chronograph file itself carries)
-    tr.addEventListener('mouseenter', () => showShotPop(tr, sv));
-    tr.addEventListener('mouseleave', hideShotPop);
+    tr.addEventListener('mouseenter', () => {
+      showShotPop(tr, sv);
+      highlightChronoFile(reads ? String(imDs?.id || '') : '', true);
+    });
+    tr.addEventListener('mouseleave', () => {
+      hideShotPop();
+      highlightChronoFile('', false);
+    });
 
     // over shot, time or velocity: light the record this hole reads in the Chronograph Mappings list on the left
     const mapRow = () => reads ? el('shots').querySelector(`li[data-shot="${reads}"]`) : null;

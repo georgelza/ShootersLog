@@ -419,23 +419,33 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 			if len(t.Impacts) > 0 {
 				vu := units.UnitFor("velocity")
 				lu := units.UnitFor("length")
-				// which chronograph file the target reads, once above the table, then beside every
-				// hole the shot in that file it is associated with
-				chronoFile := "—"
-				for i := range doc.Entry.Datasets {
-					if doc.Entry.Datasets[i].ID == t.Dataset {
-						ds := doc.Entry.Datasets[i]
-						name := filepath.Base(ds.File)
-						if name == "" || name == "." {
-							if len(ds.Files) > 0 {
-								name = filepath.Base(ds.Files[0])
-							}
-						}
-						if name != "" && name != "." {
-							chronoFile = name
-						}
-						break
+				// the chronograph file(s) this target reads: its default session plus any session a
+				// hole/shot was linked to from another file, once above the table
+				seenFiles := map[string]bool{}
+				var chronoNames []string
+				addDatasetName := func(id string) {
+					ds := datasetByID(doc, id)
+					if ds == nil || seenFiles[ds.ID] {
+						return
 					}
+					seenFiles[ds.ID] = true
+					name := filepath.Base(ds.File)
+					if name == "" || name == "." {
+						if len(ds.Files) > 0 {
+							name = filepath.Base(ds.Files[0])
+						}
+					}
+					if name != "" && name != "." {
+						chronoNames = append(chronoNames, name)
+					}
+				}
+				addDatasetName(t.Dataset)
+				for _, im := range t.Impacts {
+					addDatasetName(impactDatasetID(t, im))
+				}
+				chronoFile := "—"
+				if len(chronoNames) > 0 {
+					chronoFile = strings.Join(chronoNames, ", ")
 				}
 				eu := units.UnitFor("energy")
 				var massGr float64
@@ -553,21 +563,16 @@ func optNum(v *float64) string {
 	return fmt.Sprintf("%g", *v)
 }
 
-// impactShot is the chronograph row one hole reads: its target's session, the shot in that session
-// and the shot's 1-based number (the shot's own N, or its place in the file). The hole's own
-// datasetShot wins; otherwise the target's firstShot and the hole's order decide it. A hole
-// unlinked in the shot table reads none, and a target with no session has none.
+// impactShot is the chronograph row one hole reads: the session the hole/shot belongs to, the shot
+// in that session and the shot's 1-based number (the shot's own N, or its place in the file). The
+// impact's own dataset wins, else the target's default; the hole's own datasetShot wins; otherwise
+// the target's firstShot and the hole's order decide it. A hole unlinked in the shot table reads
+// none, and a target with no session has none.
 func impactShot(doc *model.Document, t model.Target, im model.Impact) (*model.Dataset, *model.ChronoShot, int) {
 	if im.DatasetShot == -1 {
 		return nil, nil, 0
 	}
-	var ds *model.Dataset
-	for i := range doc.Entry.Datasets {
-		if doc.Entry.Datasets[i].ID == t.Dataset {
-			ds = &doc.Entry.Datasets[i]
-			break
-		}
-	}
+	ds := datasetByID(doc, impactDatasetID(t, im))
 	if ds == nil {
 		return nil, nil, 0
 	}

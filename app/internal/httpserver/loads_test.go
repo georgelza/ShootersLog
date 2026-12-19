@@ -25,6 +25,8 @@
 package httpserver
 
 import (
+	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -131,5 +133,131 @@ func TestPropellantLibraryFromChamberSimData(t *testing.T) {
 	}
 	if r.Source != "ChamberSim library" {
 		t.Errorf("record source = %q", r.Source)
+	}
+}
+
+// ChamberSim's projectile library is read straight from data/projectiles/*.json, located beside
+// the propellant library; the bullet make, model, mass, diameter, length and BCs are kept.
+func TestProjectileLibraryFromChamberSimData(t *testing.T) {
+	tmp := t.TempDir()
+	repo := filepath.Join(tmp, "ChamberSim-Reloaded")
+	appFile := filepath.Join(repo, "build", "debug", "ChamberSimReloaded.app")
+	dataDir := filepath.Join(repo, "data", "projectiles")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(appFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(appFile, []byte("app"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := `[{"mname":"Berger","pname":"BT Target, Target 24425","caliber":".243","gdia":6.17,"glen":26.7,"gmass":90,"gpressure":250,"gtailtype":2,"gtaildiaA":6.17,"gtailh":2.8,"g1bc":0.409,"g7bc":0.21}]`
+	if err := os.WriteFile(filepath.Join(dataDir, "berger.json"), []byte(lib), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(tmp, "logbook-root")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Apps.ChamberSim = "open " + appFile
+	srv := &Server{Store: store.New(root), Config: cfg}
+	got := srv.projectilesDir()
+	if got != dataDir {
+		t.Fatalf("projectilesDir = %q, want %q", got, dataDir)
+	}
+	list := loadBulletLibrary(got)
+	if len(list) != 1 {
+		t.Fatalf("library records = %d: %+v", len(list), list)
+	}
+	r := list[0]
+	if r.MName != "Berger" || r.PName != "BT Target, Target 24425" {
+		t.Errorf("record = %+v", r)
+	}
+	if r.MassGr == nil || *r.MassGr != 90 || r.DiameterMm == nil || *r.DiameterMm != 6.17 {
+		t.Errorf("mass/diameter = %+v", r)
+	}
+	if r.LengthMm == nil || *r.LengthMm != 26.7 || r.G1BC == nil || *r.G1BC != 0.409 || r.G7BC == nil || *r.G7BC != 0.21 {
+		t.Errorf("length/BCs = %+v", r)
+	}
+	if r.TailType == nil || *r.TailType != 2 || r.TailLengthMm == nil || *r.TailLengthMm != 2.8 {
+		t.Errorf("tail = %+v", r)
+	}
+	if r.Source != "ChamberSim library" {
+		t.Errorf("record source = %q", r.Source)
+	}
+
+	// the endpoint serves the same library for the page
+	req := httptest.NewRequest("GET", "/api/projectiles", nil)
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("/api/projectiles status = %d: %s", w.Code, w.Body.String())
+	}
+	var served BulletLibrary
+	if err := json.Unmarshal(w.Body.Bytes(), &served); err != nil {
+		t.Fatalf("/api/projectiles JSON: %v", err)
+	}
+	if served.Source != dataDir || len(served.Projectiles) != 1 || served.Projectiles[0].PName != "BT Target, Target 24425" {
+		t.Errorf("/api/projectiles = %+v", served)
+	}
+}
+
+// ChamberSim's caliber library is read from data/calibers/*.json so the page can relate a
+// cartridge name (6.5 Creedmoor) to its bore and bullet groove diameters (6.5 -> 6.71 mm).
+func TestCaliberLibraryFromChamberSimData(t *testing.T) {
+	tmp := t.TempDir()
+	repo := filepath.Join(tmp, "ChamberSim-Reloaded")
+	appFile := filepath.Join(repo, "build", "debug", "ChamberSimReloaded.app")
+	dataDir := filepath.Join(repo, "data", "calibers")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(appFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(appFile, []byte("app"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := `{"cipname":"6.5 Creedmoor","c_F":6.5,"c_Z":6.71,"G1":6.72,"ciptype":"1 rimless"}`
+	if err := os.WriteFile(filepath.Join(dataDir, "6-5-creedmoor.json"), []byte(lib), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(tmp, "logbook-root")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Apps.ChamberSim = "open " + appFile
+	srv := &Server{Store: store.New(root), Config: cfg}
+	got := srv.calibersDir()
+	if got != dataDir {
+		t.Fatalf("calibersDir = %q, want %q", got, dataDir)
+	}
+	list := loadCaliberLibrary(got)
+	if len(list) != 1 {
+		t.Fatalf("library records = %d: %+v", len(list), list)
+	}
+	r := list[0]
+	if r.CIPName != "6.5 Creedmoor" || r.BoreMm == nil || *r.BoreMm != 6.5 || r.GrooveMm == nil || *r.GrooveMm != 6.71 {
+		t.Errorf("caliber record = %+v", r)
+	}
+	if r.BulletDiaG1Mm == nil || *r.BulletDiaG1Mm != 6.72 {
+		t.Errorf("caliber G1 bullet diameter = %+v", r)
+	}
+
+	req := httptest.NewRequest("GET", "/api/calibers", nil)
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("/api/calibers status = %d: %s", w.Code, w.Body.String())
+	}
+	var served CaliberLibrary
+	if err := json.Unmarshal(w.Body.Bytes(), &served); err != nil {
+		t.Fatalf("/api/calibers JSON: %v", err)
+	}
+	if served.Source != dataDir || len(served.Calibers) != 1 || served.Calibers[0].CIPName != "6.5 Creedmoor" {
+		t.Errorf("/api/calibers = %+v", served)
 	}
 }

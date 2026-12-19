@@ -415,13 +415,13 @@ body.shot-dragging, body.shot-dragging * { user-select: none !important; cursor:
 .rifles-side-actions { display: flex; gap: 6px; }
 .rifles-form { flex: 1; min-width: 0; overflow: auto; padding-right: 4px; }
 .rifle-tabs { display: flex; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--mid); padding-bottom: 6px; flex-wrap: wrap; }
-.rifle-pane { display: grid; gap: 8px; align-content: start; }
+.rifle-pane { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .rifle-pane[hidden] { display: none; }
-.rifle-pane .unit-row { grid-template-columns: 165px minmax(0, 1fr); }
+.rifle-pane .unit-row { grid-template-columns: 165px minmax(0, 1fr); min-width: 0; }
 .rifle-measure { display: flex; gap: 6px; align-items: center; }
 .rifle-measure input { flex: 1 1 auto; width: auto; min-width: 0; }
 .rifle-measure select { flex: 0 0 auto; width: auto; min-width: 68px; }
-.rifle-pane label.unit-row > input, .rifle-pane label.unit-row > select { width: 100%; min-width: 0; }
+.rifle-pane label.unit-row > input, .rifle-pane label.unit-row > select { width: 100%; max-width: 100%; min-width: 0; }
 .rifle-photo-row { display: flex; align-items: center; gap: 12px; }
 .rifle-photo-row img { max-height: 220px; max-width: 360px; width: auto; height: auto; object-fit: contain; border: 1px solid var(--mid); border-radius: 4px; }
 .rifles-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
@@ -538,7 +538,9 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 
 /* the powder fill row above Load…, and the library powder dropdowns */
 #card-load dl { gap: 6px 10px; }
-#card-load dd select.powder-select {
+#card-load dd select.powder-select,
+#card-load dd select.bullet-select,
+#card-load dd select.caliber-select {
   flex: 1 1 auto; width: 100%; max-width: none; text-align: left; padding: 4px 6px;
 }
 #card-load dd.fill-value {

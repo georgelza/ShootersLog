@@ -15,7 +15,7 @@
             {
               "id": "T-a14c42ad",
               "label": "Target 1",
-              "caliber": "6.5 CreedMoor",
+              "caliber": "6.5 Creedmoor",
               "holes": 5,
               "dataset": "bcf17fdf-d722-4755-b49a-f23dd4e02a73"
             }
@@ -30,7 +30,7 @@
             {
               "id": "T-39ef6dda",
               "label": "Target 1",
-              "caliber": "6.5 CreedMoor",
+              "caliber": "6.5 Creedmoor",
               "holes": 5,
               "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
             }
@@ -113,9 +113,22 @@
               "dataset": "dc83277f-8412-4c86-b4d8-db73e70c74d7"
             }
           ]
+        },
+        {
+          "id": "P-41c60ad9",
+          "label": "300 m",
+          "distance_m": 300,
+          "targets": [
+            {
+              "id": "T-04dfa5bc",
+              "label": "Plate 1",
+              "caliber": "300 PRC",
+              "holes": 0
+            }
+          ]
         }
       ],
-      "targets": 10,
+      "targets": 11,
       "holes": 30
     },
     {
@@ -176,6 +189,6 @@
     "Emirates_300_PRC",
     "Krico_.22_22_Long",
     "Savage_30-06_Springfield",
-    "Tika_6.5_mm_Creedmoor"
+    "Tika_6.5_Creedmoor"
   ]
 }

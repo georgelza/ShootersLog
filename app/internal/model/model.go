@@ -185,6 +185,9 @@ type LoadRef struct {
 	MassGr       *float64 `json:"projectileMass_gr,omitempty"`
 	Model        string   `json:"model,omitempty"`
 	Note         string   `json:"note,omitempty"`
+	// PowderFillPct is the estimated powder fill percentage, rounded to two decimals, stored so
+	// an exported logbook.json keeps the value the Load card showed. Nil when not computable.
+	PowderFillPct *float64 `json:"powderFill_percent,omitempty"`
 }
 
 // PowderName is the powder's make and model together, or the Propellant string an older record

@@ -148,7 +148,7 @@ func TestUnitsRoundTrip(t *testing.T) {
 		Reference: model.Reference{From: model.Point{X: 123, Y: 456}, To: model.Point{X: 789, Y: 321}, LengthMm: 25.4},
 		Targets: []model.Target{{
 			ID: "T1", BulletMm: 7.82, Panel: model.Placement{X: 0.62, Y: 0.06, Scale: 1},
-			Load:    &model.LoadRef{Source: "manual", ShoulderMm: ptr(38.1), CaseVolumeMl: ptr(60.0)},
+			Load:    &model.LoadRef{Source: "manual", ShoulderMm: ptr(38.1), CaseVolumeMl: ptr(60.0), PowderFillPct: ptr(92.35)},
 			Impacts: []model.Impact{{N: 1, Xmm: -25.4, Ymm: 12.7}},
 		}},
 	}}
@@ -196,6 +196,12 @@ func TestUnitsRoundTrip(t *testing.T) {
 	}
 	if tg.Load.CaseVolumeMl == nil || !near(*tg.Load.CaseVolumeMl, 60.0, 1e-9) {
 		t.Errorf("case volume round-trip: %+v", tg.Load)
+	}
+	if tg.Load.PowderFillPct == nil || !near(*tg.Load.PowderFillPct, 92.35, 1e-9) {
+		t.Errorf("powder fill round-trip: %+v", tg.Load)
+	}
+	if !strings.Contains(string(raw), `"powderFill_percent": 92.35`) {
+		t.Errorf("the powder fill percentage should be stored: %s", raw)
 	}
 	if !strings.Contains(string(raw), `"shoulder": 1.5`) {
 		t.Errorf("the shoulder should be written in inches: %s", raw)

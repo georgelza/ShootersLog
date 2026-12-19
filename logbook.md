@@ -3110,7 +3110,9 @@ stays selectable; **Custom…** restores free text). Picking a model snapshots t
 `<propellant>` block is now read in full too (`pcd`, `pc`, `Qex`, `Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`,
 `tcc`, `tch`) and copied on Load import.
 
-**Powder fill % above load source** `LoadRef` has `powderFill` derived in the page, not stored:
+**Powder fill % above load source** `LoadRef` stores the derived percentage as
+`powderFill_percent` (two decimals, omitted when the inputs cannot compute it), refreshed by the page
+before every save and on entry load; the rest is derived in the page:
 `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; the available volume is the user's brass case volume
 (`load.caseVolume_ml`) less the bullet volume seated inside the case; `fill % = powder volume / available × 100`.
 Seating depth is `caseLength_mm + bulletLength_mm − coal_mm` (fallback `seatingDepth_mm`/`gdepth`); the seated
@@ -3227,6 +3229,93 @@ fields and unit overrides.
 - The left sidebar's Chronograph fold is titled **Chronograph File** when one file is present and
   **Chronograph Files** otherwise (zero/multiple). The Mapping fold is renamed **Chronograph
   Mappings**; hints and tooltips use the same name.
+
+#### 16.4.54 Load dropdowns gated by app links, projectile library, label order
+
+- The powder and bullet dropdowns now appear only when an application link is configured in
+  `config.json` (`apps.chambersim`, `apps.grt` or `apps.quickload`) **and** a readable library is found.
+  With no link (or no library) **powder make/model**, **bullet make/model** and **bullet mass** are plain
+  manual entry fields again.
+- ChamberSim's **projectile library** (`data/projectiles/*.json`) is read beside the propellant library
+  through `GET /api/projectiles` (`BulletLibrary`, `BulletRecord`: `mname`, `pname`, `gdia`, `glen`,
+  `gmass`, `g1bc`, `g7bc`, tail fields, material). In the Load card, **bullet make** lists manufacturers,
+  **bullet model** lists models for that make **filtered by the target's bullet diameter** (`gdia`,
+  0.013 mm tolerance for inch conversions/rounding) with each option labelled
+  `model · calibre designation · weight` (e.g. `ELD Match Extremely Low Drag Match 26333 · .264 ·
+  147 gr`), and **bullet mass** lists the available weights in the target's mass unit (with
+  the unit picker); choosing **— no mass —** (or Custom… with 0/blank) clears the mass again.
+  When the selected diameter is a cartridge's bore diameter (6.5 mm for 6.5 Creedmoor),
+  `GET /api/calibers` supplies ChamberSim's `data/calibers/*.json` c_F/c_Z values (plus `G1` bullet
+  diameter fallback for records without c_Z, e.g. 6 mm Creedmoor = 6.17 mm) and the model filter
+  also matches the groove diameter (6.71 mm), so the 6.5 mm bullets appear. `6.5 CM` maps to
+  6.5 Creedmoor; calibers absent from the catalogue (e.g. 6.5 PPC, 7mm PPC) can still be driven by
+  the selected rifle's `bulletDiameter_mm`, which is imported when the rifle is chosen, or by the
+  user choosing make+diameter or make+model. Selecting/editing the caliber also fills the bullet
+  diameter from the caliber library. Changing the bullet diameter re-renders the model list.
+  Picking a record copies make/model, mass, bullet length, G1/G7 BC and tail fields into the load
+  and sets the target's **bullet diameter**; values the record lacks are cleared. Current
+  off-library values remain selectable (and stay selected after typing a Custom… make/model/powder
+  instead of falling back to the placeholder) and Custom… stays available.
+- The Load card label **bullet dia** is now **bullet diameter**, and **bullet make** now precedes
+  **bullet diameter** (caliber · bullet make · bullet diameter · bullet model · bullet mass).
+- There is no external source library for **brass** or **primers**: ChamberSim's
+  `data/physical/primers.json` carries only the nine primer-type start pressures, GRT's database has no
+  brass/primer tables, and QuickLoad exposes none here; those fields remain manual entries.
+
+#### 16.4.55 Caliber library drives bullet diameter/options; rifle changes clear old loads
+
+- The **Rifles** dialog's **caliber** field is a dropdown from ChamberSim's `data/calibers/*.json`
+  when an app link is configured and the library is loaded (current off-library values stay
+  selectable; **Custom…** allows free text; without the link it remains a manual text field).
+  Choosing a caliber also fills the rifle's **bullet diameter** from the library (`c_Z`, or `G1`
+  fallback).
+- Editing the Load card's **caliber** fills **bullet diameter** from the same library and
+  re-renders the bullet options. The option filter resolves the diameter from the target's value
+  (bore→groove), else the selected rifle's `bulletDiameter_mm`, else the target caliber's library
+  diameter; when none resolves, all models for the make are listed so selecting make→model fills
+  diameter/weight, or selecting make+diameter filters models and weights.
+- Aliases map `6.5 CM` to `6.5 Creedmoor` and `6 cm`/`6mm CM` to `6 mm Creedmoor`; `G1` is carried
+  in `/api/calibers` as the fallback bullet diameter for records without `c_Z` (6 mm Creedmoor =
+  6.17 mm). 6.5 PPC and 7mm PPC are not in ChamberSim's catalogue, so they rely on the selected
+  rifle's diameter or manual make/diameter/model selection.
+- Changing the Load card's **rifle** dropdown to a rifle of a **different caliber** clears the
+  fields below it — bullet, powder, brass, primer, lots, COAL/headspace, load source and any
+  `Load…` file pointer — after a confirmation when load data exists, then copies the new rifle's
+  caliber, bullet diameter and barrel length/twist (stale old rifle barrel/twist are removed).
+  Switching rifles of the same caliber preserves the load. Caliber names are compared canonically
+  through the caliber library/aliases.
+- **Bullet mass can now be zeroed**: the library dropdown has **— no mass —** to clear it, Custom…
+  accepts 0 or blank to clear, and the manual number field clears on 0/blank.
+- Loading a `.csrload`/`.grtload` now sets the target's `caliber` to the file's cartridge whenever
+  the file names one (previously only when the field was empty), so a loaded load and the target
+  caliber stay consistent and a later rifle change compares against the loaded cartridge.
+- **Rifle change three-way choice:** the old yes/no confirmation is replaced by a dialog with
+  **Keep load and switch**, **Clear load and switch** and **Cancel** (Keep focused by default).
+  Custom/unrecognised calibers warn and default to keeping the fields; matching canonical
+  cartridges preserve the load and refresh only diameter/barrel/twist. The dialog explains when
+  two cartridges only share a bullet diameter (e.g. `.308` vs `300 PRC`).
+- **Load card caliber dropdown:** when an application link and ChamberSim's caliber library are
+  available, **caliber** in the Load card is a dropdown like the one in Rifles; choosing a caliber
+  fills the target bullet diameter from the library and applies the same Keep/Clear/Cancel rule
+  when load data exists. Changing to another cartridge unlinks a rifle of the old cartridge.
+  Without a link, caliber remains plain manual text and no auto-fill occurs.
+- **Load file vs linked rifle:** choosing `Load…` while a rifle is linked now previews the file's
+  cartridge first; if it differs, **Keep rifle** cancels the import without copying the file,
+  **Switch to &lt;matching rifle&gt;** links a matching profile, or **Unlink rifle &amp; import**
+  imports the file without the rifle link.
+- **Rifle dialog layout fix:** selecting a caliber no longer rebuilds the whole rifle form while
+  the native select is still closing; the bullet diameter input is updated in place, and the
+  rifle-pane grid/select widths are constrained (`min-width:0`, `max-width:100%`) so the fields
+  no longer stretch to the right until the next save.
+- **New targets/plates start empty:** the hard-coded `bulletDiameter_mm: 7.82` default in
+  `newTarget()` is removed; a fresh target/plate shows a blank bullet diameter until a rifle or a
+  caliber is chosen. Choosing a rifle fills caliber and bullet diameter; choosing a caliber from
+  the library fills bullet diameter even if a value was already entered. Zero/blank diameters
+  display blank rather than `0`.
+- **Distance prompt validation:** adding a target/plate asks for the distance in a loop — a
+  non-numeric or non-positive entry shows an **Invalid distance** error with an OK button and then
+  reopens the distance entry (retaining the typed text for correction) instead of silently
+  cancelling the new target.
 
 #### 16.5 Settings and units
 

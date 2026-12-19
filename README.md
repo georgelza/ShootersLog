@@ -356,14 +356,15 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | Field | Meaning | On disk |
 |:---|:---|:---|
 | gun | the firearm (name) | `target.gun.name` |
-| caliber | cartridge designation, e.g. `6.5CM` | `target.caliber` |
-| bullet dia | bullet diameter | `target.bulletDiameter_mm` |
-| bullet make / model | projectile make and model | `load.bulletMake` / `bulletModel` |
-| bullet mass | projectile weight (gr / g) | `load.projectileMass_gr` |
+| caliber | cartridge designation, e.g. `6.5CM`. When an application link is configured and ChamberSim's caliber library is loaded, this is a dropdown of its calibers (current off-list values and Custom… stay possible); choosing one fills the target's bullet diameter. Changing to another cartridge when load data exists asks **Keep load / Clear load / Cancel**; without a link it is plain manual text | `target.caliber` |
+| bullet make | projectile manufacturer. When an application link is configured in Preferences (`apps.chambersim`, `apps.grt` or `apps.quickload`) and ChamberSim's `data/projectiles/*.json` library is found, this is a dropdown of its manufacturers; without a link (or library) it is a manual text field. Custom… stays available | `load.bulletMake` |
+| bullet diameter | bullet diameter. When a rifle is selected its `rifle.json` `bulletDiameter_mm` is imported; editing the caliber fills it from ChamberSim's caliber library (e.g. 6.5 Creedmoor → 6.71 mm). It can be zeroed to clear it | `target.bulletDiameter_mm` |
+| bullet model | projectile model. Dropdown of the chosen manufacturer's models from the ChamberSim projectile library under the same conditions, filtered to bullets whose `gdia` matches the target's **bullet diameter** (0.013 mm tolerance for inch conversions/rounding). When the typed diameter is the cartridge's **bore** diameter (e.g. 6.5 mm for 6.5 Creedmoor), ChamberSim's `data/calibers/*.json` resolves it to the **groove** diameter (6.71 mm) so the matching 6.5 mm bullets are listed. With no bullet diameter, selected rifle or recognised caliber, all models for the make are listed so picking one fills the diameter and mass. Every option shows `model · calibre designation · weight` (e.g. `ELD Match Extremely Low Drag Match 26333 · .264 · 147 gr`), and picking one fills mass, length, G1/G7 BC, tail data and the target's bullet diameter. Without a link (or library) it is a manual text field | `load.bulletModel` |
+| bullet mass | projectile weight (gr / g). Dropdown of the library weights for the chosen make/model when a link and library are available (with its unit picker); otherwise the manual number entry. Choosing **— no mass —** or entering 0/blank via Custom… clears it | `load.projectileMass_gr` |
 | bullet G1/G7 BC | G1 and G7 ballistic coefficients, two equal boxes either side of a `/` (label `bullet G1/G7 BC`), with a clickable **(i)** hint explaining BC and the G1/G7 models | `load.g1BC` / `load.g7BC` |
 | bullet length | projectile overall length (a length with its unit picker) | `load.bulletLength_mm` |
 | bullet lot | projectile lot number, listed right above powder make | `load.bulletLot` |
-| powder make / model | propellant make and model. When ChamberSim's `data/propellants/*.json` library can be found from `apps.chambersim` (or `../data/propellants` beside the logbook), these are dropdowns of its makes and models; picking one snapshots the powder record (`pcd` bulk density, `pc`, `Qex`, burn parameters, source) into `load.powder`. Custom… and an older `propellant` string still work | `load.powderMake` / `powderModel` / `powder` |
+| powder make / model | propellant make and model. When an application link is configured (`apps.chambersim`, `apps.grt` or `apps.quickload`) and ChamberSim's `data/propellants/*.json` library can be found from `apps.chambersim` (or `../data/propellants` beside the logbook), these are dropdowns of its makes and models; picking one snapshots the powder record (`pcd` bulk density, `pc`, `Qex`, burn parameters, source) into `load.powder`. Without a configured link they are plain manual text fields. Custom… and an older `propellant` string still work | `load.powderMake` / `powderModel` / `powder` |
 | powder charge | charge weight (gr / g) | `load.charge_gr` |
 | powder lot | propellant lot or serial, listed above COAL | `load.powderLot` |
 | COAL | cartridge overall length, with a clickable **(i)** hint on COAL, feeding, pressure and load data | `load.coal_mm` |
@@ -378,7 +379,7 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | primer make / model | primer make and model | `load.primerMake` / `primerModel` |
 | primer lot | primer lot | `load.primerLot` |
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
-| powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% appends **(C)** in red; the unit dropdown switches the free/over amount between **ml** and **gr** (grains of water), and hover the value for the inputs | derived (not stored) |
+| powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% appends **(C)** in red; the unit dropdown switches the free/over amount between **ml** and **gr** (grains of water), and hover the value for the inputs. ChamberSim reports the same ratio as its **Load ratio** in the result panel and ladder table (`charge / (bulk density × case volume left by the bullet)`). The percentage (rounded to two decimals) is stored as `load.powderFill_percent` in `logbook.json` and refreshed whenever the load/geometry changes; it is omitted when not computable | stored `load.powderFill_percent` (derived)
 | file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
@@ -395,6 +396,12 @@ stored as `caseLength_mm`, `seatingDepth_mm`, `barrelLength_mm`, `twistLength_mm
 `<propellant>` block beside make/model/lot — `pcd` (bulk density, kg/m³), `pc` (material density), `Qex`
 (energy content, kJ/kg) and the burn parameters (`Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`, `tcc`, `tch`) —
 and snapshots them into `load.powder` (`mname`, `pname`, `pcd`, `pc`, `Qex`, …, `source: "load file"`).
+When the file names its cartridge, the target's **caliber** is set to that cartridge as well (even if
+the target previously had another caliber), so later rifle changes compare against the loaded load.
+If a rifle is linked and the file's cartridge differs from that rifle, the file is checked before it
+is copied into the entry and a warning offers **Keep rifle** (cancel the import), **Switch to
+&lt;matching rifle&gt;** (when a rifle profile with the file's cartridge exists, preferring the file's
+`GunName`), or **Unlink rifle & import**.
 
 The **ChamberSim propellant library** is read straight from `data/propellants/*.json` — the ChamberSim
 application does not need to be running. `apps.chambersim` is used only as a locator: Shooterslog walks up
@@ -402,6 +409,25 @@ its path for a folder holding `data/propellants/*.json` (and also checks `../dat
 logbook). The `/api/propellants` endpoint returns the records; picking a powder from the dropdown imports
 its record with `source: "ChamberSim library"` into `load.powder`. Because the snapshot is stored on the
 load, later edits to ChamberSim's library do not change an old entry.
+
+The **ChamberSim projectile library** (`data/projectiles/*.json`) is read the same way through
+`/api/projectiles`, and the **caliber library** (`data/calibers/*.json`) through `/api/calibers`:
+bullet manufacturers, model names, weights, diameter, length, G1/G7 BCs, tail data and material
+(plus the 495 C.I.P./SAAMI/wildcat cartridge records with their `c_F` bore and `c_Z` groove
+diameters, and `G1` bullet diameter for records without `c_Z`). The Load card's **bullet make**,
+**bullet model** and **bullet mass** become dropdowns only when an application link is configured in
+Preferences and the library is found; picking a record imports its values into the load
+(make/model, mass, bullet length, G1/G7 BC, tail fields) and sets the target's **bullet diameter**.
+The model list is filtered by that bullet diameter; if the typed value is the cartridge's bore
+diameter (6.5 mm for 6.5 Creedmoor), the caliber record's groove diameter (6.71 mm) is also matched
+so the 6.5 mm bullets are listed. Common abbreviations such as `6.5 CM` map to `6.5 Creedmoor`;
+`6 mm Creedmoor` uses its `G1` bullet diameter (6.17 mm). Calibers absent from ChamberSim's
+catalogue (e.g. 6.5 PPC, 7mm PPC) and records without a diameter source fall back to the rifle's
+`bulletDiameter_mm` when selected or to the user choosing a make/diameter or make/model. Without an
+app link (or without the library) those fields are plain manual entries. There is no comparable
+library for **brass** or **primers** — ChamberSim's `data/physical/primers.json` only holds
+start-pressure constants for the nine primer types, not a make/model catalogue — so those fields
+stay manual.
 
 **Each target may show its load in units of its own.** The unit picker beside a load value normally
 follows the settings (`Preferences ▸ Units`); changing it here is saved **for that target only**, in the
@@ -436,7 +462,7 @@ its profile on the right in three tabs:
 
 | Tab | Fields |
 |:---|:---|
-| **Rifle** | primary photo preview (managed in Photos), name, make, model, caliber, bullet diameter, zero range (number + `m`/`yd` picker), chassis make/model |
+| **Rifle** | primary photo preview (managed in Photos), name, make, model, caliber (dropdown of ChamberSim's caliber library when an app link and the library are available; choosing one also fills bullet diameter when known, otherwise free text/Custom…), bullet diameter, zero range (number + `m`/`yd` picker), chassis make/model |
 | **Barrel & Action** | action make/model, picatinny rail make, picatinny angle (number + fixed `MOA`), barrel make, barrel length, barrel grooves, barrel twist direction, barrel twist rate, barrel contour |
 | **Trigger, Sights & Muzzle** | trigger make/model/weight, scope make/model/reticle, scope tube diam, scope sight height (clickable **(i)** hint), scope units (`moa`/`mrad`, clickable **(i)** hint), scope mount make/model/height, scope mount tube diam, scope mount cant (number + fixed `MOA`, clickable **(i)** hint), suppressor make/model, brake make/model |
 | **Photos** | all rifle photos as a gallery: **Add photo…** selects **multiple** photos at once (first becomes primary if there is none yet), a star overlaid on each thumbnail (**★** primary, **☆** make this the primary — swaps it into the primary slot and moves the old primary into the extras), and a small **−** overlaid on each thumbnail removes it (removing the primary promotes the next one) |
@@ -462,10 +488,21 @@ its profile on the right in three tabs:
 **How the Load card uses it.** The Load card's top row is a **rifle dropdown**; selecting a rifle
 copies its basics into this logbook entry — `target.gun.id`/name (the link back to `rifles/`),
 `target.caliber`, `target.bulletDiameter_mm`, and the barrel length/twist values — so the user can
-still modify the copied values afterwards; the entry and the rifle library are separate copies. The
-**gun** row shows the linked rifle's name as a **link**: clicking it opens the Rifles dialog on that
-rifle's profile (all its information, tabs and all). Deleting a rifle removes its folder from `rifles/` but
-leaves the copied values in existing entries; an unlinked gun name is shown as-is.
+still modify the copied values afterwards; the entry and the rifle library are separate copies.
+If the newly selected rifle's **caliber differs** from the target's current caliber and the
+target has load data, a three-way dialog explains the mismatch (e.g. `.308 Win.` vs `300 PRC` —
+same bullet diameter, different cases, volumes and charges) and offers **Keep load and switch**
+(the focused default), **Clear load and switch** (clears bullet, powder, brass, primer, lots,
+COAL/headspace and any `Load…` pointer), or **Cancel**. A custom/unrecognised caliber is treated
+as a warning and also defaults to keeping the fields. Choosing the same cartridge (including
+aliases such as `6.5 CM` = `6.5 Creedmoor`) preserves the load and only refreshes the
+rifle-specific diameter, barrel length and twist. The same Keep/Clear/Cancel rule applies when the
+Load card's **caliber** dropdown is changed while load data exists; without a link the caliber is
+a plain manual field. Changing the target caliber away from the linked rifle's cartridge also
+unlinks that rifle. The **gun** row shows the linked rifle's name as a **link**: clicking it opens
+the Rifles dialog on that rifle's profile (all its information, tabs and all). Deleting a rifle
+removes its folder from `rifles/` but leaves the copied values in existing entries; an unlinked
+gun name is shown as-is.
 
 **Report tab (shoot history).** The rifle dialog's **Report** tab shows the cached per-entry shoot
 history — `date`, `location`, `shots` and a **Total shots** row — plus `shots N of M entries · updated
@@ -815,7 +852,8 @@ edited by hand, rebuilt when missing.
         "gun": { "id": "R-1a2b3c4d", "name": "Emirates 300 PRC" }, "caliber": "300 PRC", "bulletDiameter": 0.308,
         "load": { "source": "chambersim", "path": "loads/page1 50 m/Target 1/300prc_1.csrload",
                   "powderMake": "Vihtavuori", "powderModel": "N568", "charge_gr": 72.5, "coal": 3.7,
-                  "shoulder": 1.5, "caseVolume": 60, "g1BC": 0.878, "g7BC": 0.442, "bulletLot": "…", "powderLot": "…", "brassLot": "…" },
+                  "shoulder": 1.5, "caseVolume": 60, "g1BC": 0.878, "g7BC": 0.442, "bulletLot": "…", "powderLot": "…", "brassLot": "…",
+                  "powderFill_percent": 102.89 },
         "impacts": [ { "n": 1, "x": -0.5, "y": 0.25, "time": "07:50:55" } ],
         "dataset": "…", "firstShot": 1,
         "panel": { "x": 0.64, "y": 0.71 }, "panelChrono": { "x": 0.05, "y": 0.71 },

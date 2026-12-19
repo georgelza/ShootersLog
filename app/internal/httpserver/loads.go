@@ -52,8 +52,54 @@ type PropellantLibrary struct {
 	Propellants []model.PowderData `json:"propellants"`
 }
 
-// hasPropellantJSON says whether dir holds at least one *.json propellant file.
-func hasPropellantJSON(dir string) bool {
+// BulletRecord is one bullet record from ChamberSim's data/projectiles library. The JSON keys are
+// the library's own: gdia/glen in millimetres, gmass in grains, g1bc/g7bc ballistic coefficients.
+type BulletRecord struct {
+	MName        string   `json:"mname"`
+	PName        string   `json:"pname"`
+	Caliber      string   `json:"caliber,omitempty"`
+	DiameterMm   *float64 `json:"gdia,omitempty"`
+	LengthMm     *float64 `json:"glen,omitempty"`
+	MassGr       *float64 `json:"gmass,omitempty"`
+	G1BC         *float64 `json:"g1bc,omitempty"`
+	G7BC         *float64 `json:"g7bc,omitempty"`
+	TailType     *float64 `json:"gtailtype,omitempty"`
+	TailLengthMm *float64 `json:"gtailh,omitempty"`
+	TailDiaAMm   *float64 `json:"gtaildiaA,omitempty"`
+	TailDiaBMm   *float64 `json:"gtaildiaB,omitempty"`
+	Material     string   `json:"gmaterial,omitempty"`
+	PressureBar  *float64 `json:"gpressure,omitempty"`
+	Descr        string   `json:"descr,omitempty"`
+	Source       string   `json:"source,omitempty"`
+}
+
+// BulletLibrary is the ChamberSim projectile records found on disk (data/projectiles/*.json),
+// read directly — the ChamberSim app does not need to be running. Source is the directory found.
+type BulletLibrary struct {
+	Source      string         `json:"source"`
+	Projectiles []BulletRecord `json:"projectiles"`
+}
+
+// CaliberRecord is the part of a ChamberSim caliber record (data/calibers/*.json) the page needs
+// to relate a cartridge to its bullet diameter: bore c_F and groove c_Z in millimetres, plus the
+// CIP bullet diameter G1 for records (mostly Wikipedia-sourced wildcats like 6 mm Creedmoor) that
+// carry no c_Z.
+type CaliberRecord struct {
+	CIPName       string   `json:"cipname"`
+	AltName       string   `json:"altname,omitempty"`
+	BoreMm        *float64 `json:"c_F,omitempty"`
+	GrooveMm      *float64 `json:"c_Z,omitempty"`
+	BulletDiaG1Mm *float64 `json:"G1,omitempty"`
+}
+
+// CaliberLibrary is the ChamberSim caliber records found on disk (data/calibers/*.json).
+type CaliberLibrary struct {
+	Source   string          `json:"source"`
+	Calibers []CaliberRecord `json:"calibers"`
+}
+
+// hasJSONFiles says whether dir holds at least one *.json record file.
+func hasJSONFiles(dir string) bool {
 	ents, err := os.ReadDir(dir)
 	if err != nil {
 		return false
@@ -66,10 +112,11 @@ func hasPropellantJSON(dir string) bool {
 	return false
 }
 
-// propellantsDir locates ChamberSim's data/propellants folder. The configured ChamberSim command
-// (apps.chambersim) points at the app or binary; walking up its ancestors finds data/propellants
-// in the project layout. A folder beside the logbook (../data/propellants) is the fallback.
-func (s *Server) propellantsDir() string {
+// chamberSimDataDir locates one of ChamberSim's data folders (propellants, projectiles). The
+// configured ChamberSim command (apps.chambersim) points at the app or binary; walking up its
+// ancestors finds the data folder in the project layout. A folder beside the logbook
+// (../data/<name>) is the fallback.
+func (s *Server) chamberSimDataDir(name string) string {
 	var starts []string
 	if s.Config != nil {
 		for _, tok := range splitCommand(s.Config.Apps.ChamberSim) {
@@ -89,23 +136,23 @@ func (s *Server) propellantsDir() string {
 			}
 		}
 	}
-	starts = append(starts, filepath.Join(s.Store.Root, "..", "data", "propellants"))
+	starts = append(starts, filepath.Join(s.Store.Root, "..", "data", name))
 	for _, start := range starts {
 		dir := start
 		if info, err := os.Stat(dir); err == nil && !info.IsDir() {
 			dir = filepath.Dir(dir)
 		}
-		if hasPropellantJSON(dir) {
+		if hasJSONFiles(dir) {
 			return dir
 		}
 		for i := 0; i < 8; i++ {
 			for _, sub := range []string{
-				filepath.Join(dir, "data", "propellants"),
-				filepath.Join(dir, "propellants"),
-				filepath.Join(dir, "Contents", "Resources", "data", "propellants"),
-				filepath.Join(dir, "resources", "data", "propellants"),
+				filepath.Join(dir, "data", name),
+				filepath.Join(dir, name),
+				filepath.Join(dir, "Contents", "Resources", "data", name),
+				filepath.Join(dir, "resources", "data", name),
 			} {
-				if hasPropellantJSON(sub) {
+				if hasJSONFiles(sub) {
 					return sub
 				}
 			}
@@ -118,6 +165,15 @@ func (s *Server) propellantsDir() string {
 	}
 	return ""
 }
+
+// propellantsDir locates ChamberSim's data/propellants folder.
+func (s *Server) propellantsDir() string { return s.chamberSimDataDir("propellants") }
+
+// projectilesDir locates ChamberSim's data/projectiles folder.
+func (s *Server) projectilesDir() string { return s.chamberSimDataDir("projectiles") }
+
+// calibersDir locates ChamberSim's data/calibers folder.
+func (s *Server) calibersDir() string { return s.chamberSimDataDir("calibers") }
 
 // loadPropellantLibrary reads every propellant record from the library folder.
 func loadPropellantLibrary(dir string) []model.PowderData {
@@ -157,6 +213,82 @@ func loadPropellantLibrary(dir string) []model.PowderData {
 		a := strings.ToLower(out[i].MName + " " + out[i].PName)
 		b := strings.ToLower(out[j].MName + " " + out[j].PName)
 		return a < b
+	})
+	return out
+}
+
+// loadBulletLibrary reads every projectile record from the library folder.
+func loadBulletLibrary(dir string) []BulletRecord {
+	out := []BulletRecord{}
+	if dir == "" {
+		return out
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return out
+	}
+	for _, e := range ents {
+		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".json") {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		var arr []BulletRecord
+		if err := json.Unmarshal(b, &arr); err != nil {
+			var wrapped struct {
+				Projectiles []BulletRecord `json:"projectiles"`
+			}
+			if json.Unmarshal(b, &wrapped) == nil {
+				arr = wrapped.Projectiles
+			}
+		}
+		for i := range arr {
+			if arr[i].Source == "" {
+				arr[i].Source = "ChamberSim library"
+			}
+			out = append(out, arr[i])
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a := strings.ToLower(out[i].MName + " " + out[i].PName)
+		b := strings.ToLower(out[j].MName + " " + out[j].PName)
+		return a < b
+	})
+	return out
+}
+
+// loadCaliberLibrary reads every caliber record from the library folder.
+func loadCaliberLibrary(dir string) []CaliberRecord {
+	out := []CaliberRecord{}
+	if dir == "" {
+		return out
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return out
+	}
+	for _, e := range ents {
+		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".json") {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		var one CaliberRecord
+		if err := json.Unmarshal(b, &one); err == nil && (one.CIPName != "" || one.AltName != "") {
+			out = append(out, one)
+			continue
+		}
+		var arr []CaliberRecord
+		if json.Unmarshal(b, &arr) == nil {
+			out = append(out, arr...)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i].CIPName) < strings.ToLower(out[j].CIPName)
 	})
 	return out
 }

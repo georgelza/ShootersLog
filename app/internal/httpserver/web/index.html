@@ -213,6 +213,31 @@
   </form>
 </dialog>
 
+<dialog id="cartridge-change">
+  <form method="dialog">
+    <h2 id="cartridge-change-title">Caliber differs</h2>
+    <p id="cartridge-change-text" class="hint"></p>
+    <p class="hint">Clearing removes the bullet, powder, brass, primer, lots, COAL/headspace and load file pointer below.</p>
+    <div class="dialog-actions">
+      <button id="cartridge-change-cancel" value="cancel">Cancel</button>
+      <button id="cartridge-change-keep" value="keep" class="primary">Keep load and switch</button>
+      <button id="cartridge-change-clear" value="clear">Clear load and switch</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="load-rifle-conflict">
+  <form method="dialog">
+    <h2 id="load-rifle-title">Load file caliber differs</h2>
+    <p id="load-rifle-text" class="hint"></p>
+    <div class="dialog-actions">
+      <button id="load-rifle-keep" value="keep" class="primary">Keep rifle</button>
+      <button id="load-rifle-switch" value="switch">Switch rifle</button>
+      <button id="load-rifle-unlink" value="unlink">Unlink rifle &amp; import</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="new-entry">
   <form method="dialog">
     <h2>New entry</h2>

@@ -232,6 +232,27 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, PropellantLibrary{Source: dir, Propellants: loadPropellantLibrary(dir)})
 	})
 
+	// the ChamberSim projectile library (data/projectiles/*.json) found from apps.chambersim
+	mux.HandleFunc("/api/projectiles", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := s.projectilesDir()
+		writeJSON(w, BulletLibrary{Source: dir, Projectiles: loadBulletLibrary(dir)})
+	})
+
+	// the ChamberSim caliber library (data/calibers/*.json), used to map cartridge names to their
+	// bullet bore/groove diameters when filtering the projectile list
+	mux.HandleFunc("/api/calibers", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := s.calibersDir()
+		writeJSON(w, CaliberLibrary{Source: dir, Calibers: loadCaliberLibrary(dir)})
+	})
+
 	mux.HandleFunc("/api/entries", func(w http.ResponseWriter, r *http.Request) {
 		list, err := s.Store.Entries()
 		if err != nil {

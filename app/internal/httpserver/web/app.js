@@ -14,6 +14,10 @@ const state = {
   awaitingVisual: null, // steel target id waiting for its visualization picture
   propellants: [],     // ChamberSim's propellant library (data/propellants/*.json), read from disk
   propellantSource: '',
+  projectiles: [],     // ChamberSim's projectile library (data/projectiles/*.json), read from disk
+  projectileSource: '',
+  calibers: [],        // ChamberSim's caliber library (data/calibers/*.json), for bore/groove names
+  caliberSource: '',
   rifles: [],          // the rifle library (rifles.json next to config.json/index.json)
   rifleId: null,       // the rifle selected in the Rifles dialog
   rifleTab: 'rifle',
@@ -128,6 +132,55 @@ function showMessage(title, text) {
     dialog.addEventListener('close', end);
     dialog.showModal();
     el('ask-ok').focus();
+  });
+}
+
+// askCartridgeAction is the three-way choice when a rifle/caliber switch lands on another
+// cartridge: keep the load fields and switch, clear the load and switch, or cancel. Keeping is
+// the default (and focused) so an unrecognised caliber never silently wipes entered data.
+function askCartridgeAction(title, text) {
+  return new Promise((resolve) => {
+    const dialog = el('cartridge-change');
+    el('cartridge-change-title').textContent = title;
+    el('cartridge-change-text').textContent = text || '';
+    const keep = el('cartridge-change-keep');
+    const clear = el('cartridge-change-clear');
+    keep.classList.add('primary');
+    clear.classList.remove('primary');
+    const end = () => {
+      dialog.removeEventListener('close', end);
+      const v = dialog.returnValue;
+      resolve(v === 'clear' || v === 'keep' ? v : 'cancel');
+    };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    dialog.showModal();
+    keep.focus();
+  });
+}
+
+// askLoadRifleConflict asks what to do when a load file's cartridge differs from the linked
+// rifle: keep the rifle (cancel the import), switch to a matching rifle profile, or unlink.
+function askLoadRifleConflict(fileCaliber, rifle, fileGunName, match) {
+  return new Promise((resolve) => {
+    const dialog = el('load-rifle-conflict');
+    const parts = [`The load file is ${fileCaliber}${fileGunName ? ` (${fileGunName})` : ''}, but the linked rifle is ${rifle.name || 'this rifle'}${rifle.caliber ? ` (${rifle.caliber})` : ''}.`];
+    if (match) parts.push(`Choose Switch rifle to link ${match.name || 'the matching rifle'} (${match.caliber}) and import; Unlink rifle keeps the file's values without a rifle link; Keep rifle cancels the import.`);
+    else parts.push(`No rifle profile matches ${fileCaliber}. Unlink rifle imports the file's values without a rifle link; Keep rifle cancels the import.`);
+    el('load-rifle-text').textContent = parts.join(' ');
+    const sw = el('load-rifle-switch');
+    sw.hidden = !match;
+    sw.textContent = match ? `Switch to ${match.name || 'matching rifle'}` : 'Switch rifle';
+    const end = () => {
+      dialog.removeEventListener('close', end);
+      const v = dialog.returnValue;
+      if (v === 'unlink' || (v === 'switch' && match)) resolve(v === 'switch' ? { action: 'switch', rifle: match } : { action: 'unlink' });
+      else resolve({ action: 'keep' });
+    };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    dialog.showModal();
+    el('load-rifle-keep').focus();
   });
 }
 
@@ -253,7 +306,9 @@ async function loadEntry(dir) {
   // the entry list shows which entry is open
   document.querySelectorAll('#entries li').forEach(li => li.classList.toggle('selected', li.dataset.dir === dir));
   resetDirty();
-  if (syncSteelTargets()) { await save(true); resetDirty(); }
+  const steelChanged = syncSteelTargets();
+  const fillChanged = syncAllPowderFill();
+  if (steelChanged || fillChanged) { await save(true); resetDirty(); }
   if (reportTab()) loadReport();
   renderLists(); await loadImage(); fitView(); draw(); renderResults();
   updateSectionTitles();
@@ -321,6 +376,7 @@ let saveQueue = Promise.resolve();
 
 async function save(quiet = false) {
   if (!state.doc) return;
+  syncAllPowderFill();
   setDirty(true);
   const dir = state.dir;
   const body = JSON.stringify(state.doc);
@@ -505,14 +561,14 @@ async function bindWindow() {
   rt.EventsOn('config', async () => {
     // config.json was edited in the platform's editor and the menu asked for it to be read again
     await loadConfig();
-    await loadPropellants();
+    await loadLoadLibraries();
     renderResults();
     draw();
     setHint('configuration reloaded — units, loads and programs');
   });
   rt.EventsOn('open-entry', async (dir) => {
     try {
-      await loadPropellants();
+      await loadLoadLibraries();
       await loadRifles(); // the rifle library lives beside the logbook's config/index files
       await loadEntries(); // the folder opened may be a different logbook entirely
       if (!dir) { state.doc = null; state.dir = ''; renderLists(); setHint('opened a logbook with no entries yet'); return; }
@@ -1134,7 +1190,7 @@ el('btn-prefs-save').onclick = async () => {
     state.cfg = res.config;
     state.quantities = res.quantities;
     if (el('zoom-enable')) el('zoom-enable').checked = !!state.cfg.wheelZoom;
-    await loadPropellants();
+    await loadLoadLibraries();
     applyTheme();
     el('prefs-error').textContent = '';
     el('prefs').close();
@@ -2858,13 +2914,31 @@ function newTarget(place) {
   const t = {
     id: newId('T'),
     label: steel ? `Plate ${(place.targets?.length || 0) + 1}` : `Target ${(place.targets?.length || 0) + 1}`,
-    aim: { x: 0, y: 0 }, gun: { name: '' }, caliber: '', bulletDiameter_mm: 7.82,
+    aim: { x: 0, y: 0 }, gun: { name: '' }, caliber: '', bulletDiameter_mm: 0,
     impacts: [], dataset: ds?.id || '', firstShot: steel ? 1 : nextShot(place),
     panel: { x: 0.62, y: 0.06, scale: 1 },
   };
   place.targets = place.targets || [];
   place.targets.push(t);
   return t;
+}
+
+// askTargetDistance asks for the new page's distance in metres, re-asking after an error instead
+// of silently closing when the text is not a positive number.
+async function askTargetDistance(kind) {
+  let value = '100';
+  for (;;) {
+    const input = await askText('Target distance',
+      kind === 'steel' ? 'Metres from the firing point to the steel plate' : 'Metres from the firing point to the paper',
+      value, 'Create');
+    if (input == null) return null;
+    const raw = String(input).trim();
+    const dist = Number(raw);
+    if (raw !== '' && Number.isFinite(dist) && dist > 0) return dist;
+    await showMessage('Invalid distance',
+      `${raw ? `"${raw}"` : 'A blank value'} is not a positive number. Enter the distance in metres, for example 100.`);
+    value = raw || '100';
+  }
 }
 
 el('btn-add-place').onclick = async () => {
@@ -2874,10 +2948,8 @@ el('btn-add-place').onclick = async () => {
   }
   const kind = await askPageKind();
   if (!kind) return;
-  const dist = parseFloat(await askText('Target distance',
-    kind === 'steel' ? 'Metres from the firing point to the steel plate' : 'Metres from the firing point to the paper',
-    '100', 'Create') || '0');
-  if (!(dist > 0)) return;
+  const dist = await askTargetDistance(kind);
+  if (dist == null) return;
   const place = {
     id: newId('P'),
     label: `${dist} m`, distance_m: dist, kind, photo: '', photoOriginalName: '',
@@ -3020,6 +3092,29 @@ async function chooseLoad(f) {
   const t = currentTarget();
   if (!t) { setHint('pick a target first'); return; }
   try {
+    // If a rifle is linked, check the file's cartridge first so a different cartridge can be
+    // handled before copying the file: keep the rifle (cancel), unlink the rifle, or switch to a
+    // rifle profile matching the file.
+    const linked = t.gun?.id ? rifleBy(t.gun.id) : null;
+    let loadRifleAction = null;
+    let matchedRifle = null;
+    if (linked) {
+      let preview = null;
+      try {
+        preview = await api('/api/load/read', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: f.path }) });
+      } catch { preview = null; }
+      if (preview?.caliber && linked.caliber && caliberKey(preview.caliber) !== caliberKey(linked.caliber)) {
+        matchedRifle = matchingRifleForLoad(preview.caliber, preview.gunName);
+        const choice = await askLoadRifleConflict(canonicalCaliberName(preview.caliber), linked, preview.gunName, matchedRifle);
+        if (choice.action === 'keep') {
+          setHint(`load import cancelled — kept rifle ${linked.name || ''}`);
+          return;
+        }
+        loadRifleAction = choice.action;
+        if (choice.rifle) matchedRifle = choice.rifle;
+      }
+    }
     // the program copies the chosen file into the entry first (loads/<page>/<target>/<file>) and
     // reads the local copy, so the original version stays with the record
     const info = await api('/api/load/import/' + encodeURIComponent(state.dir), { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3059,9 +3154,25 @@ async function chooseLoad(f) {
     if (info.coal_mm != null) t.load.coal_mm = info.coal_mm;
     if (info.bulletMake) t.load.bulletMake = info.bulletMake;
     if (info.bulletModel) t.load.bulletModel = info.bulletModel;
-    if (info.caliber && !t.caliber) t.caliber = info.caliber;
-    if (info.gunName) t.gun = { id: t.gun?.id || '', name: info.gunName };
+    if (info.caliber) t.caliber = canonicalCaliberName(info.caliber);
+    if (loadRifleAction === 'switch' && matchedRifle) {
+      t.gun = { id: matchedRifle.id, name: matchedRifle.name || '' };
+      // barrel length/twist come from the file when it carries them; otherwise the switched rifle
+      if (matchedRifle.barrelLength_mm != null && t.load.barrelLength_mm == null) t.load.barrelLength_mm = matchedRifle.barrelLength_mm;
+      if (matchedRifle.twistRate_mm != null && t.load.twistLength_mm == null) t.load.twistLength_mm = matchedRifle.twistRate_mm;
+    } else if (loadRifleAction === 'unlink') {
+      t.gun = { name: info.gunName || '' };
+    } else if (info.gunName) {
+      t.gun = { id: t.gun?.id || '', name: info.gunName };
+    }
     if (info.bulletDiameter_mm) t.bulletDiameter_mm = info.bulletDiameter_mm;
+    else if (loadRifleAction === 'switch' && matchedRifle && Number(matchedRifle.bulletDiameter_mm) > 0) {
+      t.bulletDiameter_mm = matchedRifle.bulletDiameter_mm;
+    } else if (info.caliber) {
+      const c = caliberForTarget({ caliber: info.caliber });
+      const dia = c ? caliberBulletDiameterMm(c) : 0;
+      if (dia > 0) t.bulletDiameter_mm = dia;
+    }
     await save(true); renderResults(); renderLists();
     el('loads').close();
     setHint(`load imported: ${info.path || f.name}`);
@@ -3667,6 +3778,38 @@ function powderFillData(t, L) {
   };
 }
 
+// syncPowderFillValue keeps the derived powder fill percentage in load.powderFill_percent so an
+// exported logbook.json keeps the value the Load card shows; it is deleted when the calculation
+// cannot be made from the current inputs. Stored rounded to two decimals like the card shows.
+function syncPowderFillValue(t) {
+  const L = t?.load;
+  if (!L) return false;
+  const f = powderFillData(t, L);
+  let pct = null;
+  if (f && !f.missing && !f.missingGeometry && f.pct != null && Number.isFinite(f.pct)) {
+    pct = Math.round(f.pct * 100) / 100;
+  }
+  const prev = L.powderFill_percent;
+  if (pct == null) {
+    if (prev === undefined) return false;
+    delete L.powderFill_percent;
+    return true;
+  }
+  if (typeof prev === 'number' && Math.abs(prev - pct) < 1e-9) return false;
+  L.powderFill_percent = pct;
+  return true;
+}
+
+function syncAllPowderFill() {
+  let changed = false;
+  for (const place of state.doc?.entry?.shotPlaces || []) {
+    for (const t of place.targets || []) {
+      if (syncPowderFillValue(t)) changed = true;
+    }
+  }
+  return changed;
+}
+
 // fillVolumeChoice is the unit the powder fill's free/over amount is shown in: ml or gr (grains of
 // water), defaulting to the case volume's chosen unit; the dropdown's choice is stored on the
 // target as units.fillVolume.
@@ -3807,12 +3950,18 @@ function renderLoad() {
     }
   };
 
-  const text = (label, get, set, onEdit = null) => {
+  const text = (label, get, set, onEdit = null, rerender = false) => {
     const dt = document.createElement('dt'); dt.textContent = label;
     const dd = document.createElement('dd');
     const inp = document.createElement('input'); inp.type = 'text';
     inp.value = get() ?? '';
-    inp.onchange = async () => { set(inp.value || ''); if (onEdit) onEdit(); await save(true); refreshPowderFill(t); };
+    inp.onchange = async () => {
+      set(inp.value || '');
+      if (onEdit) onEdit();
+      await save(true);
+      refreshPowderFill(t);
+      if (rerender) renderLoad();
+    };
     dd.appendChild(inp); dl.append(dt, dd);
     return inp;
   };
@@ -3821,7 +3970,7 @@ function renderLoad() {
   // number fills the row (left edges line up with the text fields) and every unit picker has the
   // same width, at the right. `field` identifies the field for its own unit override.
   migrateTargetUnits(t);
-  const num = (label, quantity, get, set, onEdit = null, field = quantity, hintText = null) => {
+  const num = (label, quantity, get, set, onEdit = null, field = quantity, hintText = null, rerender = false) => {
     const dt = document.createElement('dt');
     const span = document.createElement('span'); span.textContent = label;
     if (hintText) {
@@ -3845,6 +3994,7 @@ function renderLoad() {
       if (onEdit) onEdit();
       await save(true);
       refreshPowderFill(t);
+      if (rerender) renderLoad();
     };
     const sel = document.createElement('select');
     for (const c of quantityById(quantity).choices) {
@@ -3892,14 +4042,50 @@ function renderLoad() {
       if (sel.value === '__manage__') { openRiflesDialog(t.gun?.id || ''); return; }
       const r = rifleBy(sel.value);
       if (!r) { sel.value = t.gun?.id || ''; return; }
+      const oldCaliber = String(t.caliber || '').trim();
+      const newCaliber = String(r.caliber || '').trim();
+      const action = await cartridgeSwitchAction(t, oldCaliber, newCaliber, 'rifle');
+      if (action === 'cancel') { renderLoad(); return; }
+      const clearLoad = action === 'clear';
+      const cartridgeChanged = !!oldCaliber && !!newCaliber
+        && caliberKey(oldCaliber) !== caliberKey(newCaliber);
       t.gun = { id: r.id, name: r.name || '' };
-      if (r.caliber) t.caliber = r.caliber;
-      if (r.bulletDiameter_mm != null) t.bulletDiameter_mm = r.bulletDiameter_mm;
-      t.load = t.load || { source: 'manual' };
+      if (newCaliber) t.caliber = canonicalCaliberName(newCaliber);
+      if (clearLoad) {
+        // the load fields below belong to the old cartridge: start fresh, then copy the new
+        // rifle's own values below
+        t.load = { source: 'manual' };
+      } else {
+        t.load = t.load || { source: 'manual' };
+      }
+      if (clearLoad) {
+        if (r.bulletDiameter_mm != null && Number(r.bulletDiameter_mm) > 0) {
+          t.bulletDiameter_mm = r.bulletDiameter_mm;
+        } else {
+          const c = caliberForTarget({ caliber: r.caliber || t.caliber });
+          const dia = c ? caliberBulletDiameterMm(c) : 0;
+          t.bulletDiameter_mm = dia;
+        }
+      } else {
+        // selecting the rifle fills its bullet diameter (or the cartridge's library diameter)
+        // even when the load fields are preserved as an explicit override
+        if (r.bulletDiameter_mm != null && Number(r.bulletDiameter_mm) > 0) {
+          t.bulletDiameter_mm = r.bulletDiameter_mm;
+        } else {
+          const c = caliberForTarget({ caliber: r.caliber || t.caliber });
+          const dia = c ? caliberBulletDiameterMm(c) : 0;
+          if (dia > 0) t.bulletDiameter_mm = dia;
+        }
+      }
+      // barrel length and twist belong to the rifle, never carry the old rifle's values over
+      delete t.load.barrelLength_mm;
+      delete t.load.twistLength_mm;
       if (r.barrelLength_mm != null) t.load.barrelLength_mm = r.barrelLength_mm;
       if (r.twistRate_mm != null) t.load.twistLength_mm = r.twistRate_mm;
       await save(true); renderResults(); draw();
-      setHint(`${t.label}: rifle ${r.name || ''} copied into the entry`);
+      setHint(cartridgeChanged
+        ? `${t.label}: rifle ${r.name || ''} copied; load fields ${clearLoad ? 'cleared' : 'kept'} (${canonicalCaliberName(oldCaliber)} → ${canonicalCaliberName(newCaliber)})`
+        : `${t.label}: rifle ${r.name || ''} copied into the entry`);
     };
     dd.appendChild(sel); dl.append(dt, dd);
   }
@@ -3914,11 +4100,277 @@ function renderLoad() {
     a.onclick = async (ev) => { ev.preventDefault(); await openRiflesDialog(t.gun?.id || ''); };
     dd.appendChild(a); dl.append(dt, dd);
   }
-  text('caliber', () => t.caliber, (v) => { t.caliber = v; });
-  num('bullet dia', 'diameter', () => t.bulletDiameter_mm, (v) => { t.bulletDiameter_mm = v ?? 0; });
-  text('bullet make', () => L.bulletMake, (v) => { L.bulletMake = v; }, touch);
-  text('bullet model', () => L.bulletModel, (v) => { L.bulletModel = v; }, touch);
-  num('bullet mass', 'mass', () => L.projectileMass_gr, (v) => { L.projectileMass_gr = v; }, touch);
+  // Caliber is a dropdown from ChamberSim's caliber library when an app link is configured;
+  // choosing one fills the bullet diameter (6.5 Creedmoor -> 6.71 mm) and re-filters the bullet
+  // options. Without a link it stays a manual text field.
+  if (hasLoadSourceLink() && (state.calibers || []).length) {
+    const dt = document.createElement('dt'); dt.textContent = 'caliber';
+    const dd = document.createElement('dd');
+    const calSel = document.createElement('select'); calSel.className = 'caliber-select';
+    calSel.title = `ChamberSim caliber library: ${state.caliberSource || 'data/calibers'}`;
+    const ph = document.createElement('option'); ph.value = ''; ph.textContent = '— choose caliber —';
+    calSel.appendChild(ph);
+    const cur = String(t.caliber || '').trim();
+    const curRec = caliberForTarget({ caliber: cur });
+    const curName = curRec ? String(curRec.cipname || cur).trim() : cur;
+    const names = [...new Set((state.calibers || []).map(c => c.cipname).filter(Boolean))]
+      .sort((a, b) => String(a).localeCompare(String(b)));
+    if (curName && !names.includes(curName)) {
+      const o = document.createElement('option'); o.value = curName; o.textContent = curName + ' (current)';
+      o.selected = true; calSel.appendChild(o);
+    }
+    for (const name of names) {
+      const o = document.createElement('option'); o.value = name; o.textContent = name;
+      if (name === curName) o.selected = true;
+      calSel.appendChild(o);
+    }
+    const custom = document.createElement('option'); custom.value = '__custom__'; custom.textContent = 'Custom…';
+    calSel.appendChild(custom);
+    calSel.onchange = async () => {
+      if (calSel.value === '__custom__') {
+        const v = await askText('Caliber', 'Type the cartridge designation', cur, 'Use');
+        if (v && v.trim()) await changeLoadCaliber(t, v.trim());
+        else renderLoad();
+        return;
+      }
+      await changeLoadCaliber(t, calSel.value);
+    };
+    dd.appendChild(calSel); dl.append(dt, dd);
+  } else {
+    // no linked load-data application: caliber is a plain manual field and nothing follows it
+    text('caliber', () => t.caliber, (v) => { t.caliber = v; });
+  }
+  // bullet make/model/mass: dropdowns from ChamberSim's data/projectiles library when an app link
+  // is configured in config.json and the library is locatable; without one (or without the
+  // library) they are plain manual entries.
+  if (!hasLoadSourceLink() || !bulletLibrary().length) {
+    text('bullet make', () => L.bulletMake, (v) => { L.bulletMake = v; }, touch);
+    num('bullet diameter', 'diameter',
+      () => Number(t.bulletDiameter_mm) > 0 ? t.bulletDiameter_mm : null,
+      (v) => { t.bulletDiameter_mm = Number(v) > 0 ? v : 0; });
+    text('bullet model', () => L.bulletModel, (v) => { L.bulletModel = v; }, touch);
+    num('bullet mass', 'mass', () => L.projectileMass_gr, (v) => {
+      if (v == null || !(Number(v) > 0)) delete L.projectileMass_gr;
+      else L.projectileMass_gr = v;
+    }, touch);
+  } else {
+    const bMake = String(L.bulletMake || '');
+    const bModel = String(L.bulletModel || '');
+    const bMass = L.projectileMass_gr != null && Number.isFinite(Number(L.projectileMass_gr)) && Number(L.projectileMass_gr) > 0
+      ? Number(L.projectileMass_gr) : 0;
+    const diameters = bulletDiameterCandidates(t);
+    const bulletTitle = `ChamberSim projectile library: ${state.projectileSource || 'data/projectiles'}`;
+    const mu = unitForTarget(t, 'mass');
+    const massLabel = (gr) => `${trim(gr * mu.factor + (mu.offset || 0), mu.decimals)} ${mu.id}`;
+    const addRow = (label, ...controls) => {
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd');
+      for (const c of controls) dd.appendChild(c);
+      dl.append(dt, dd);
+    };
+    // applyBulletRecord copies the chosen library bullet into the load and the target's bullet
+    // geometry; values the record does not carry are cleared so a previous bullet's numbers do
+    // not linger beside the new one.
+    const applyBulletRecord = (rec) => {
+      if (!rec) return;
+      L.bulletMake = rec.mname || L.bulletMake;
+      L.bulletModel = rec.pname || L.bulletModel;
+      if (rec.gmass != null && Number(rec.gmass) > 0) L.projectileMass_gr = Number(rec.gmass);
+      else delete L.projectileMass_gr;
+      if (rec.glen != null && Number(rec.glen) > 0) L.bulletLength_mm = Number(rec.glen);
+      else delete L.bulletLength_mm;
+      if (rec.g1bc != null && Number(rec.g1bc) > 0) L.g1BC = Number(rec.g1bc);
+      else delete L.g1BC;
+      if (rec.g7bc != null && Number(rec.g7bc) > 0) L.g7BC = Number(rec.g7bc);
+      else delete L.g7BC;
+      if (rec.gdia != null && Number(rec.gdia) > 0) t.bulletDiameter_mm = Number(rec.gdia);
+      if (rec.gtailh != null && Number(rec.gtailh) > 0) L.bulletTail_mm = Number(rec.gtailh);
+      else delete L.bulletTail_mm;
+      if (rec.gtaildiaA != null && Number(rec.gtaildiaA) > 0) L.bulletTailDiaA_mm = Number(rec.gtaildiaA);
+      else delete L.bulletTailDiaA_mm;
+      if (rec.gtaildiaB != null && Number(rec.gtaildiaB) > 0) L.bulletTailDiaB_mm = Number(rec.gtaildiaB);
+      else delete L.bulletTailDiaB_mm;
+      if (rec.gtailtype != null) L.bulletTailType = Number(rec.gtailtype);
+      else delete L.bulletTailType;
+      if (rec.gmaterial) L.bulletMaterial = rec.gmaterial;
+      else delete L.bulletMaterial;
+    };
+
+    // bullet make: manufacturers in the projectile library; a current off-library value stays
+    // selectable and Custom… still allows free text.
+    const makeSel = document.createElement('select'); makeSel.className = 'bullet-select';
+    makeSel.title = bulletTitle;
+    const mkPlaceholder = document.createElement('option'); mkPlaceholder.value = ''; mkPlaceholder.textContent = '— choose make —';
+    makeSel.appendChild(mkPlaceholder);
+    const makes = bulletLibraryMakes();
+    if (bMake && !makes.includes(bMake)) {
+      const o = document.createElement('option'); o.value = bMake; o.textContent = bMake + ' (current)';
+      o.selected = true;
+      makeSel.appendChild(o);
+    }
+    for (const mk of makes) {
+      const o = document.createElement('option'); o.value = mk; o.textContent = mk;
+      if (mk === bMake) o.selected = true;
+      makeSel.appendChild(o);
+    }
+    const mkCustom = document.createElement('option'); mkCustom.value = '__custom__'; mkCustom.textContent = 'Custom…';
+    makeSel.appendChild(mkCustom);
+    makeSel.onchange = async () => {
+      if (makeSel.value === '__custom__') {
+        const v = await askText('Bullet make', 'Type the bullet manufacturer', bMake, 'Use');
+        if (v && v.trim()) {
+          const next = v.trim();
+          if (next.toLowerCase() !== bMake.toLowerCase()) { L.bulletModel = ''; delete L.projectileMass_gr; }
+          L.bulletMake = next;
+          touch(); await save(true); renderLoad();
+        } else renderLoad();
+        return;
+      }
+      const next = makeSel.value;
+      if (next.toLowerCase() !== bMake.toLowerCase()) { L.bulletModel = ''; delete L.projectileMass_gr; }
+      L.bulletMake = next;
+      touch(); await save(true); renderLoad();
+    };
+    addRow('bullet make', makeSel);
+    num('bullet diameter', 'diameter',
+      () => Number(t.bulletDiameter_mm) > 0 ? t.bulletDiameter_mm : null,
+      (v) => { t.bulletDiameter_mm = Number(v) > 0 ? v : 0; }, null, 'diameter', null, true);
+
+    // bullet model: product names for the chosen manufacturer, filtered to the selected bullet
+    // diameter (and its cartridge groove diameter when the typed value is the bore diameter);
+    // each option shows the bullet's calibre designation and weight in the target's mass unit
+    const models = bMake ? bulletLibraryModels(bMake, diameters) : [];
+    const modelLabel = (md) => {
+      const records = bMake ? bulletLibraryForMake(bMake, diameters)
+        .filter(p => String(p.pname || '').toLowerCase() === String(md || '').toLowerCase()) : [];
+      const calibers = [...new Set(records.map(p => String(p.caliber || '').trim()).filter(Boolean))];
+      const weights = bMake ? bulletLibraryMasses(bMake, md, diameters) : [];
+      const bits = [md];
+      if (calibers.length) bits.push(calibers.join(' / '));
+      if (weights.length) bits.push(weights.map(massLabel).join(' / '));
+      return bits.join(' · ');
+    };
+    const modelSel = document.createElement('select'); modelSel.className = 'bullet-select';
+    const du = unitForTarget(t, 'diameter');
+    const diaText = (mm) => `${trim(mm * du.factor + (du.offset || 0), du.decimals)} ${du.id}`;
+    modelSel.title = bulletTitle + (diameters.length
+      ? ` · filtered by bullet diameter ${diameters.map(diaText).join(' → ')}` : '');
+    const mdPlaceholder = document.createElement('option'); mdPlaceholder.value = '';
+    mdPlaceholder.textContent = !bMake ? '— choose make first —'
+      : (models.length ? '— choose model —' : '— none for this diameter —');
+    modelSel.appendChild(mdPlaceholder);
+    if (bModel && !models.includes(bModel)) {
+      const o = document.createElement('option'); o.value = bModel;
+      const currentBits = [bModel];
+      if (t.caliber) currentBits.push(String(t.caliber).trim());
+      if (bMass > 0) currentBits.push(massLabel(bMass));
+      o.textContent = `${currentBits.join(' · ')} (current)`;
+      o.selected = true;
+      modelSel.appendChild(o);
+    }
+    for (const md of models) {
+      const o = document.createElement('option'); o.value = md; o.textContent = modelLabel(md);
+      if (md === bModel) o.selected = true;
+      modelSel.appendChild(o);
+    }
+    const mdCustom = document.createElement('option'); mdCustom.value = '__custom__'; mdCustom.textContent = 'Custom…';
+    modelSel.appendChild(mdCustom);
+    modelSel.disabled = !bMake && !models.length;
+    modelSel.onchange = async () => {
+      if (modelSel.value === '__custom__') {
+        const v = await askText('Bullet model', 'Type the bullet model', bModel, 'Use');
+        if (v && v.trim()) {
+          const next = v.trim();
+          if (next.toLowerCase() !== bModel.toLowerCase()) delete L.projectileMass_gr;
+          L.bulletModel = next;
+          touch(); await save(true); renderLoad();
+        } else renderLoad();
+        return;
+      }
+      const next = modelSel.value;
+      if (!next) { L.bulletModel = ''; delete L.projectileMass_gr; touch(); await save(true); renderLoad(); return; }
+      const rec = bulletLibraryRecord(bMake, next, null, diameters);
+      if (rec) {
+        applyBulletRecord(rec);
+        touch(); await save(true); renderLoad();
+        setHint(`${rec.mname || bMake} ${rec.pname || next} imported from the ChamberSim projectile library`);
+      } else {
+        // several record weights share this name (or it is an off-library name): let the mass
+        // picker choose the weight before the record is applied
+        L.bulletModel = next;
+        delete L.projectileMass_gr;
+        touch(); await save(true); renderLoad();
+      }
+    };
+    addRow('bullet model', modelSel);
+
+    // bullet mass: weights the library has for this make/model, shown in the target's mass unit
+    const masses = bMake && bModel ? bulletLibraryMasses(bMake, bModel, diameters) : [];
+    const massSel = document.createElement('select'); massSel.className = 'bullet-select';
+    massSel.title = bulletTitle;
+    const msPlaceholder = document.createElement('option'); msPlaceholder.value = '';
+    msPlaceholder.textContent = !bModel ? '— choose model first —' : (masses.length ? '— no mass —' : 'choose Custom…');
+    massSel.appendChild(msPlaceholder);
+    let matchedMass = false;
+    for (const mass of masses) {
+      const o = document.createElement('option'); o.value = String(mass); o.textContent = massLabel(mass);
+      if (bMass > 0 && Math.abs(mass - bMass) < 0.05) { o.selected = true; matchedMass = true; }
+      massSel.appendChild(o);
+    }
+    if (bMass > 0 && !matchedMass) {
+      const o = document.createElement('option'); o.value = String(bMass); o.textContent = massLabel(bMass) + ' (current)';
+      o.selected = true;
+      massSel.appendChild(o);
+    }
+    const msCustom = document.createElement('option'); msCustom.value = '__custom__'; msCustom.textContent = 'Custom…';
+    massSel.appendChild(msCustom);
+    massSel.disabled = !bModel && !masses.length;
+    massSel.onchange = async () => {
+      if (massSel.value === '__custom__') {
+        const u = unitForTarget(t, 'mass');
+        const cur = bMass > 0 ? trim(bMass * u.factor + (u.offset || 0), u.decimals) : '';
+        const v = await askText('Bullet mass', `Type the bullet mass in ${u.id} (0 or blank clears it)`, cur, 'Use');
+        const raw = v == null ? '' : String(v).trim();
+        const n = raw === '' ? 0 : parseFloat(raw);
+        if (raw === '' || (Number.isFinite(n) && n === 0)) {
+          delete L.projectileMass_gr;
+          touch(); await save(true);
+        } else if (Number.isFinite(n) && n > 0) {
+          L.projectileMass_gr = (n - (u.offset || 0)) / u.factor;
+          touch(); await save(true);
+        }
+        renderLoad();
+        return;
+      }
+      if (massSel.value === '') {
+        delete L.projectileMass_gr;
+        touch(); await save(true); renderLoad();
+        return;
+      }
+      const mass = parseFloat(massSel.value);
+      if (!(mass > 0)) { renderLoad(); return; }
+      const rec = bulletLibraryRecord(bMake, bModel, mass, diameters);
+      if (rec) applyBulletRecord(rec); else L.projectileMass_gr = mass;
+      touch(); await save(true); renderLoad();
+      if (rec) setHint(`${rec.mname || bMake} ${rec.pname || bModel}: ${massLabel(Number(rec.gmass))} imported from the ChamberSim projectile library`);
+    };
+    const unitSel = document.createElement('select');
+    unitSel.title = 'Show and enter bullet mass in grains (gr) or grams (g) for this target';
+    for (const c of quantityById('mass').choices) {
+      const o = document.createElement('option'); o.value = c.id; o.textContent = c.id;
+      if (c.id === mu.id) o.selected = true;
+      unitSel.appendChild(o);
+    }
+    unitSel.onchange = async () => {
+      t.units = t.units || {};
+      const isDefault = unitSel.value === unitOf('mass').id;
+      if (isDefault) delete t.units.mass; else t.units.mass = unitSel.value;
+      if (!Object.keys(t.units).length) delete t.units;
+      await save(true);
+      renderLoad();
+    };
+    addRow('bullet mass', massSel, unitSel);
+  }
   // ballistic coefficients: two blocks, G1 on the left and G7 on the right of a slash
   {
     const dt = document.createElement('dt');
@@ -3953,10 +4405,11 @@ function renderLoad() {
   }
   num('bullet length', 'length', () => L.bulletLength_mm, (v) => { L.bulletLength_mm = v ?? undefined; }, touch, 'bulletLength');
   text('bullet lot', () => L.bulletLot, (v) => { L.bulletLot = v; }, touch);
-  // powder make/model: dropdowns from ChamberSim's data/propellants library when it is locatable
-  // (selected record is snapshotted into load.powder); otherwise the original text fields. A
-  // current value not in the library stays selectable, and Custom… still allows free text.
-  if (!powderLibrary().length) {
+  // powder make/model: dropdowns from ChamberSim's data/propellants library when an app link is
+  // configured in config.json and the library is locatable (selected record is snapshotted into
+  // load.powder); otherwise the original text fields. A current value not in the library stays
+  // selectable, and Custom… still allows free text.
+  if (!hasLoadSourceLink() || !powderLibrary().length) {
     text('powder make', () => powderParts(L).make, (v) => {
       const cur = powderParts(L);
       L.powderMake = v; L.powderModel = cur.model; delete L.propellant; delete L.powder;
@@ -3975,8 +4428,9 @@ function renderLoad() {
     makeSel.appendChild(mkPlaceholder);
     const makes = powderLibraryMakes();
     if (parts.make && !makes.includes(parts.make)) {
-      const o = document.createElement('option'); o.value = parts.make; o.textContent = parts.make + ' (current)'; makeSel.appendChild(o);
-      makes.unshift(parts.make);
+      const o = document.createElement('option'); o.value = parts.make; o.textContent = parts.make + ' (current)';
+      o.selected = true;
+      makeSel.appendChild(o);
     }
     for (const mk of makes) {
       const o = document.createElement('option'); o.value = mk; o.textContent = mk;
@@ -4001,8 +4455,9 @@ function renderLoad() {
     modelSel.appendChild(mdPlaceholder);
     const models = parts.make ? powderLibraryModels(parts.make) : [];
     if (parts.model && !models.includes(parts.model)) {
-      const o = document.createElement('option'); o.value = parts.model; o.textContent = parts.model + ' (current)'; modelSel.appendChild(o);
-      models.unshift(parts.model);
+      const o = document.createElement('option'); o.value = parts.model; o.textContent = parts.model + ' (current)';
+      o.selected = true;
+      modelSel.appendChild(o);
     }
     for (const md of models) {
       const o = document.createElement('option'); o.value = md; o.textContent = md;
@@ -4452,6 +4907,37 @@ async function loadPropellants() {
   } catch { state.propellants = []; state.propellantSource = ''; }
 }
 
+// loadProjectiles reads ChamberSim's data/projectiles library (located from apps.chambersim on
+// disk). No library just leaves the bullet fields as manual entries.
+async function loadProjectiles() {
+  try {
+    const res = await api('/api/projectiles');
+    state.projectiles = Array.isArray(res.projectiles) ? res.projectiles : [];
+    state.projectileSource = res.source || '';
+  } catch { state.projectiles = []; state.projectileSource = ''; }
+}
+
+// loadCalibers reads ChamberSim's data/calibers library so a cartridge name (6.5 Creedmoor) can
+// be related to its bullet groove diameter (6.71 mm) when its bore diameter (6.5 mm) is typed.
+async function loadCalibers() {
+  try {
+    const res = await api('/api/calibers');
+    state.calibers = Array.isArray(res.calibers) ? res.calibers : [];
+    state.caliberSource = res.source || '';
+  } catch { state.calibers = []; state.caliberSource = ''; }
+}
+
+async function loadLoadLibraries() {
+  await Promise.all([loadPropellants(), loadProjectiles(), loadCalibers()]);
+}
+
+// External load-data dropdowns are only offered when an application link is configured
+// (ChamberSim, GRT or QuickLoad in Preferences). Without one, the fields stay manual entries.
+function hasLoadSourceLink() {
+  const apps = state.cfg?.apps || {};
+  return [apps.chambersim, apps.grt, apps.quickload].some((v) => String(v || '').trim() !== '');
+}
+
 const powderLibrary = () => state.propellants || [];
 const powderLibraryMakes = () => [...new Set(powderLibrary().map(p => p.mname).filter(Boolean))]
   .sort((a, b) => String(a).localeCompare(String(b)));
@@ -4461,6 +4947,200 @@ const powderLibraryModels = (make) => [...new Set(powderLibrary()
 function powderLibraryRecord(make, model) {
   const m = String(make || '').toLowerCase(), n = String(model || '').toLowerCase();
   return powderLibrary().find(p => String(p.mname || '').toLowerCase() === m && String(p.pname || '').toLowerCase() === n) || null;
+}
+
+const bulletLibrary = () => state.projectiles || [];
+// The catalog's gdia is a bullet groove diameter (6.71 mm for .264), while the target's bullet
+// diameter may be the cartridge's bore diameter as printed (6.5 mm for 6.5 Creedmoor). Resolve
+// that through ChamberSim's caliber library so the same bullet family still matches.
+const BULLET_DIAMETER_TOL = 0.013;
+const normalizeCaliberName = (s) => String(s || '').toLowerCase().replace(/[\s.\-_/]+/g, '');
+// abbreviations/typos the ChamberSim caliber names do not carry as altname
+const CALIBER_ALIASES = {
+  '65cm': '65creedmoor', '65creedmore': '65creedmoor', '65creedmoore': '65creedmoor',
+  '6cm': '6mmcreedmoor', '6mmcm': '6mmcreedmoor',
+  '6mmcreedmore': '6mmcreedmoor', '6mmcreedmoore': '6mmcreedmoor',
+};
+function caliberForTarget(t) {
+  let want = normalizeCaliberName(t?.caliber);
+  if (!want) return null;
+  want = CALIBER_ALIASES[want] || want;
+  for (const c of state.calibers || []) {
+    const names = [c.cipname, ...String(c.altname || '').split(/[,;]/)].map(normalizeCaliberName).filter(Boolean);
+    if (names.includes(want)) return c;
+  }
+  return null;
+}
+// caliberKey compares two cartridge designations: resolve through the caliber library / aliases
+// first so "6.5 CM" and "6.5 Creedmoor" compare equal.
+function caliberKey(name) {
+  const c = caliberForTarget({ caliber: name });
+  if (c) return normalizeCaliberName(c.cipname);
+  const n = normalizeCaliberName(name);
+  return CALIBER_ALIASES[n] || n;
+}
+// targetLoadHasValues says whether a target's load carries anything entered or imported beyond
+// the rifle's own barrel/twist and the source tag (used to decide whether a rifle change with a
+// different caliber has load fields to clear).
+function targetLoadHasValues(t) {
+  const L = t?.load;
+  if (!L) return false;
+  const rifleOnly = new Set(['source', 'barrelLength_mm', 'twistLength_mm']);
+  return Object.entries(L).some(([k, v]) => {
+    if (rifleOnly.has(k)) return false;
+    if (v == null || v === '' || v === false) return false;
+    if (typeof v === 'number' && v === 0) return false;
+    if (Array.isArray(v)) return v.length > 0;
+    if (typeof v === 'object') return Object.keys(v).length > 0;
+    return true;
+  });
+}
+function canonicalCaliberName(name) {
+  const raw = String(name || '').trim();
+  const c = caliberForTarget({ caliber: raw });
+  return c ? String(c.cipname || raw).trim() : raw;
+}
+// cartridgeSwitchAction decides what changing a target's cartridge (by rifle or by caliber)
+// means for the existing load fields: "same" keeps them without question; "clear" says there is
+// nothing to lose (or the caller should reset); an actual different cartridge with load data
+// asks the three-way Keep/Clear/Cancel question, defaulting to keeping for custom/unrecognised
+// calibers so nothing is wiped silently.
+async function cartridgeSwitchAction(t, oldName, newName, kind) {
+  const oldTrim = String(oldName || '').trim();
+  const newTrim = String(newName || '').trim();
+  if (!oldTrim || !newTrim) return 'keep';
+  const oldKey = caliberKey(oldTrim), newKey = caliberKey(newTrim);
+  if (oldKey && newKey && oldKey === newKey) return 'same';
+  if (!targetLoadHasValues(t)) return 'clear';
+  const oldRec = caliberForTarget({ caliber: oldTrim });
+  const newRec = caliberForTarget({ caliber: newTrim });
+  const oldLabel = oldRec ? String(oldRec.cipname || oldTrim) : oldTrim;
+  const newLabel = newRec ? String(newRec.cipname || newTrim) : newTrim;
+  const bothKnown = !!(oldRec && newRec);
+  const which = kind === 'rifle' ? 'selected rifle' : 'selected caliber';
+  let title, text;
+  if (bothKnown) {
+    title = kind === 'rifle' ? 'Rifle caliber differs' : 'Caliber differs';
+    const diaOld = caliberBulletDiameterMm(oldRec), diaNew = caliberBulletDiameterMm(newRec);
+    const shareNote = diaOld > 0 && diaNew > 0 && Math.abs(diaOld - diaNew) <= 0.05
+      ? ' These cartridges only share a bullet diameter; their cases, volumes and charges are different.'
+      : ' Their cases, volumes and charges are different.';
+    text = `This target's load is for ${oldLabel}; the ${which} is ${newLabel}.${shareNote}`;
+  } else {
+    title = 'Caliber not recognised';
+    text = `This target's caliber "${oldLabel}" is custom or not in ChamberSim's caliber library; the ${which} is ${newLabel}. Keeping the load fields is the safe default.`;
+  }
+  return askCartridgeAction(title, text);
+}
+// matchingRifleForLoad finds the rifle profile matching a load file's cartridge (preferring the
+// file's gun name when several profiles share a caliber).
+function matchingRifleForLoad(caliber, gunName) {
+  const key = caliberKey(caliber);
+  if (!key) return null;
+  const matches = (state.rifles || []).filter(r => r.caliber && caliberKey(r.caliber) === key)
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  if (!matches.length) return null;
+  const want = String(gunName || '').trim().toLowerCase();
+  if (want) {
+    const byName = matches.find(r => String(r.name || '').trim().toLowerCase() === want);
+    if (byName) return byName;
+  }
+  return matches.length === 1 ? matches[0] : null;
+}
+// changeLoadCaliber applies a Load-card caliber selection: canonicalizes the name, unlinks a
+// rifle of another cartridge, clears or keeps the load fields per the chosen action, and fills
+// the bullet diameter from the caliber library when the cartridge is known.
+async function changeLoadCaliber(t, newName) {
+  const oldName = String(t.caliber || '').trim();
+  const newTrim = String(newName || '').trim();
+  const action = await cartridgeSwitchAction(t, oldName, newTrim, 'caliber');
+  if (action === 'cancel') { renderLoad(); return; }
+  const rec = caliberForTarget({ caliber: newTrim });
+  const stored = rec ? String(rec.cipname || newTrim).trim() : newTrim;
+  const linked = t.gun?.id ? rifleBy(t.gun.id) : null;
+  if (linked && stored && linked.caliber && caliberKey(linked.caliber) !== caliberKey(stored)) {
+    t.gun = { name: linked.name || '' };
+    if (t.load) { delete t.load.barrelLength_mm; delete t.load.twistLength_mm; }
+  }
+  t.caliber = stored;
+  if (action === 'clear') {
+    t.load = { source: 'manual' };
+    if (rec) {
+      const dia = caliberBulletDiameterMm(rec);
+      t.bulletDiameter_mm = dia > 0 ? dia : 0;
+    }
+  } else if (rec) {
+    // choosing a library caliber always fills the bullet diameter from the cartridge
+    const dia = caliberBulletDiameterMm(rec);
+    if (dia > 0) t.bulletDiameter_mm = dia;
+  }
+  await save(true);
+  renderResults(); draw();
+  setHint(`${t.label}: caliber ${stored || 'cleared'}`);
+}
+// caliberBulletDiameterMm is the bullet diameter for a cartridge: its groove diameter c_Z, or
+// the CIP bullet diameter G1 for records without c_Z (e.g. 6 mm Creedmoor = 6.17 mm).
+function caliberBulletDiameterMm(c) {
+  const z = Number(c?.c_Z);
+  if (z > 0) return z;
+  const g1 = Number(c?.G1);
+  return g1 > 0 ? g1 : 0;
+}
+// bulletDiameterCandidates lists the catalog diameters to match. The target's own bullet diameter
+// drives first; a bore value is completed with the cartridge's groove diameter. When the target
+// has no diameter yet, the selected rifle's stored diameter drives it, else the target caliber's
+// library diameter. With none of those, the list is empty and every model of the make is offered.
+function bulletDiameterCandidates(t) {
+  const out = [];
+  const add = (v) => {
+    const n = Number(v);
+    if (n > 0 && Number.isFinite(n) && !out.some(x => Math.abs(x - n) <= BULLET_DIAMETER_TOL)) out.push(n);
+  };
+  const d = Number(t?.bulletDiameter_mm);
+  const c = caliberForTarget(t);
+  const groove = c ? caliberBulletDiameterMm(c) : 0;
+  const rifle = t?.gun?.id ? rifleBy(t.gun.id) : null;
+  const rifleDia = Number(rifle?.bulletDiameter_mm);
+  if (d > 0) {
+    add(d);
+    if (c && groove > 0) {
+      const bore = Number(c.c_F);
+      if (bore > 0 && Math.abs(bore - d) <= BULLET_DIAMETER_TOL) add(groove);
+    }
+  } else if (rifleDia > 0) {
+    add(rifleDia);
+  } else if (groove > 0) {
+    add(groove);
+  }
+  return out;
+}
+function bulletMatchesDiameter(p, diameters) {
+  const list = (Array.isArray(diameters) ? diameters : [diameters])
+    .map(Number).filter((v) => Number.isFinite(v) && v > 0);
+  if (!list.length) return true;
+  const g = Number(p?.gdia);
+  return g > 0 && list.some(d => Math.abs(g - d) <= BULLET_DIAMETER_TOL);
+}
+const bulletLibraryForMake = (make, diameters = []) => {
+  const m = String(make || '').toLowerCase();
+  if (!m) return [];
+  return bulletLibrary().filter(p => String(p.mname || '').toLowerCase() === m
+    && bulletMatchesDiameter(p, diameters));
+};
+const bulletLibraryMakes = () => [...new Set(bulletLibrary().map(p => p.mname).filter(Boolean))]
+  .sort((a, b) => String(a).localeCompare(String(b)));
+const bulletLibraryModels = (make, diameters = []) => [...new Set(bulletLibraryForMake(make, diameters)
+  .map(p => p.pname).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
+const bulletLibraryMasses = (make, model, diameters = []) => [...new Set(bulletLibraryForMake(make, diameters)
+  .filter(p => String(p.pname || '').toLowerCase() === String(model || '').toLowerCase())
+  .map(p => Number(p.gmass)).filter((v) => v > 0))].sort((a, b) => a - b);
+function bulletLibraryRecord(make, model, mass = null, diameters = []) {
+  const n = String(model || '').toLowerCase();
+  const matches = bulletLibraryForMake(make, diameters)
+    .filter(p => String(p.pname || '').toLowerCase() === n);
+  if (mass == null) return matches.length === 1 ? matches[0] : null;
+  const want = Number(mass);
+  return matches.find((p) => Math.abs(Number(p.gmass) - want) < 0.05) || null;
 }
 
 // configUnit is the unit Preferences sets as the default for a quantity (the rifle library is not
@@ -4772,6 +5452,7 @@ function renderRifleForm() {
     const wrap = document.createElement('div'); wrap.className = 'rifle-measure';
     const u = rifleUnit(r, quantity, key);
     const inp = document.createElement('input'); inp.type = 'number'; inp.step = step;
+    if (key === 'bulletDiameter_mm') inp.id = 'rifle-bullet-diameter';
     const base = r[key];
     inp.value = base == null ? '' : trim(base * u.factor + (u.offset || 0), u.decimals);
     inp.oninput = () => {
@@ -4837,7 +5518,59 @@ function renderRifleForm() {
   text(rifle, 'name', 'name', 'e.g. Emirates 300 PRC');
   text(rifle, 'make', 'make');
   text(rifle, 'model', 'model');
-  text(rifle, 'caliber', 'caliber', 'e.g. 300 PRC');
+  if (hasLoadSourceLink() && (state.calibers || []).length) {
+    // caliber is a dropdown from ChamberSim's caliber library when an app link is configured;
+    // picking one also fills the rifle's bullet diameter when the library knows it
+    const l = document.createElement('label'); l.className = 'unit-row';
+    const s = document.createElement('span'); s.textContent = 'caliber';
+    const calSel = document.createElement('select');
+    const ph = document.createElement('option'); ph.value = ''; ph.textContent = '— choose caliber —';
+    calSel.appendChild(ph);
+    const cur = String(r.caliber || '').trim();
+    const names = [...new Set((state.calibers || []).map(c => c.cipname).filter(Boolean))]
+      .sort((a, b) => String(a).localeCompare(String(b)));
+    const lower = cur.toLowerCase();
+    if (cur && !names.some(n => n.toLowerCase() === lower)) {
+      const o = document.createElement('option'); o.value = cur; o.textContent = cur + ' (current)';
+      o.selected = true; calSel.appendChild(o);
+    }
+    for (const name of names) {
+      const o = document.createElement('option'); o.value = name; o.textContent = name;
+      if (name.toLowerCase() === lower) o.selected = true;
+      calSel.appendChild(o);
+    }
+    const custom = document.createElement('option'); custom.value = '__custom__'; custom.textContent = 'Custom…';
+    calSel.appendChild(custom);
+    const updateRifleDiameter = () => {
+      const inp = el('rifle-bullet-diameter');
+      if (!inp) return;
+      const u = rifleUnit(r, 'diameter', 'bulletDiameter_mm');
+      inp.value = r.bulletDiameter_mm == null ? '' : trim(r.bulletDiameter_mm * u.factor + (u.offset || 0), u.decimals);
+    };
+    // update the bullet diameter field in place: rebuilding the whole form while the native
+    // select was still open left the dialog controls stretched to the right in WebKit
+    const setCaliber = (name, rerender = false) => {
+      const trimmed = String(name || '').trim();
+      const c = caliberForTarget({ caliber: trimmed });
+      r.caliber = c ? String(c.cipname || trimmed).trim() : trimmed;
+      const dia = c ? caliberBulletDiameterMm(c) : 0;
+      if (dia > 0) r.bulletDiameter_mm = dia;
+      mark();
+      if (rerender) renderRifleForm(); else updateRifleDiameter();
+    };
+    calSel.onchange = async () => {
+      if (calSel.value === '__custom__') {
+        const v = await askText('Rifle caliber', 'Type the cartridge designation', cur, 'Use');
+        if (v && v.trim()) setCaliber(v.trim(), true); else renderRifleForm();
+        return;
+      }
+      if (!calSel.value) { r.caliber = ''; mark(); return; }
+      setCaliber(calSel.value);
+    };
+    l.append(s, calSel); rifle.appendChild(l);
+  } else {
+    text(rifle, 'caliber', 'caliber', 'e.g. 300 PRC');
+  }
   num(rifle, 'bullet diameter', 'bulletDiameter_mm', 'diameter');
   {
     // zero range: a number and a m/yd picker (stored in metres, remembered in the chosen unit)
@@ -5556,7 +6289,7 @@ document.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggl
 
 (async () => {
   await loadConfig();
-  await loadPropellants();
+  await loadLoadLibraries();
   await loadRifles();
   await loadEntries();
   if (!state.dir) { renderLists(); renderResults(); draw(); }

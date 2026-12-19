@@ -4024,8 +4024,19 @@ function renderLoad() {
   // the rifle picker: choosing a profile copies its basics into this entry (the user can still
   // edit caliber / bullet diameter below, and the entry keeps its own copied values)
   {
-    const dt = document.createElement('dt'); dt.textContent = 'rifle';
-    const dd = document.createElement('dd');
+    const linked = t.gun?.id ? rifleBy(t.gun.id) : null;
+    const dt = document.createElement('dt');
+    if (linked) {
+      // the rifle label itself opens the linked rifle profile in the Rifles dialog
+      const a = document.createElement('a'); a.className = 'gun-link'; a.href = '#';
+      a.textContent = 'rifle';
+      a.title = `Open ${linked.name || 'this rifle'} in the Rifles dialog`;
+      a.onclick = async (ev) => { ev.preventDefault(); await openRiflesDialog(linked.id); };
+      dt.appendChild(a);
+    } else {
+      dt.textContent = 'rifle';
+    }
+    const dd = document.createElement('dd'); dd.className = 'rifle-row';
     const sel = document.createElement('select'); sel.className = 'rifle-select';
     const none = document.createElement('option'); none.value = ''; none.textContent = '— choose rifle —';
     sel.appendChild(none);
@@ -4087,18 +4098,31 @@ function renderLoad() {
         ? `${t.label}: rifle ${r.name || ''} copied; load fields ${clearLoad ? 'cleared' : 'kept'} (${canonicalCaliberName(oldCaliber)} → ${canonicalCaliberName(newCaliber)})`
         : `${t.label}: rifle ${r.name || ''} copied into the entry`);
     };
-    dd.appendChild(sel); dl.append(dt, dd);
+    dd.appendChild(sel);
+    if (linked) {
+      const open = document.createElement('button'); open.type = 'button'; open.className = 'rifle-open';
+      open.textContent = '↗'; open.title = `Open ${linked.name || 'this rifle'} in the Rifles dialog`;
+      open.setAttribute('aria-label', 'Open linked rifle profile');
+      open.onclick = async () => { await openRiflesDialog(linked.id); };
+      const unlink = document.createElement('button'); unlink.type = 'button'; unlink.className = 'rifle-unlink';
+      unlink.textContent = '×';
+      unlink.title = 'Remove the rifle link (the copied caliber, diameter and load stay in this target)';
+      unlink.setAttribute('aria-label', 'Unlink this rifle');
+      unlink.onclick = async () => {
+        t.gun = { name: linked.name || '' };
+        await save(true); renderResults(); draw();
+        setHint(`${t.label}: ${linked.name || 'rifle'} unlinked — values kept`);
+      };
+      dd.append(open, unlink);
+    }
+    dl.append(dt, dd);
   }
-  // the gun name is a link to the rifle profile (the entry keeps its copied values if it changes)
-  {
+  // an unlinked gun name (e.g. from a load file) stays as plain text; a linked rifle is already
+  // shown in the rifle row above, so there is no separate gun row for it
+  if (!t.gun?.id && t.gun?.name) {
     const dt = document.createElement('dt'); dt.textContent = 'gun';
-    const dd = document.createElement('dd'); dd.className = 'gun-row';
-    const a = document.createElement('a'); a.className = 'gun-link'; a.href = '#';
-    const linked = t.gun?.id ? rifleBy(t.gun.id) : null;
-    a.textContent = linked ? (linked.name || 'Rifle') : (t.gun?.name || '—');
-    a.title = t.gun?.id ? 'Open this rifle profile' : 'Open the rifles list';
-    a.onclick = async (ev) => { ev.preventDefault(); await openRiflesDialog(t.gun?.id || ''); };
-    dd.appendChild(a); dl.append(dt, dd);
+    const dd = document.createElement('dd'); dd.className = 'gun-row'; dd.textContent = t.gun.name;
+    dl.append(dt, dd);
   }
   // Caliber is a dropdown from ChamberSim's caliber library when an app link is configured;
   // choosing one fills the bullet diameter (6.5 Creedmoor -> 6.71 mm) and re-filters the bullet

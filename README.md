@@ -499,10 +499,11 @@ aliases such as `6.5 CM` = `6.5 Creedmoor`) preserves the load and only refreshe
 rifle-specific diameter, barrel length and twist. The same Keep/Clear/Cancel rule applies when the
 Load card's **caliber** dropdown is changed while load data exists; without a link the caliber is
 a plain manual field. Changing the target caliber away from the linked rifle's cartridge also
-unlinks that rifle. The **gun** row shows the linked rifle's name as a **link**: clicking it opens
-the Rifles dialog on that rifle's profile (all its information, tabs and all). Deleting a rifle
-removes its folder from `rifles/` but leaves the copied values in existing entries; an unlinked
-gun name is shown as-is.
+unlinks that rifle. The **rifle** label itself is a link that opens the linked rifle's profile in
+the Rifles dialog; a small **↗** button beside the rifle dropdown does the same, and **×** unlinks
+the rifle profile while keeping the copied caliber, diameter and load values in the target (an
+unlinked gun name, e.g. from a load file, is shown as a plain **gun** row). Deleting a rifle
+removes its folder from `rifles/` but leaves the copied values in existing entries.
 
 **Report tab (shoot history).** The rifle dialog's **Report** tab shows the cached per-entry shoot
 history — `date`, `location`, `shots` and a **Total shots** row — plus `shots N of M entries · updated
@@ -960,8 +961,9 @@ to choose the primary/favourite and the small **−** to remove; the **Report** 
 shoot history (**Update** adds only entries not yet reflected, only counted holes are counted; **Count
 (reset)** clears and scans `index.json` plus every `logbook.json` again) and holds **Print rifle report**,
 which prints the rifle's information and its history (total shots and entry count in the top summary,
-newest entry first). The **Load** card's top dropdown copies a rifle's basics into the entry and the
-**gun** link reopens its profile.
+newest entry first). The **Load** card's top dropdown copies a rifle's basics into the entry, its
+**rifle** label and **↗** button reopen the linked rifle's profile, and **×** unlinks the profile
+while keeping the copied values.
 
 ---
 

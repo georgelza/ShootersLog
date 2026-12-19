@@ -115,12 +115,12 @@
           ]
         },
         {
-          "id": "P-41c60ad9",
+          "id": "P-5d283d7a",
           "label": "300 m",
           "distance_m": 300,
           "targets": [
             {
-              "id": "T-04dfa5bc",
+              "id": "T-2862cc89",
               "label": "Plate 1",
               "caliber": "300 PRC",
               "holes": 0

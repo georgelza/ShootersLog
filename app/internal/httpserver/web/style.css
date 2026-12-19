@@ -427,6 +427,13 @@ body.shot-dragging, body.shot-dragging * { user-select: none !important; cursor:
 .rifles-actions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .rifles-actions #rifle-hint { flex: 1; margin-right: auto; }
 #card-load dd select.rifle-select { width: 100%; }
+#card-load dd.rifle-row { justify-content: flex-start; gap: 6px; }
+#card-load dd.rifle-row select.rifle-select { flex: 1 1 auto; width: auto; min-width: 0; }
+#card-load dd.rifle-row .rifle-open,
+#card-load dd.rifle-row .rifle-unlink {
+  flex: 0 0 auto; width: 30px; min-width: 30px; padding: 2px 0; min-height: 24px;
+  line-height: 1; text-align: center;
+}
 #card-load a.gun-link { color: var(--link); text-decoration: underline; cursor: pointer; }
 #card-load dd .gun-unlinked { color: var(--placeholder); }
 .shot-pop { max-width: 340px; }

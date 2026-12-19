@@ -3316,6 +3316,11 @@ fields and unit overrides.
   non-numeric or non-positive entry shows an **Invalid distance** error with an OK button and then
   reopens the distance entry (retaining the typed text for correction) instead of silently
   cancelling the new target.
+- **Rifle row, no separate gun row:** when a rifle is linked, the **gun** row is no longer shown.
+  The **rifle** label is a link to the rifle's profile, with a **↗** button beside the dropdown
+  doing the same and **×** to unlink the profile (keeping the copied caliber/diameter/load values,
+  with the former rifle name then shown as a plain unlinked **gun** row). A target with no linked
+  rifle and no gun name shows no gun row at all. **Manage rifles…** stays in the rifle dropdown.
 
 #### 16.5 Settings and units
 

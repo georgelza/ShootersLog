@@ -4169,8 +4169,15 @@ function renderResults() {
         <td class="incl">${im.ignored ? '' : '✓'}</td>`;
       tr.dataset.n = String(im.n);
       if (im.ignored) tr.classList.add('excluded');
-      tr.addEventListener('mouseenter', () => showShotPop(tr, sv));
-      tr.addEventListener('mouseleave', hideShotPop);
+      // hovering a steel shot record lights the chronograph record it reads in Mapping (left),
+      // the same highlight the paper table gives over its shot/time/velocity cells
+      const mapRow = () => reads ? el('shots').querySelector(`li[data-shot="${reads}"]`) : null;
+      const lightMapping = (on) => {
+        const row = mapRow();
+        if (row) row.classList.toggle('hover', on);
+      };
+      tr.addEventListener('mouseenter', () => { showShotPop(tr, sv); lightMapping(true); });
+      tr.addEventListener('mouseleave', () => { hideShotPop(); lightMapping(false); });
       tr.querySelector('.hit-toggle').onclick = async (ev) => {
         ev.stopPropagation();
         im.hit = !im.hit;

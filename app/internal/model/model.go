@@ -280,13 +280,16 @@ type Gun struct {
 
 // Target is one set of impacts around one point of aim, from one firearm, bullet and load.
 type Target struct {
-	ID          string    `json:"id"`
-	Label       string    `json:"label"`
-	Aim         Point     `json:"aim"`
-	Gun         Gun       `json:"gun"`
-	Caliber     string    `json:"caliber"`
-	BulletMm    float64   `json:"bulletDiameter_mm"`
-	Load        *LoadRef  `json:"load,omitempty"`
+	ID       string   `json:"id"`
+	Label    string   `json:"label"`
+	Aim      Point    `json:"aim"`
+	Gun      Gun      `json:"gun"`
+	Caliber  string   `json:"caliber"`
+	BulletMm float64  `json:"bulletDiameter_mm"`
+	Load     *LoadRef `json:"load,omitempty"`
+	// Visual is a steel plate's optional reference picture, stored in the entry's photos/ folder
+	// (photos/<name>) and never used for geometry, overlay or the report.
+	Visual      string    `json:"visual,omitempty"`
 	Impacts     []Impact  `json:"impacts"`
 	Dataset     string    `json:"dataset"`
 	First       int       `json:"firstShot"`
@@ -325,13 +328,16 @@ func (p ShotPlace) IsSteel() bool { return p.Kind == PlaceSteel }
 
 // ShotPlace is one target page: paper at one distance, or steel plates at one distance.
 type ShotPlace struct {
-	ID          string    `json:"id"`
-	Label       string    `json:"label"`
-	DistanceM   float64   `json:"distance_m"`
-	Kind        string    `json:"kind,omitempty"`        // paper or steel
-	Photo       string    `json:"photo"`                 // the image we render, relative to the entry
-	PhotoSource string    `json:"photoSource,omitempty"` // the original as uploaded (may be HEIC)
-	PhotoName   string    `json:"photoOriginalName"`
+	ID          string  `json:"id"`
+	Label       string  `json:"label"`
+	DistanceM   float64 `json:"distance_m"`
+	Kind        string  `json:"kind,omitempty"`        // paper or steel
+	Photo       string  `json:"photo"`                 // the image we render, relative to the entry
+	PhotoSource string  `json:"photoSource,omitempty"` // the original as uploaded (may be HEIC)
+	PhotoName   string  `json:"photoOriginalName"`
+	// Visual is the older page-level steel visualization, migrated onto the first plate (Target.Visual)
+	// and cleared by Store.Ensure; kept only so old logbook.json files can still be read.
+	Visual      string    `json:"visual,omitempty"`
 	Crop        *Crop     `json:"crop,omitempty"`
 	Reference   Reference `json:"reference"`
 	PxPerMm     float64   `json:"pxPerMm"`

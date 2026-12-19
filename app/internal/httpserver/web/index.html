@@ -21,6 +21,7 @@
   <input type="file" id="chrono-file" accept=".fit,.csv,.xlsx,.CSV,.FIT,.XLSX" hidden>
   <input type="file" id="rifle-photo-file" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.HEIC" multiple hidden>
   <input type="file" id="page-photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
+  <input type="file" id="steel-visual-file" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.HEIC" hidden>
   <button id="btn-rifles" title="The rifle library">Rifles</button>
   <button id="btn-report" title="The report of this entry">Report</button>
   <button id="btn-settings" title="Preferences">Preferences…</button>
@@ -49,16 +50,16 @@
     </details>
 
     <details class="fold" open>
-      <summary>Chronograph <button id="btn-add-chrono" class="mini" title="Import a chronograph file">+</button></summary>
+      <summary><span id="chrono-title">Chronograph Files</span> <button id="btn-add-chrono" class="mini" title="Import a chronograph file">+</button></summary>
       <ul id="chrono-files" class="list small"></ul>
     </details>
 
     <details class="fold" open>
-      <summary>Mapping</summary>
+      <summary><span id="mapping-title">Chronograph Mappings</span></summary>
       <ol id="shots" class="list small shots"></ol>
     </details>
   </aside>
-  <div class="resizer" id="resizer-left" title="Drag to resize the left panel"></div>
+  <div class="resizer" id="resizer-left" role="separator" aria-orientation="vertical" title="Drag to resize the left panel"></div>
 
   <section class="stage">
     <div class="toolbar">
@@ -81,7 +82,7 @@
       <p id="empty" class="empty">No target yet — add one, then upload a photo.</p>
     </div>
   </section>
-  <div class="resizer" id="resizer-right" title="Drag to resize the right panel"></div>
+  <div class="resizer" id="resizer-right" role="separator" aria-orientation="vertical" title="Drag to resize the right panel"></div>
 
   <section class="results">
     <div class="cards">
@@ -93,7 +94,7 @@
       <div class="card" id="card-chrono"></div>
     </div>
     <table id="impacts">
-      <thead><tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Mapping list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr></thead>
+      <thead><tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Chronograph Mappings list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr></thead>
       <tbody></tbody>
     </table>
   </section>
@@ -175,7 +176,7 @@
     <div class="dialog-actions">
       <button value="cancel">Cancel</button>
       <button value="paper" class="primary">Paper target</button>
-      <button value="steel">Steel / plate (no photo)</button>
+      <button value="steel">Steel / plate</button>
     </div>
   </form>
 </dialog>

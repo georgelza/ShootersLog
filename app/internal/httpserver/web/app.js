@@ -9,8 +9,9 @@ const state = {
   view: { scale: 1, ox: 0, oy: 0 },
   hover: null, drag: null, cardDrag: null,
   pendingShot: 0,      // a chronograph row picked for the next hole
-  suppressShotClick: false, // a Mapping row just finished being dragged: its click is not a pick
+  suppressShotClick: false, // a Chronograph Mappings row just finished being dragged: its click is not a pick
   awaitingPhoto: null, // page id waiting for its photo
+  awaitingVisual: null, // steel target id waiting for its visualization picture
   propellants: [],     // ChamberSim's propellant library (data/propellants/*.json), read from disk
   propellantSource: '',
   rifles: [],          // the rifle library (rifles.json next to config.json/index.json)
@@ -1219,6 +1220,26 @@ async function pickPagePhoto(place) {
   } catch (err) { setHint('could not add the photo: ' + err.message); }
 }
 
+// A steel plate's visualization picture: the platform's panel in the window, the file input in a
+// browser; stored in the entry's photos/ folder like the entry's picture library.
+async function pickPlateVisual(t) {
+  if (!t || !isSteelPlace(currentPlace())) return;
+  const native = napi();
+  if (!native) {
+    state.awaitingVisual = t.id;
+    el('steel-visual-file').click();
+    return;
+  }
+  try {
+    const path = await native.PickFile('photo');
+    if (!path) return;
+    const info = await postPath('/api/steel-visual-path/' + enc(state.dir) + '?target=' + enc(t.id), { path });
+    t.visual = info.visual;
+    await save(); await loadImage(); fitView(); draw(); renderLists(); renderResults();
+    setHint('visual added to ' + t.label);
+  } catch (err) { setHint('could not add the visual: ' + err.message); }
+}
+
 const currentPlace = () => state.doc?.entry.shotPlaces?.find(p => p.id === state.placeId) || null;
 const currentTarget = () => currentPlace()?.targets?.find(t => t.id === state.targetId) || null;
 const isSteelPlace = (place) => place?.kind === 'steel';
@@ -1237,7 +1258,7 @@ const linkedShot = (t, im) => im.datasetShot || (t.firstShot ? t.firstShot + im.
 const state_highlight = () => state.highlightShot || 0;
 
 // setSteelSelectedShots rebuilds a steel target's rows from the shot numbers the user picked in
-// the Mapping list, keeping the hit/ignored flags of shots that stay selected.
+// the Chronograph Mappings list, keeping the hit/ignored flags of shots that stay selected.
 function setSteelSelectedShots(t, selected) {
   const wanted = new Set(selected);
   const prev = new Map();
@@ -1263,7 +1284,7 @@ function setSteelSelectedShots(t, selected) {
 
 // syncSteelTargets drops steel selections whose session or shots no longer exist (for example
 // after a chronograph file is removed or replaced). It never adds shots on its own: the user
-// chooses each plate's records from the session in the Mapping list.
+// chooses each plate's records from the session in the Chronograph Mappings list.
 function syncSteelTargets() {
   let changed = false;
   for (const place of state.doc?.entry?.shotPlaces || []) {
@@ -1377,9 +1398,10 @@ function renderLists() {
       name.textContent = `${t.label} · ${t.caliber || '—'} · ${total} hole${total === 1 ? '' : 's'}` +
         (counted === total ? '' : ` (${counted} counted)`);
     }
-    li.onclick = () => {
+    li.onclick = async () => {
       if (Date.now() < (state.suppressListClickUntil || 0)) return;
       state.targetId = t.id; state.highlightShot = 0; state.pendingShot = 0;
+      if (steelPage) { await loadImage(); fitView(); }
       renderLists(); draw(); renderResults();
     };
     li.ondblclick = async (ev) => {
@@ -1414,7 +1436,9 @@ function renderLists() {
       const place = currentPlace();
       place.targets = place.targets.filter(x => x.id !== t.id);
       state.targetId = place.targets[0]?.id || null;
-      await save(); renderLists(); draw(); renderResults();
+      await save();
+      if (steelPage) { await loadImage(); fitView(); }
+      renderLists(); draw(); renderResults();
     };
     if (steelPage) li.append(name, del);
     else li.append(name, num, del);
@@ -1484,9 +1508,14 @@ el('btn-add-photo').onclick = async () => {
 // remove it. Importing adds a file; the datasets are derived from the files that are there.
 async function renderChronoFiles() {
   const list = el('chrono-files');
-  if (!state.dir) { list.innerHTML = ''; return; }
+  const setTitle = (n) => {
+    const title = el('chrono-title');
+    if (title) title.textContent = n === 1 ? 'Chronograph File' : 'Chronograph Files';
+  };
+  if (!state.dir) { list.innerHTML = ''; setTitle(0); return; }
   let files = [];
   try { files = await api('/api/chrono-files/' + encodeURIComponent(state.dir)); } catch { /* none */ }
+  setTitle(files.length);
   list.innerHTML = '';
   if (!files.length) { list.innerHTML = '<li class="hint">no files yet — use +</li>'; return; }
   const t = currentTarget();
@@ -1548,7 +1577,7 @@ async function renderChronoFiles() {
         t.firstShot = 1;
         t.impacts = [];
         await save(true); renderLists(); renderResults(); draw();
-        setHint(`${t.label} now reads ${ds.name || f.name} — pick its shots in the Mapping list`);
+        setHint(`${t.label} now reads ${ds.name || f.name} — pick its shots in the Chronograph Mappings list`);
         return;
       }
       t.firstShot = t.firstShot || 1;
@@ -1593,9 +1622,9 @@ el('btn-add-chrono').onclick = async () => {
   } catch (err) { setHint('could not import the chronograph file: ' + err.message); }
 };
 
-// ---------- the little envelope carried while a Mapping row is dragged ----------
+// ---------- the little envelope carried while a Chronograph Mappings row is dragged ----------
 
-// It follows the mouse while a shot from the Mapping list is being dragged onto a hole, so you can
+// It follows the mouse while a shot from the Chronograph Mappings list is being dragged onto a hole, so you can
 // see you are carrying data to associate. The browser's default ghost is suppressed in dragstart.
 let dragEnvelope = null;
 
@@ -1947,7 +1976,7 @@ function renderMapping() {
         : `hole for shot ${shot.n} is highlighted`) : '');
     };
     // Press on the row, hold and drag: a little envelope follows the mouse; letting go over a
-    // hole on the right links that shot to it, over another Mapping row reorders the session.
+    // hole on the right links that shot to it, over another Chronograph Mappings row reorders the session.
     // Mouse events rather than the browser's drag-and-drop, which the macOS webview drops here.
     li.onmousedown = (ev) => {
       if (ev.button !== 0 || state.suppressShotClick) return;
@@ -2041,9 +2070,18 @@ function renderMapping() {
 async function loadImage() {
   const place = currentPlace();
   state.image = null;
-  if (!place || !place.photo) return;
+  if (!place) return;
+  let src = '';
+  if (isSteelPlace(place)) {
+    const plate = currentTarget();
+    if (!plate?.visual) return;
+    src = `/media/${encodeURIComponent(state.dir)}/` + plate.visual.split('/').map(encodeURIComponent).join('/') + `?t=${Date.now()}`;
+  } else {
+    if (!place.photo) return;
+    src = `/media/${encodeURIComponent(state.dir)}/${place.photo}?t=${Date.now()}`;
+  }
   const img = new Image();
-  img.src = `/media/${encodeURIComponent(state.dir)}/${place.photo}?t=${Date.now()}`;
+  img.src = src;
   await new Promise((res) => { img.onload = res; img.onerror = res; });
   state.image = img.naturalWidth ? img : null;
 }
@@ -2087,7 +2125,7 @@ function draw() {
   const steel = isSteelPlace(place);
   const toolbar = document.querySelector('.stage .toolbar');
   if (toolbar) toolbar.style.display = steel ? 'none' : '';
-  canvas.style.display = steel ? 'none' : '';
+  const img = state.image;
   const empty = el('empty');
   if (steel) {
     const plates = place.targets?.length || 0;
@@ -2099,16 +2137,27 @@ function draw() {
         if (im.hit) hits++;
       }
     }
-    empty.style.display = 'grid';
-    empty.textContent = `Steel target · ${place.label || place.distance_m + ' m'}`
+    canvas.style.display = img ? '' : 'none';
+    empty.style.display = img ? 'none' : 'grid';
+    if (img) {
+      canvasSize();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const v = state.view;
+      ctx.drawImage(img, v.ox, v.oy, img.naturalWidth * v.scale, img.naturalHeight * v.scale);
+      return;
+    }
+    let msg = `Steel target · ${place.label || place.distance_m + ' m'}`
       + (plates ? ` · ${plates} plate${plates === 1 ? '' : 's'} · ${hits}/${shots} hits`
         : ' — add a plate with + next to Plates');
+    msg += currentTarget()?.visual ? ' — the visual picture could not be read' : ' — add a visual photo for this plate in the Steel card';
+    empty.textContent = msg;
     canvasSize();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     return;
   }
-  const img = state.image;
+  canvas.style.display = '';
   // the message says what is wrong and what fixes it: no page, no photo, or a photo that is gone
   empty.style.display = img ? 'none' : 'grid';
   if (!img) {
@@ -2843,7 +2892,7 @@ el('btn-add-place').onclick = async () => {
     state.targetId = plate.id;
   }
   await save(); renderLists(); renderResults(); draw();
-  // paper starts with its photo; steel has no photo to pick — its plate(s) come next from the shots
+  // paper starts with its photo; steel's visual is optional per plate in the Steel card
   if (kind === 'paper') await pickPagePhoto(place);
 };
 
@@ -2859,7 +2908,9 @@ el('btn-add-target').onclick = async () => {
   }
   const t = newTarget(place);
   state.targetId = t.id;
-  await save(); renderLists(); draw(); renderResults();
+  await save();
+  if (isSteelPlace(place)) { await loadImage(); fitView(); }
+  renderLists(); draw(); renderResults();
 };
 
 
@@ -2895,6 +2946,24 @@ el('page-photo-file').onchange = async (ev) => {
   place.photo = res.photo; place.photoSource = res.source; place.photoOriginalName = res.originalName;
   await save(); await loadImage(); fitView(); draw(); renderLists(); renderResults();
   setHint('photo added to ' + place.label);
+};
+
+// the browser's fallback for a steel target's visualization picture
+el('steel-visual-file').onchange = async (ev) => {
+  const f = ev.target.files[0];
+  const allTargets = (state.doc?.entry?.shotPlaces || []).flatMap(p => p.targets || []);
+  const t = allTargets.find(x => x.id === state.awaitingVisual) || currentTarget();
+  ev.target.value = '';
+  state.awaitingVisual = null;
+  if (!f || !t) return;
+  try {
+    const fd = new FormData(); fd.append('file', f);
+    const res = await api(`/api/steel-visual/${encodeURIComponent(state.dir)}?target=${encodeURIComponent(t.id)}`,
+      { method: 'POST', body: fd });
+    t.visual = res.visual;
+    await save(); await loadImage(); fitView(); draw(); renderLists(); renderResults();
+    setHint('visual added to ' + t.label);
+  } catch (err) { setHint('could not add the visual: ' + err.message); }
 };
 
 // The load picker: a file browser that starts in the first of loads.roots, so the user can walk to
@@ -3246,7 +3315,7 @@ function renderEntry() {
   box.appendChild(dl);
 }
 
-// The picture viewer: a page's photograph, or a picture from photos/.
+// the picture viewer: a target's photograph, a plate's visual picture, or a picture from photos/
 function showPhoto(path, title, source) {
   const url = `/media/${encodeURIComponent(state.dir)}/` + path.split('/').map(encodeURIComponent).join('/');
   el('photo-view-title').textContent =
@@ -3297,7 +3366,7 @@ function renderPage() {
   unitRow('distance', 'distance', p.distance_m, (v) => { p.distance_m = v; });
   if (steel) {
     const dt = document.createElement('dt'); dt.textContent = 'kind';
-    const dd = document.createElement('dd'); dd.textContent = 'steel / plate (no photo)';
+    const dd = document.createElement('dd'); dd.textContent = 'steel / plate';
     dl.append(dt, dd);
   } else {
     unitRow('reference', 'length', p.reference?.length_mm, (v) => {
@@ -4066,45 +4135,45 @@ function renderResults() {
     addRow('hits', String(hits));
     addRow('misses', String(misses));
     addRow('hit %', pct);
-    const dt = document.createElement('dt'); dt.textContent = 'session';
-    const dd = document.createElement('dd');
-    const sel = document.createElement('select');
-    sel.title = 'Chronograph session this steel target reads';
-    if (!datasets().length) {
-      const o = document.createElement('option'); o.value = ''; o.textContent = 'no chronograph imported';
-      sel.appendChild(o); sel.disabled = true;
-    } else {
-      if (!t.dataset) {
-        const o = document.createElement('option'); o.value = ''; o.textContent = '— choose session —';
-        sel.appendChild(o);
-      }
-      for (const ds of datasets()) {
-        const o = document.createElement('option');
-        o.value = ds.id;
-        o.textContent = ds.name || datasetFileName(ds) || ds.id;
-        if (ds.id === t.dataset) o.selected = true;
-        sel.appendChild(o);
-      }
-      sel.onchange = async () => {
-        if (!sel.value || sel.value === t.dataset) return;
-        if (t.dataset && (t.impacts || []).length) {
-          const ok = await askYes('Change this plate\'s session',
-            `${t.label} has ${t.impacts.length} selected shot(s) from ${datasetFileName(datasetOf(t)) || 'its session'}. Changing the session clears them.`, 'Change');
-          if (!ok) { sel.value = t.dataset; return; }
-        }
-        t.dataset = sel.value;
-        t.impacts = [];
-        await save(true); renderLists(); renderResults(); draw();
-        setHint(`${t.label} reads ${datasetFileName(datasetOf(t)) || 'the session'} — pick its shots in the Mapping list`);
-      };
+    // this plate's visualization picture: click the name to view, + to add/replace, − to remove
+    const dtv = document.createElement('dt'); dtv.textContent = 'visual';
+    const ddv = document.createElement('dd'); ddv.className = 'photo-row';
+    if (t.visual) {
+      const name = t.visual.split('/').pop();
+      const nm = document.createElement('span');
+      nm.className = 'hint filelink';
+      nm.textContent = name;
+      nm.title = `${t.visual} — click to open`;
+      nm.onclick = () => showPhoto(t.visual, name);
+      ddv.appendChild(nm);
     }
-    dd.appendChild(sel); dl.append(dt, dd);
+    const plus = document.createElement('button');
+    plus.type = 'button'; plus.className = 'mini'; plus.textContent = '+';
+    plus.title = t.visual ? 'Replace this plate\'s visualization photo' : 'Add a visualization photo for this plate';
+    plus.onclick = () => pickPlateVisual(t);
+    ddv.appendChild(plus);
+    if (t.visual) {
+      const minus = document.createElement('button');
+      minus.type = 'button'; minus.className = 'mini'; minus.textContent = '−';
+      minus.title = 'Remove this plate\'s visualization photo';
+      minus.onclick = async () => {
+        if (!(await askYes('Remove the visual', `The visualization picture for "${t.label}" is deleted from the entry's photos/.`, 'Remove'))) return;
+        try {
+          await api(`/api/steel-visual/${encodeURIComponent(state.dir)}?path=${encodeURIComponent(t.visual)}`, { method: 'DELETE' });
+          delete t.visual;
+          await save(); await loadImage(); fitView(); draw(); renderLists(); renderResults();
+          setHint(`${t.label}: visual removed`);
+        } catch (err) { setHint('could not remove the visual: ' + err.message); }
+      };
+      ddv.appendChild(minus);
+    }
+    dl.append(dtv, ddv);
     g.appendChild(dl);
     const pickHint = document.createElement('p');
     pickHint.className = 'hint';
     pickHint.textContent = t.dataset
-      ? 'Pick the shots for this plate in the Mapping list (left).'
-      : 'Choose a session, then pick the shots for this plate in the Mapping list (left).';
+      ? 'Pick the shots for this plate in the Chronograph Mappings list (left).'
+      : 'Click a Chronograph File on the left for this plate, then pick its shots in the Chronograph Mappings list.';
     g.appendChild(pickHint);
     const extras = chronoExtrasFor(dv);
     const chronoRows = overlayRowsFor('chrono', t)
@@ -4145,7 +4214,7 @@ function renderResults() {
   const thead = el('impacts').querySelector('thead');
   thead.innerHTML = steel
     ? '<tr><th title="chronograph shot number">shot</th><th>time</th><th title="from the chronograph">velocity</th><th title="Hit or miss on this steel plate">hit</th><th title="Exclude this shot from the statistics">counted</th></tr>'
-    : '<tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Mapping list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr>';
+    : '<tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Chronograph Mappings list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr>';
   const tb = el('impacts').querySelector('tbody');
   tb.innerHTML = '';
   const velUnit = unitOf('velocity');
@@ -4156,7 +4225,7 @@ function renderResults() {
     const unlinked = im.datasetShot === -1;
     const reads = effectiveShot(t, im);
     // what shot of which chronograph file this hole reads: shown in the cells' tooltips and used
-    // to light the matching Mapping row when the mouse is over shot, time or velocity
+    // to light the matching Chronograph Mappings row when the mouse is over shot, time or velocity
     const assocFile = datasetFileName(datasetOf(t)) || datasetFileName(currentDataset());
     const assoc = reads
       ? `shot ${reads}${assocFile ? ' of ' + assocFile : ''}`
@@ -4169,7 +4238,7 @@ function renderResults() {
         <td class="incl">${im.ignored ? '' : '✓'}</td>`;
       tr.dataset.n = String(im.n);
       if (im.ignored) tr.classList.add('excluded');
-      // hovering a steel shot record lights the chronograph record it reads in Mapping (left),
+      // hovering a steel shot record lights the chronograph record it reads in Chronograph Mappings (left),
       // the same highlight the paper table gives over its shot/time/velocity cells
       const mapRow = () => reads ? el('shots').querySelector(`li[data-shot="${reads}"]`) : null;
       const lightMapping = (on) => {
@@ -4195,7 +4264,7 @@ function renderResults() {
       <td class="shotCell ${linked ? 'linked' : unlinked ? 'unlinked' : 'implicit'}"
           title="${linked ? `this hole reads shot ${im.datasetShot} — click to unlink it`
         : unlinked ? 'unlinked: this hole reads no shot — click to read the range again'
-          : 'from the target’s first shot — drag a Mapping row here to link one'} (${assoc})">${reads || '–'}</td>
+          : 'from the target’s first shot — drag a Chronograph Mappings row here to link one'} (${assoc})">${reads || '–'}</td>
       <td><input class="cell time" value="${sv?.time ? fmtTime(sv.time) : ''}" placeholder="${timePref() === '12h' ? '7:50:55 AM' : '07:50:55'}" title="${assoc}"></td>
       <td><input class="cell velocity" value="${sv?.velocity_mps != null ? fmt('velocity', sv.velocity_mps, false) : ''}"
                  placeholder="${velUnit.id}" title="${assoc}"></td>
@@ -4205,7 +4274,7 @@ function renderResults() {
     tr.dataset.n = String(im.n);
     if (im.ignored) tr.classList.add('excluded');
 
-    // A hole's time and speed can be typed in, or come from the Mapping list: dragging a shot onto
+    // A hole's time and speed can be typed in, or come from the Chronograph Mappings list: dragging a shot onto
     // the row links the hole to it (and the typed values make way for the session's own).
     const timeCell = tr.querySelector('input.time');
     const velCell = tr.querySelector('input.velocity');
@@ -4245,7 +4314,7 @@ function renderResults() {
         im.datasetShot = 0;
         setHint(`hole ${im.n} reads the target's shots again`);
       } else {
-        setHint('this hole reads the target’s range — drag a Mapping row here to link a shot');
+        setHint('this hole reads the target’s range — drag a Chronograph Mappings row here to link a shot');
         return;
       }
       await save(true); renderLists(); renderResults(); draw();
@@ -4256,7 +4325,7 @@ function renderResults() {
     tr.addEventListener('mouseenter', () => showShotPop(tr, sv));
     tr.addEventListener('mouseleave', hideShotPop);
 
-    // over shot, time or velocity: light the record this hole reads in the Mapping list on the left
+    // over shot, time or velocity: light the record this hole reads in the Chronograph Mappings list on the left
     const mapRow = () => reads ? el('shots').querySelector(`li[data-shot="${reads}"]`) : null;
     const lightMapping = (on) => {
       const row = mapRow();

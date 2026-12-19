@@ -23,7 +23,10 @@
 package httpserver
 
 import (
+	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -110,5 +113,43 @@ func TestSteelReportAndDerived(t *testing.T) {
 	}
 	if !strings.Contains(string(rtf), "steel / plate") || !strings.Contains(string(rtf), "Plate 1") {
 		t.Errorf("steel RTF missing the steel report content")
+	}
+}
+
+// Plate visualization pictures live in the entry's photos/ folder but must not clutter the
+// Photos library list beside the entry's own pictures.
+func TestSteelVisualNotInPhotosLibrary(t *testing.T) {
+	srv, dir, _ := steelTestServer(t)
+	srcDir := t.TempDir()
+	plate := filepath.Join(srcDir, "plate.png")
+	if err := os.WriteFile(plate, []byte("plate"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.Store.SaveSteelVisual(dir, "T1", plate); err != nil {
+		t.Fatalf("SaveSteelVisual: %v", err)
+	}
+	photo := filepath.Join(srcDir, "holiday.png")
+	if err := os.WriteFile(photo, []byte("photo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.Store.ImportFile(dir, "photos", photo, "holiday.png"); err != nil {
+		t.Fatalf("ImportFile: %v", err)
+	}
+	req := httptest.NewRequest("GET", "/api/photos/"+dir, nil)
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 200 {
+		t.Fatalf("photos status = %d: %s", w.Code, w.Body.String())
+	}
+	var list []PhotoFile
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
+		t.Fatalf("photos JSON: %v", err)
+	}
+	var names []string
+	for _, f := range list {
+		names = append(names, f.Name)
+	}
+	if len(names) != 1 || names[0] != "holiday.png" {
+		t.Errorf("Photos library = %v, want only holiday.png (no steel visual)", names)
 	}
 }

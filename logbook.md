@@ -407,7 +407,7 @@ profile store beside the loads and the guns.
     │   ├── source_artefacts/             # PRE: the photos as uploaded, never rewritten
     │   │   ├── 3d1f7c2e-….jpg
     │   │   └── 81aa50d4-….png
-    │   ├── photos/                       # the entry's picture library, imported by hand
+    │   ├── photos/                       # interesting entry photos (+ hidden plate visuals, not listed in Photos)
     │   ├── output_artefacts/             # POST: one overlay per target, plus exports
     │   │   ├── 100m_t1_300PRC_N55542.5_overlay.png
     │   │   ├── 100m_t2_223Rem_55gr_overlay.png
@@ -3187,6 +3187,12 @@ Each plate is a normal `Target` with its own **Load** card; **copy from…** in 
 targets/plates of the current and previous targets (grouped by target label) and copies rifle, load
 fields and unit overrides.
 
+- **Visual picture.** A steel plate can carry an optional reference picture (plate/range) stored in
+  the entry's own `photos/` folder as `photos/steel_<plate-id>.<ext>` via `Target.Visual`
+  (`targets[].visual` in logbook.json); the Steel card's **visual** row has **+** / **−** and the
+  selected plate's picture is shown fitted in the stage. It is only a visualization: no geometry,
+  overlay export or report use. Older page-level `shotPlaces[].visual` files in the root `photos/`
+  are moved into the entry `photos/` and attached to the first plate on startup (`Store.Ensure`).
 - **Model.** `ShotPlace.Kind` (`paper`/`steel`, `IsSteel()`), and `Impact.Hit bool` for steel shot
   rows (`hit:true`, omitted = miss). Steel targets reuse `Dataset`, `Load`, gun/calibre and `Impacts`;
   each impact is one selected shot of the chosen chronograph session, with `datasetShot` set to that
@@ -3194,11 +3200,12 @@ fields and unit overrides.
   records for it in the Mapping list (all shots of the session are listed with checkboxes, keeping
   hit/ignored for shots that stay selected). `syncSteelTargets` only drops selections whose session or
   shot no longer exists.
-- **UI.** New steel targets start with `Plate 1`, no session; choose the session in the **Steel**
-  card or by clicking a chronograph file, then tick the shots in **Mapping**. Each steel target is a
-  normal `Target` with its own **Load** card (rifle library, gun/calibre, load fields/units/powder
-  fill, and **copy from…** on this or a previous Target). The **Steel** card shows shots, hits, misses, hit % and the session
-  selector; the shot table has a **HIT / MISS** toggle and a **counted** tick per shot (no coordinates,
+- **UI.** New steel plates start with `Plate 1`, no session; select the plate and choose the session by
+  clicking a **Chronograph File** in the left sidebar, then tick the shots in **Chronograph
+  Mappings**. Each steel plate is a normal `Target` with its own **Load** card (rifle library,
+  gun/calibre, load fields/units/powder fill, and **copy from…** on this or a previous Target). The
+  **Steel** card shows shots, hits, misses, hit % and the plate's visual picture (not a session
+  selector); the shot table has a **HIT / MISS** toggle and a **counted** tick per shot (no coordinates,
   no delete; rows stay tied to their selected chronograph records). The canvas and toolbar are hidden
   on steel pages and replaced by a summary message; there is no overlay or overlay export. The Group
   card is replaced by the Steel summary; the Chronograph card remains.
@@ -3211,6 +3218,15 @@ fields and unit overrides.
 - **Tests.** `steel_test.go` covers steel derive (`Group.Count == 0`, session count/average including a
   miss), report content (summary/hit/miss, no group/overlay image), RTF conversion and the refused
   overlay export.
+
+#### 16.4.53 Removable-panel grips, Chronograph File(s) and Chronograph Mappings
+
+- Both sidebar dividers (`#resizer-left`, `#resizer-right`) now show **three vertical dots** centred on
+  the border — right border of the left panel, left border of the right panel — and remain the drag
+  handles that resize the panels (width persisted in localStorage).
+- The left sidebar's Chronograph fold is titled **Chronograph File** when one file is present and
+  **Chronograph Files** otherwise (zero/multiple). The Mapping fold is renamed **Chronograph
+  Mappings**; hints and tooltips use the same name.
 
 #### 16.5 Settings and units
 

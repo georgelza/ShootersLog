@@ -109,6 +109,9 @@ func (s *Store) Ensure() error {
 	if err := s.migrateRiflesFile(); err != nil {
 		return err
 	}
+	if err := s.migrateEntryVisuals(); err != nil {
+		return err
+	}
 	// index.json is derived: refresh it at startup so an older bare-array index (or a migrated
 	// rifle library) picks up the current entries + rifles shape.
 	if err := s.RebuildIndex(); err != nil {

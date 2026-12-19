@@ -519,6 +519,9 @@ func (s *Server) Handler() http.Handler {
 					return
 				}
 				for _, f := range files {
+					if folder == "photos" && strings.HasPrefix(f.Name, "steel_") {
+						continue // plate visualization pictures live in photos/ but are not in this library
+					}
 					if folder == "output_artefacts" && !isPicture(f.Name) {
 						continue // a csv or a log export is not a picture
 					}
@@ -658,6 +661,69 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		writeJSON(w, map[string]string{"photo": photo, "source": source, "originalName": original})
+	})
+
+	// a steel plate's optional visualization picture, stored in the entry's photos/ folder
+	mux.HandleFunc("/api/steel-visual-path/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/steel-visual-path/")
+		targetID := r.URL.Query().Get("target")
+		if targetID == "" {
+			targetID = r.URL.Query().Get("place") // older page-level call
+		}
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		visual, err := s.Store.SaveSteelVisual(dir, targetID, req.Path)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, map[string]string{"visual": visual})
+	})
+	mux.HandleFunc("/api/steel-visual/", func(w http.ResponseWriter, r *http.Request) {
+		dir := strings.TrimPrefix(r.URL.Path, "/api/steel-visual/")
+		targetID := r.URL.Query().Get("target")
+		if targetID == "" {
+			targetID = r.URL.Query().Get("place")
+		}
+		switch r.Method {
+		case http.MethodPost:
+			file, header, err := r.FormFile("file")
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			defer file.Close()
+			tmp, err := tempFile(file, header.Filename)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			defer os.Remove(tmp)
+			visual, err := s.Store.SaveSteelVisual(dir, targetID, tmp)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, map[string]string{"visual": visual})
+		case http.MethodDelete:
+			rel := r.URL.Query().Get("path")
+			if err := s.Store.DeleteSteelVisual(dir, rel); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			writeJSON(w, map[string]string{"deleted": rel})
+		default:
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
 	})
 
 	// the loads the user pointed us at, for the picker

@@ -96,7 +96,7 @@ make deploy           # build all three platforms and package into deploy/
 ├── config.json           settings (Preferences; units, loads roots, apps, report, overlay, wheelZoom, …)
 ├── index.json            derived entry list
 ├── rifles/<name>_<caliber>/  rifle.json + photos/ (ignored)
-├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/
+├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/, photos/
 ├── packaging/            prepare.sh, package.sh, Dockerfile.linux, README.md, DEPLOY.md
 ├── deploy/               generated deployment packages (ignored)
 ├── Makefile · README.md · logbook.md · License.md · run.sh

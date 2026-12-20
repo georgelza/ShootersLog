@@ -1,9 +1,8 @@
-# ShootersLog, a Logbook on steroids
+# ShootersLog, a Logbook on Steroids
 
 A shooter's record: one **entry** per day (date · location · shooter), each holding **targets** (one
 distance each — a paper sheet with a photograph, or a steel/plate target with an optional visualization
-picture). A paper
-target holds its **targets** (a point of aim and the holes); a steel target holds its **plates**
+picture). A paper target holds its **targets** (a point of aim and the holes); a steel target holds its **plates**
 (selected chronograph shots with a Hit/Miss result); and the **chronograph sessions** are what the
 shots are read against. The record is plain files — `logbook.json` per entry, photographs beside it —
 so a logbook can be read, copied and version-controlled without this program.
@@ -965,7 +964,7 @@ edited by hand, rebuilt when missing.
 ```json
 {
   "format": 1,
-  "app": "shooterslog 0.21.0",
+  "app": "shooterslog 0.22.0",
   "created_at": "2026-12-12T07:30:00Z",
   "modified_at": "2026-12-12T18:05:00Z",
   "units": { "velocity": "fps", "length": "in", "pressure": "hPa", ... },

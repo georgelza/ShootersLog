@@ -38,7 +38,7 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   check and, where the logic is testable, a Go test.
 - **Formatting.** Run `gofmt -w` on changed Go files; match the existing Allman-like/Go style and
   the page's existing JS/CSS conventions. Never reformat untouched code in the same change.
-- **Version.** The application version lives in `VERSION ?= 0.21.0` at the top of the root
+- **Version.** The application version lives in `VERSION ?= 0.22.0` at the top of the root
   `Makefile` and is passed with `-ldflags "-X main.version=$(VERSION)"`; keep `app/wails.json`
   `productVersion` in step if the version changes.
 - **UI stays usable.** Readable labels, consistent capitalisation, clickable **(i)** hints for

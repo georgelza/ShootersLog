@@ -4,6 +4,7 @@
 
 const state = {
   dir: null, doc: null, derived: {}, cfg: null, quantities: [],
+  logFile: '', // the active logs/logbook_<datetime>.log path, from /api/config
   placeId: null, targetId: null, mode: 'none',
   clicks: [], image: null,
   view: { scale: 1, ox: 0, oy: 0 },
@@ -41,11 +42,50 @@ const ctx = canvas.getContext('2d');
 
 // ---------- api ----------
 
+// uiLog sends a page-side interaction event to the interaction log (logs/logbook_<datetime>.log).
+// The server filters by the active level, so this is cheap and silent when the level excludes it.
+function uiLog(level, message) {
+  try {
+    fetch('/api/log', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level, message: String(message ?? '').slice(0, 4000) }),
+    }).catch(() => {});
+  } catch {}
+}
+
 async function api(path, opts) {
-  const r = await fetch(path, opts);
-  if (!r.ok) throw new Error(await r.text());
+  const method = (opts && opts.method) || 'GET';
+  let r;
+  try {
+    r = await fetch(path, opts);
+  } catch (err) {
+    uiLog('error', `api ${method} ${path} failed: ${err.message || err}`);
+    throw err;
+  }
+  if (!r.ok) {
+    const text = await r.text();
+    uiLog('error', `api ${method} ${path} -> ${r.status}: ${String(text).slice(0, 500)}`);
+    throw new Error(text);
+  }
   return r.json();
 }
+
+// Trace the raw clicks and field changes at the most detailed level; user-visible results are
+// logged through setHint (info) and API failures as errors.
+document.addEventListener('click', (ev) => {
+  const t = ev.target && ev.target.closest ? ev.target.closest('button, a, select, input[type="button"], input[type="checkbox"]') : null;
+  if (!t) return;
+  const text = (t.textContent || '').trim().slice(0, 80);
+  const desc = t.id ? `#${t.id}` : (t.title || text || t.tagName.toLowerCase());
+  uiLog('trace', `click ${t.tagName.toLowerCase()} ${desc}${text && text !== desc ? ` "${text}"` : ''}`);
+}, true);
+document.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (!t || !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+  if (t.type === 'file' || t.type === 'password') return;
+  const val = t.type === 'checkbox' ? (t.checked ? 'checked' : 'unchecked') : String(t.value ?? '').slice(0, 120);
+  uiLog('trace', `change ${t.tagName.toLowerCase()}${t.id ? '#' + t.id : ''} = ${val}`);
+}, true);
 
 // The window's colours come from config.json: "dark" or "light".
 function applyTheme() {
@@ -58,6 +98,7 @@ async function loadConfig() {
   state.cfg = res.config;
   state.quantities = res.quantities;
   state.version = res.version;
+  state.logFile = res.logFile || '';
   applyTheme();
   if (el('zoom-enable')) el('zoom-enable').checked = !!state.cfg.wheelZoom;
   if (res.version) setHint(`logbook ${res.version} · ready`);
@@ -438,7 +479,7 @@ function fmt(id, base, withLabel = true) {
   return withLabel ? `${s} ${u.id}` : s;
 }
 
-// Date and time as Preferences chooses to show them: dd/mm/yyyy or mm/dd/yyyy, and 24h or 12h.
+// Date and time as Settings chooses to show them: dd/mm/yyyy or mm/dd/yyyy, and 24h or 12h.
 const pad2 = (n) => String(n).padStart(2, '0');
 const datePref = () => (state.cfg?.dateFormat === 'mm/dd/yyyy' ? 'mm/dd/yyyy' : 'dd/mm/yyyy');
 const timePref = () => (state.cfg?.timeFormat === '12h' ? '12h' : '24h');
@@ -514,7 +555,7 @@ function angleText(moa, mil) {
   return `${v.toFixed(u.decimals)} ${u.id}`;
 }
 
-el('btn-settings').onclick = () => openPreferences();
+el('btn-settings').onclick = () => openSettings();
 el('btn-report').onclick = () => openReport();
 
 // ---------- the window ----------
@@ -530,10 +571,11 @@ async function bindWindow() {
   if (!rt || !api || state.windowBound) return;
   state.windowBound = true;
   state.native = api;
-  el('btn-settings').hidden = true; // Logbook ▸ Preferences…
+  el('btn-settings').hidden = true; // ShootersLog ▸ Settings…
   el('btn-report').hidden = true;   // Window ▸ Report
   el('btn-rifles').hidden = true;   // File ▸ Rifles…
   rt.EventsOn('menu', async (action) => {
+    uiLog('debug', 'menu ' + action);
     if (action === 'new-entry') { el('btn-new-entry').click(); return; }
     if (action === 'save') {
       if (el('rifles-dialog').open) { await saveRiflesDialog(); return; }
@@ -541,7 +583,7 @@ async function bindWindow() {
       await commitSave();
       return;
     }
-    if (action === 'preferences') { openPreferences(); return; }
+    if (action === 'preferences') { openSettings(); return; }
     if (action === 'rifles') { openRiflesDialog(); return; }
     if (action === 'report') { openReport(); return; }
     if (action === 'export-entry') { await exportEntryReport(); return; }
@@ -1021,7 +1063,7 @@ function prefsNumber(box, label, value, set, step = 'any') {
 }
 
 // prefsMeasure is a number with a unit beside it: the value is kept in the base unit (mm) and shown
-// in the chosen one, like the reference length in Preferences.
+// in the chosen one, like the reference length in Settings.
 function prefsMeasure(box, label, base, unitId, units, setBase, setUnit, step = 'any') {
   const wrap = document.createElement('div');
   wrap.className = 'prefs-measure';
@@ -1118,10 +1160,11 @@ el('prefs-tabs').addEventListener('click', (ev) => {
   if (tab) showPrefsTab(tab.dataset.prefs);
 });
 
-function openPreferences(page = 'logbook') {
+function openSettings(page = 'logbook') {
   const cfg = state.cfg;
   const box = el('prefs-body');
   box.innerHTML = '';
+  uiLog('info', 'settings opened');
 
   const logbook = prefsPane(box, 'logbook');
   prefsText(logbook, 'Root', cfg.root, (v) => { cfg.root = v; }, 'the folder that holds the entries');
@@ -1226,6 +1269,14 @@ function openPreferences(page = 'logbook') {
   prefsChoice(behaviour, 'Time format', cfg.timeFormat === '12h' ? '12h' : '24h',
     [['24h', '24h'], ['12h', '12h']],
     (v) => { cfg.timeFormat = v; });
+  prefsChoice(behaviour, 'Log level', cfg.logLevel || 'info',
+    [['error', 'error — errors only'], ['info', 'info — errors + user actions'],
+     ['debug', 'debug — + diagnostic detail'], ['trace', 'trace — + clicks and field changes']],
+    (v) => { cfg.logLevel = v; });
+  const logNote = document.createElement('p');
+  logNote.className = 'hint prefs-intro';
+  logNote.textContent = `Interaction log: ${state.logFile || 'logs/logbook_<datetime>.log'} — a new file is created each time the program opens; a changed level applies immediately on Save.`;
+  behaviour.appendChild(logNote);
 
   const overlayPane = prefsPane(box, 'overlay');
   const ov = cfg.overlay || (cfg.overlay = {});
@@ -1275,6 +1326,7 @@ el('btn-prefs-save').onclick = async () => {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.cfg),
     });
     state.cfg = res.config;
+    state.logFile = res.logFile || state.logFile;
     state.quantities = res.quantities;
     if (el('zoom-enable')) el('zoom-enable').checked = !!state.cfg.wheelZoom;
     await loadLoadLibraries();
@@ -1285,7 +1337,7 @@ el('btn-prefs-save').onclick = async () => {
     updateEntryLabel();
     renderLists(); renderResults(); draw();
     if (reportTab()) loadReport(); // the paper size and the theme are the report's too
-    setHint('preferences saved — config.json');
+    setHint('settings saved — config.json');
   } catch (err) { el('prefs-error').textContent = String(err.message || err); }
 };
 
@@ -1574,6 +1626,7 @@ function setHint(text) {
   if (!h) return;
   h.textContent = text;
   h.title = text;
+  if (text) uiLog('info', text);
 }
 
 function renderLists() {
@@ -2020,7 +2073,7 @@ el('overlay-chooser-reset').onclick = async () => {
   }
   closeOverlayChooser();
   await save(true); renderResults(); draw();
-  setHint(`${t.label}: ${which === 'group' ? 'Group' : 'Chronograph'} overlay back to the Preferences default`);
+  setHint(`${t.label}: ${which === 'group' ? 'Group' : 'Chronograph'} overlay back to the Settings default`);
 };
 
 el('overlay-chooser-save').onclick = async () => {
@@ -5761,7 +5814,7 @@ function bulletLibraryRecord(make, model, mass = null, diameters = []) {
   return matches.find((p) => Math.abs(Number(p.gmass) - want) < 0.05) || null;
 }
 
-// configUnit is the unit Preferences sets as the default for a quantity (the rifle library is not
+// configUnit is the unit Settings sets as the default for a quantity (the rifle library is not
 // tied to one entry, so it uses config.json's defaults, with each rifle's own override on top).
 function configUnit(quantity) {
   const q = quantityById(quantity);
@@ -5822,7 +5875,7 @@ Intentional Cant (MOA / MRAD Mounts & Rails)
 
 // Hints for Load card fields (clickable i beside the label)
 // OVERLAY_HINTS explains the two overlay cards' values — shown from the (i) next to the Group and
-// Chronograph sections in Preferences ▸ Overlay and the right-hand cards themselves.
+// Chronograph sections in Settings ▸ Overlay and the right-hand cards themselves.
 const OVERLAY_HINTS = {
   group: `The Group overlay box shows the statistics of the shots counted on this target:
 
@@ -6084,7 +6137,7 @@ function renderRifleForm() {
       if (c.id === u.id) o.selected = true;
       unitSel.appendChild(o);
     }
-    unitSel.title = 'How this value is shown for this rifle (default comes from Preferences ▸ Units)';
+    unitSel.title = 'How this value is shown for this rifle (default comes from Settings ▸ Units)';
     unitSel.onchange = () => {
       r.units = r.units || {};
       const isDefault = unitSel.value === configUnit(quantity).id;
@@ -6518,7 +6571,7 @@ async function rifleReportPhoto(r) {
   return url;
 }
 
-// applyRiflePrintPaper sets the printed paper and orientation from Preferences ▸ Report.
+// applyRiflePrintPaper sets the printed paper and orientation from Settings ▸ Report.
 function applyRiflePrintPaper() {
   let st = document.getElementById('rifle-print-style');
   if (!st) { st = document.createElement('style'); st.id = 'rifle-print-style'; document.head.appendChild(st); }

@@ -47,10 +47,10 @@
   "dataSources": {
     "chambersim": "",
     "grtProjectiles": "",
-    "grtSQLite": "",
-    "projectiles": "chambersim",
-    "calibers": "chambersim",
-    "propellants": "chambersim"
+    "grtSQLite": "/Users/george/Desktop/MyDocs/ballistics/grt_win/GordonsReloadingTool.plain.db",
+    "projectiles": "grt",
+    "calibers": "grt",
+    "propellants": "grt"
   },
   "report": {
     "pageSize": "A4",
@@ -80,5 +80,6 @@
   "groupBasis": "centre",
   "dateFormat": "dd/mm/yyyy",
   "timeFormat": "24h",
+  "logLevel": "info",
   "listen": "127.0.0.1:0"
 }

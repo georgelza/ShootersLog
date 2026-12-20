@@ -29,7 +29,7 @@ import (
 	"testing"
 )
 
-// dialogStart resolves a Preferences path to an existing folder for the Browse… panels: a folder
+// dialogStart resolves a Settings path to an existing folder for the Browse… panels: a folder
 // stays as it is, a file (an app/script/database) opens its containing folder, and relative or ~
 // paths are resolved against the logbook root/home. A path that is not there yet falls back to root.
 func TestDialogStart(t *testing.T) {

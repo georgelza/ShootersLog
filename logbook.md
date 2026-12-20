@@ -1570,7 +1570,7 @@ header picks the catalogue — the same split ChamberSim uses with `.ts` files, 
 | SD emphasis | `statisticsConvention` = `sample` or `population` | which SD leads (§8.3) |
 | group basis | `groupBasis` = `centre` or `edge` | centre matches the reference figures; `edge` for a caliper on paper |
 
-Preferences and settings live in one JSON file, not in the registry and not in a hidden store — a logbook a user can inspect:
+Settings live in one JSON file, not in the registry and not in a hidden store — a logbook a user can inspect:
 
 ```json
 {
@@ -1599,6 +1599,7 @@ Preferences and settings live in one JSON file, not in the registry and not in a
   "referenceLength_mm": 20,
   "statisticsConvention": "sample",
   "groupBasis": "centre",
+  "logLevel": "info",
   "listen": "127.0.0.1:0"
 }
 ```
@@ -1664,7 +1665,7 @@ comes to the front; plain executables run directly with the load path. A blank b
 program's usual name in the home folder; a bare binary with no home is resolved through `PATH`. The
 `Open in …` button chooses the program from the load's source/extension (`.csrload` → ChamberSim,
 `.grtload` → GRT, QuickLoad formats → QuickLoad). Empty program fields mean that program cannot be
-launched, and the action reports its missing Preferences entry.
+launched, and the action reports its missing Settings entry.
 
 **`dataSources` chooses and locates the load-data libraries.** `projectiles`, `calibers` and
 `propellants` each pick one **active source**: `auto` (readable ChamberSim first, then GRT),
@@ -1680,7 +1681,9 @@ the base; ancestor folders are also checked so a build directory finds a reposit
 
 **`zoomStep`** is the wheel's sensitivity: one notch multiplies the view by this factor (`1.15` is the default, and anything
 outside 1.01–3 is refused — a notch that doubles the page is a jump, not a zoom). The `+` and `−` buttons use the same value,
-so the two agree.
+so the two agree. **`logLevel`** (`error`, `info`, `debug` or `trace`, default `info`) is the minimum level
+written to `logs/logbook_<datetime>.log`; changing it in Settings applies immediately and logs the
+new level. The `logs/` folder is created under the logbook root on each program start (ignored by git).
 
 Both blocks are **optional and inert**: an empty `loads.roots` means no browsing, an empty
 `apps.chambersim` means no launch, and `dataSources` entries with no readable library leave the Load
@@ -2491,12 +2494,12 @@ dialog (with *Save as PDF*), while **File ▸ Save** (⌘S) writes it straight i
 and Word exports carry the tables and embedded overlay pictures too); the print stylesheet leaves only the report
 on the paper. In a browser use the browser's own *File ▸ Print*.
 
-#### 16.4.13 One toolbar, one Preferences, and files the page cannot open itself
+#### 16.4.13 One toolbar, one Settings, and files the page cannot open itself
 
 | Change | Where it went |
 |---|---|
 | **Save** left the toolbar | *File ▸ Save* (⌘S) — and the page saves every edit anyway, so the button was a second way to do nothing new |
-| **Units** left the toolbar | it is the **second page of Preferences** (§16.4.8's JSON is the first): `Preferences…` has `config.json` and `Units`, one Save button that writes whichever page is showing |
+| **Units** left the toolbar | it is the **second page of Settings** (§16.4.8's JSON is the first): `Settings…` has `config.json` and `Units`, one Save button that writes whichever page is showing |
 | **Report** left the toolbar | *Window ▸ Report* (⌘R), beside *Minimize*, *Zoom* and *Full Screen* — the toolkit's Window-menu role is a whole submenu and cannot carry an extra item, so those items are named explicitly. The report still opens as a tab in the title bar (§16.4.12) |
 
 In a browser (`logbook serve`) the two buttons stay, because a browser has no menus to hold them; the window hides them when it
@@ -2517,9 +2520,9 @@ returns a path, and the page posts that path to Go, which copies it into the ent
 The `-path` routes take a source path, copy it with the same code an upload uses, and write nothing outside the entry's own
 `source_artefacts/`, `photos/` and `chrono/`; only the window can produce a path, and the browser version never calls them.
 
-#### 16.4.14 One Preferences, and the load and shot numbers the record was missing
+#### 16.4.14 One Settings, and the load and shot numbers the record was missing
 
-**Preferences is one screen.** The two tabs (raw `config.json`, then the units) were the same file seen twice, and the
+**Settings is one screen.** The two tabs (raw `config.json`, then the units) were the same file seen twice, and the
 units are most of that file, so they are one form now — titled rows in the same style as the cards, grouped by what they
 change: **Logbook** (root, shooter), **Units** (every quantity), **Load files** (folders, extensions, depth), **Programs**
 (ChamberSim, GRT, QuickLoad), **Behaviour** (reference length, wheel zoom, statistics, group basis). One *Save* writes
@@ -2645,8 +2648,8 @@ has no time, no velocity and does not count in the session.
 
 #### 16.4.20 The window's colours come from config.json
 
-- **`config.json` has `"theme"`: `dark` (default) or `light`**, offered as *Theme* in Preferences ▸ Behaviour. The page sets
-  `data-theme` on `<html>` from it as soon as the config is read (and again after Preferences saves, and on reload), so the
+- **`config.json` has `"theme"`: `dark` (default) or `light`**, offered as *Theme* in Settings ▸ Behaviour. The page sets
+  `data-theme` on `<html>` from it as soon as the config is read (and again after Settings saves, and on reload), so the
   choice belongs to the logbook folder rather than to a browser profile.
 - it threw a real fault into relief: the report is rendered into the page (§16.4.19), and its stylesheet carried
   `body { margin:0; background:#fff }` — so opening the Report tab painted the whole window white until the program was
@@ -2655,9 +2658,9 @@ has no time, no velocity and does not count in the session.
 
 #### 16.4.21 The report's paper is a setting
 
-`config.json` carries `"report": { "pageSize": "A4", "orientation": "portrait" }` — offered in **Preferences ▸ Report**
+`config.json` carries `"report": { "pageSize": "A4", "orientation": "portrait" }` — offered in **Settings ▸ Report**
 (*Page size*: A4, A3, A5, Letter, Legal, Tabloid; *Orientation*: portrait, landscape; defaults A4 portrait).
-Preferences is the one editor: every key in `config.json` has a field there, and the screen is **six tabs**; the dialog is
+Settings is the one editor: every key in `config.json` has a field there, and the screen is **six tabs**; the dialog is
 one fixed size on every tab (900 × 720, sized to the largest — Units — so switching tabs never resizes the window) with the
 program's icon at its top right, and *About ShootersLog Logbook* shows the version and the one-line description only — no
 folder path, no entry count. Every key in the file has a field there — Logbook (root,
@@ -2672,7 +2675,7 @@ screen shows it) — so the scale never depends on the display choice. Wiring it
 `cfg.referenceLengthMm`, a name the JSON does not have (`referenceLength_mm` is the key), so it was always empty and its
 save was ignored; the default for *Set reference* now truly follows the setting. The report's
 `@page` rule is written from it (`size: A4 landscape; margin: 12mm`), so the print dialog's paper matches what the layout was
-computed for. Saving Preferences reloads an open report tab.
+computed for. Saving Settings reloads an open report tab.
 
 **Printing goes through our own Cocoa call on macOS.** The toolkit's print function (`runtime.WindowPrint`) sets
 `pInfo.orientation = NSPaperOrientationLandscape` on the shared `NSPrintInfo` (Wails `Application.m`), so a portrait setting
@@ -2699,7 +2702,7 @@ target's default again deletes the deviation rather than storing a duplicate of 
 - the report's load table resolves the same way (`unitsWith(units, t.Units)`), so the printed bullet diameter is `6.50 mm`
   for one target and `0.3079 in` for the next.
 
-Preferences also gained a little air: every tab's rows are in a grid with an **8 px** gap (the selects used to touch), and
+Settings also gained a little air: every tab's rows are in a grid with an **8 px** gap (the selects used to touch), and
 the fixed dialog grew to 800 × 792 to keep the largest tab (Units, 584 px) fitting on every tab.
 
 #### 16.4.23 Exported overlays join the photo library
@@ -2726,18 +2729,18 @@ and each target of a page exports to its own file (`…_t1_…`, `…_t2_…`).
 
 #### 16.4.25 Moving a dialog around
 
-The Preferences window and the photo viewer used to sit fixed in the centre of the screen, over the target you were
+The Settings window and the photo viewer used to sit fixed in the centre of the screen, over the target you were
 comparing them with. `makeMovable(dialog)` in `app.js` (run on every `<dialog>`) lets you **drag them by their heading** —
-for Preferences, its heading or its tab bar; for the viewer, **the picture itself** (`draggable="false"`, so the browser's
+for Settings, its heading or its tab bar; for the viewer, **the picture itself** (`draggable="false"`, so the browser's
 image-drag does not fight the mouse move). Buttons, fields, tabs, links and labels are left alone so clicks still land where
 they did. The dialog is clamped so a strip of it stays on screen, switches to `position: fixed` while it is moved, and
 resets to centred when it closes (`close` event), so it always opens centred next time.
 
-#### 16.4.26 Longer fields in Preferences
+#### 16.4.26 Longer fields in Settings
 
 Every setting in the dialog used the `.unit-row` grid (`1fr 240px`), sized for the small number boxes of the cards, so a
 unit dropdown cut its own name (`degrees from the firing point (de…`) and a program's path vanished after a few characters.
-Inside Preferences the row grid is now `minmax(160px, 1fr) minmax(0, 1fr)` — the control column takes half the
+Inside Settings the row grid is now `minmax(160px, 1fr) minmax(0, 1fr)` — the control column takes half the
 dialog (376 px instead of 240 px; a first pass at two thirds / 501 px looked far too wide and was pulled back a
 quarter) and inputs/selects fill it (`width: 100%`); the reference-length row keeps its number box beside the unit
 picker (`flex: 1`, picker `68px`). Measured: every unit's longest option fits (`cut off: []` on all six tabs) and
@@ -2822,7 +2825,7 @@ Three fixes around mapping chronograph shots:
   between sessions re-aligns the list.
 - **The Entry shows unsaved work until an explicit save.** `#entry-label` (and the open row in the Entry list) is
   normal `var(--text)` — white on dark, black on light — and `.dirty` turns it red (`var(--bad)`). A document-level
-  `input` listener marks it dirty as soon as anything is typed (selects and textareas included; dialogs and Preferences
+  `input` listener marks it dirty as soon as anything is typed (selects and textareas included; dialogs and Settings
   excluded), and every `save()` keeps it dirty; it is cleared only by `commitSave()` — **File ▸ Save**, **⌘S** (menu
   accelerator in the window, a `keydown` handler in a browser) or **Save As…** — and by `loadEntry` when another entry
   is opened. `commitFocusedField()` now also dispatches a `change` event when the blur did not fire one, so ⌘S while a
@@ -2943,10 +2946,10 @@ A first version of the rifle library:
   or old entry), setting it on first save of an old entry. The PUT response updates the page's `state.doc`
   timestamps without replacing other fields.
 - **Date/time formats:** config `dateFormat` (`dd/mm/yyyy` default, or `mm/dd/yyyy`) and `timeFormat` (`24h` default,
-  or `12h`), validated in `config.Load`, exposed in Preferences ▸ Behaviour. JS `fmtDate`/`parseDateValue`,
+  or `12h`), validated in `config.Load`, exposed in Settings ▸ Behaviour. JS `fmtDate`/`parseDateValue`,
   `fmtTime`/`parseClock`, `fmtStamp`; used in the entry list, entry label, Entry card date (formatted and editable
   back), Mapping list, drag envelope, hover card, editable time cells (12h values parsed back to `HH:MM:SS`),
-  rifle created/modified, and Preferences save refreshes the entry list. Report `dateText`/`clockText` use the
+  rifle created/modified, and Settings save refreshes the entry list. Report `dateText`/`clockText` use the
   same settings for the title, the Entry date row and the shot-table chronograph times.
 - **Load card layout:** the `select.rifle-select` override (`flex: 1 1 auto; width: 100%; max-width: none;
   text-align: left; padding: 4px 6px`) fixes it being capped by `.card dd select { max-width:110px }` and the
@@ -2970,7 +2973,7 @@ A first version of the rifle library:
 - **Dedicated rifle print.** `#rifle-print-view > #rifle-print-pane.rdoc` holds the printable sheet (rifle fields in
   their chosen units, dates in the chosen format, photo if present, a top summary line **Total shots · Entries**, and
   the shoot history listed newest date first, oldest last — no bottom total row — plus the updated note). `Print rifle
-  report` fills it, sets `@page { size: <Preferences ▸ Report>; margin: 12mm }` in `#rifle-print-style`, waits for the
+  report` fills it, sets `@page { size: <Settings ▸ Report>; margin: 12mm }` in `#rifle-print-style`, waits for the
   photo, adds `body.printing-rifle` and calls Wails `Print()` (or `window.print()` in a browser). The print CSS hides
   every body child except `#rifle-print-view` and shows it; `showView()` / the entry report's Print clear the class.
 - **Per-field units.** `target.units` and `rifle.units` are now keyed by field (`neckTension`, `shoulder`,
@@ -3132,7 +3135,7 @@ order. Field keys on disk are unchanged.
 #### 16.4.48 Propellant library, powder fill %, spin and supersonic flight
 
 **Propellant library as a powder picker.** The active propellant source is chosen in
-**Preferences ▸ Programs ▸ Load data sources** (`auto`, `chambersim`, `grt`, `none`). ChamberSim's
+**Settings ▸ Programs ▸ Load data sources** (`auto`, `chambersim`, `grt`, `none`). ChamberSim's
 `data/propellants/*.json` is located from its data folder or home (fallback: `../data/propellants`
 beside the logbook); GRT's `propellant` table comes from the GRT SQLite database (explicit path,
 live DB while GRT runs, or decrypted `.plain.db`). `GET /api/propellants` returns the active source's
@@ -3166,7 +3169,7 @@ shots the target uses. Tests cover powder snapshot import (`loadfile`), propella
 
 #### 16.4.49 Overlay value selection per target; gun link alignment
 
-The two overlay cards' rows are now selectable: **Preferences ▸ Overlay** has tick boxes under
+The two overlay cards' rows are now selectable: **Settings ▸ Overlay** has tick boxes under
 **Group** and **Chronograph** (defaults `overlay.group` = `es, wh, mr, poi, cep`, `overlay.chrono` =
 `shots, average, sd, sdPop, spread` in `config.json`), with a clickable **(i)** beside each heading
 listing every value and its meaning. Right-clicking the Group or Chronograph box on the right (or
@@ -3195,8 +3198,8 @@ row selection/override (`render_test.go`).
   the value column for long labels in both Go and canvas.
 - **Hints**: the Group hint now explains ATZ (and holes); both Group and Chronograph hints end with a new line
   `Right click to select/deselect which fields to include in the overlay box`; the right-click chooser hint drops the
-  “Saved in this… Preferences…” tail.
-- **Wheel zoom** is unticked by default; **Preferences ▸ Behaviour ▸ Wheel zoom by default** stores `wheelZoom` in
+  “Saved in this… Settings…” tail.
+- **Wheel zoom** is unticked by default; **Settings ▸ Behaviour ▸ Wheel zoom by default** stores `wheelZoom` in
   `config.json` (default false) and ticking the toolbar box updates that setting (never `logbook.json`).
 - Tests cover left rotation of pixels and page coordinates (`rotate_test.go`), wheel-zoom config persistence, and
   ATZ/flight rows with per-card visibility (`render_test.go`).
@@ -3208,7 +3211,7 @@ row selection/override (`render_test.go`).
   `time to target` / `supersonic→transonic` are shortened to `tof` / `s-t-s`, with the hint spelling
   them out (`tof (time to target)`, `s-t-s (supersonic→transonic)`).
 - The right-hand Group and Chronograph cards now render only the rows selected for the target (by
-  Preferences default or right-click override) — the same rows as its overlay box — and the report's
+  Settings default or right-click override) — the same rows as its overlay box — and the report's
   measurement tables follow the same selection. Unselected values remain untouched in `logbook.json`;
   only the display is filtered.
 
@@ -3267,7 +3270,7 @@ fields and unit overrides.
 #### 16.4.54 Load dropdowns gated by app links, projectile library, label order
 
 - The powder and bullet dropdowns appear only when the **active** source for that library (set in
-  Preferences ▸ Programs ▸ Load data sources) actually has records. With no readable library
+  Settings ▸ Programs ▸ Load data sources) actually has records. With no readable library
   **powder make/model**, **bullet make/model** and **bullet mass** are plain manual entry fields again.
 - ChamberSim's **projectile library** (`data/projectiles/*.json`) is read through
   `GET /api/projectiles` (`BulletLibrary`, `BulletRecord`: `mname`, `pname`, `gdia`, `glen`,
@@ -3421,7 +3424,7 @@ fields and unit overrides.
 
 #### 16.4.56 Programs as home + binary, GRT data sources, active library selection
 
-- **Programs Preferences** holds two fields per program (`ChamberSim`, `GRT`, `QuickLoad`), each
+- **Programs Settings** holds two fields per program (`ChamberSim`, `GRT`, `QuickLoad`), each
   with a **Browse…** button: **Home folder** (folder panel; the data base) and **Program / binary**
   (file panel for a `.app`, executable or shell script; the program may live outside Home, so its
   full path is kept as the binary pointer while Home stays the data base).
@@ -3438,7 +3441,7 @@ fields and unit overrides.
   database files (`*gordon*`/`*grt*.db`, `.sqlite`) are found anywhere under the base. This covers
   ChamberSim's fixed layout and GRT layouts that changed across versions.
 - **Load data sources** are chosen independently for **Projectiles**, **Calibers** and
-  **Propellants** in Preferences ▸ Programs: `auto` (readable ChamberSim first, then GRT),
+  **Propellants** in Settings ▸ Programs: `auto` (readable ChamberSim first, then GRT),
   `chambersim`, `grt` or `none` (manual fields). Only the active source is read — sources are not
   merged, so the same bullet is not duplicated. Optional explicit paths live in `dataSources`
   (`chambersim` data folder, `grtProjectiles` XML/JSON folder, `grtSQLite` **GRT plain SQLite
@@ -3455,16 +3458,29 @@ fields and unit overrides.
   rendered as a dropdown only when its active source returned records. Empty sources leave the
   original manual text/number boxes (caliber, bullet make/model/mass, powder make/model), and the
   rifle dialog's caliber field follows the same rule.
-- **Settings → Preferences wording.** Visible menu and dialog labels use **Preferences… /
-  Preferences**; internal ids/classes remain. On macOS 13+ AppKit automatically rewrites a
-  `Preferences…` application-menu item to `Settings…` with a gear icon when linked against the
-  macOS 13 SDK; `menu_title_darwin.m` disables that rewrite for this process (`_updateSettingsMenuItemIfNeeded`)
-  and restores the `Preferences…` title and clears the icon again on DOM ready.
+- **Settings wording (macOS standard).** Visible menu and dialog labels use **Settings… / Settings**
+  everywhere (internal ids/classes such as `btn-settings`/`prefs` remain). On macOS 13+ AppKit
+  automatically renames `Preferences…` to `Settings…` with a gear icon; that is now treated as the
+  standard, so the menu declares **Settings…** directly and no override is installed.
+- **Interaction log.** `internal/logging` creates a fresh `logs/logbook_<datetime>.log` under the
+  logbook root on every program start (and when another logbook root is opened) and writes
+  timestamped lines at four levels: `error`, `info`, `debug`, `trace`. `config.json` gained
+  `logLevel` (default `info`); Settings ▸ Behaviour exposes it, and saving a new level via
+  `/api/config` calls `logging.SetLevel` immediately, logs `log level changed: old -> new` (written
+  even when the new level is `error`) and continues at the new level. Server requests are logged by
+  `withLogging` (mutations at info, reads/debug, failures at error; trace adds request URIs), key
+  handlers log entry create/open/rename/delete, imports, exports and open-in-program at info, and
+  the page posts user status messages (`setHint`, info), API failures (error), menu actions (debug)
+  and clicks/field changes (trace) to `POST /api/log`, which respects the active level. The current
+  log path is shown in the Settings hint and returned with `/api/config`; `logs/` is ignored by git.
+  Tests cover level filtering/new-file/level-change (`internal/logging/logging_test.go`),
+  `/api/log` and runtime level change (`internal/httpserver/logging_test.go`) and config
+  normalization (`config_test.go`).
 - Tests cover legacy config migration and program objects (`config_test.go`), program resolution
   and launch selection (`loads_test.go`), GRT XML/SQLite parsing/dedup/encrypted-header skip, active
   source selection and manual fallback (`sources_test.go`).
 
-#### 16.5 Preferences and units
+#### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it
 (fourteen quantities in the table of §9.3, exercised end to end). The conditions card is the proof that the environment
@@ -3562,11 +3578,11 @@ the system dialog, and the program is one icon instead of a browser tab.
   canvas and the report are the same code — nothing in `internal/` changed;
 - the menu bar is **ShootersLog Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
   it is called — the first build had **File** first, so its items appeared under *Logbook*. The application menu is now
-  declared first and explicitly: **ShootersLog Logbook** → *Preferences…* (⌘, — the **settings screen** below), *Reload Configuration*
+  declared first and explicitly: **ShootersLog Logbook** → *Settings…* (⌘, — the **settings screen** below), *Reload Configuration*
   (reads `config.json` again and redraws the page's units), *Quit ShootersLog Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
   a **folder** panel: the logbook itself or one entry, below), *Save* (⌘S), *Save As…* (⇧⌘S, a copy of the record where the
   user chooses). **Help** → *About ShootersLog Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
-- **the preferences screen is in the window**: *ShootersLog Logbook ▸ Preferences…* shows `config.json` in a monospaced editor with the
+- **the preferences screen is in the window**: *ShootersLog Logbook ▸ Settings…* shows `config.json` in a monospaced editor with the
   file's path above it. Saving is validated on the Go side (`config.SaveText`: it must be a JSON object of the settings'
   shape) before anything is written, so a broken edit cannot leave settings the program would then use; the error is shown
   in the screen and the file is untouched. A good save reloads and redraws the page (units, load folders, programs);

@@ -43,6 +43,7 @@ import (
 
 	"logbook/internal/config"
 	"logbook/internal/httpserver"
+	"logbook/internal/logging"
 	"logbook/internal/store"
 )
 
@@ -80,6 +81,13 @@ func main() {
 		}
 		s.Units = cfg
 		server.Config = cfg
+		rootDir := abs(*root)
+		if logPath, err := logging.Open(rootDir, cfg.LogLevel); err != nil {
+			log.Printf("could not open interaction log: %v", err)
+		} else {
+			logging.Infof("application started: version=%s root=%s log=%s", version, rootDir, logPath)
+			logging.Debugf("settings loaded: log level=%s", cfg.LogLevel)
+		}
 	}
 	app := &App{root: abs(*root), store: s, config: cfg, server: server, version: version}
 
@@ -106,7 +114,7 @@ func main() {
 		AssetServer: &assetserver.Options{Handler: handler},
 		Menu:        app.menu(),
 		OnStartup:   app.startup,
-		OnDomReady:  app.domReady,
+		OnShutdown:  app.shutdown,
 		Bind:        []interface{}{app},
 		Mac: &mac.Options{
 			TitleBar:   mac.TitleBarDefault(),

@@ -34,11 +34,11 @@ import (
 //
 // On macOS the *first* submenu is the application menu, whatever it is called — which is why the
 // File items were showing up under the program's name: the File submenu was first. The application
-// menu is therefore declared first and explicitly ("ShootersLog": Preferences, Reload, Quit),
+// menu is therefore declared first and explicitly ("ShootersLog": Settings, Reload, Quit),
 // followed by File (new, open, save, save as, print), Edit, Tools, Window and Help.
 func (a *App) menu() *menu.Menu {
 	application := menu.NewMenuFromItems(
-		menu.Text("Preferences…", keys.CmdOrCtrl(","), func(*menu.CallbackData) {
+		menu.Text("Settings…", keys.CmdOrCtrl(","), func(*menu.CallbackData) {
 			// the page shows the settings screen: config.json, edited in the window itself
 			a.emit("preferences")
 		}),

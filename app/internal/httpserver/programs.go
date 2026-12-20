@@ -11,7 +11,7 @@
 //   Revised               :   20 Dec 2026 @ 12:00
 //
 //   Launching a load file in the program that made it: the program's folder and binary come from
-//   Preferences (apps.chambersim, apps.grt, apps.quickload), and .app bundles on macOS are opened
+//   Settings (apps.chambersim, apps.grt, apps.quickload), and .app bundles on macOS are opened
 //   through LaunchServices so an already-running copy comes to the front.
 //
 //   Functions/Types:
@@ -204,7 +204,7 @@ func (s *Server) openInProgram(role, loadPath string) (string, error) {
 	}
 	binary := s.resolveProgramBinary(role, p)
 	if binary == "" {
-		return "", fmt.Errorf("no %s program configured in Preferences (apps.%s)", label, strings.ToLower(role))
+		return "", fmt.Errorf("no %s program configured in Settings (apps.%s)", label, strings.ToLower(role))
 	}
 	isMacApp := runtime.GOOS == "darwin" && strings.HasSuffix(strings.ToLower(binary), ".app")
 	var parts []string

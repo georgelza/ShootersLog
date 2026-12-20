@@ -21,7 +21,7 @@ logbook/          the logbook folder
 ├── data/         the shoot records: one folder per entry (your data)
 ├── rifles/       the rifle library: one <name>_<caliber>/ folder per rifle (rifle.json + photos/)
 ├── app/          the program: every source file, and the built window in app/build/bin
-├── config.json   the settings (Preferences)
+├── config.json   the settings (Settings)
 ├── index.json    the derived list of entries (written on save)
 ├── Makefile      arm64 / linux / win / run / deploy builds
 ├── run.sh        starts the built window
@@ -157,7 +157,7 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 
 ```
 ┌ title bar ──────────────────────────────────────────────────────────────────────────────────┐
-│ Logbook         │ Logbook · Report ×                │ …entry name… │[Report] [Preferences…] │
+│ Logbook         │ Logbook · Report ×                │ …entry name… │[Report] [Settings…] │
 ├ sidebar (left) ─┬ canvas (middle) ──────────────────┬ cards (right)─────────────────────────┤
 │ Entry           │ toolbar: Look · Set reference ·   │ Entry                                 │
 │ Target     │ Point of aim · Mark impact ·      │ Conditions                            │
@@ -385,8 +385,8 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | Field | Meaning | On disk |
 |:---|:---|:---|
 | gun | the firearm (name) | `target.gun.name` |
-| caliber | cartridge designation, e.g. `6.5CM`. When the active **caliber library** in Preferences has records (ChamberSim or GRT), this is a dropdown of its calibers (current off-list values and Custom… stay possible); choosing one fills the target's bullet diameter. Changing to another cartridge when load data exists asks **Keep load / Clear load / Cancel**; without a readable library it is plain manual text | `target.caliber` |
-| bullet make | projectile manufacturer. When the active **projectile library** in Preferences has records (ChamberSim `data/projectiles/*.json`, GRT `projectiles/*.projectile.xml` or GRT SQLite), this is a dropdown of its manufacturers; without a readable library it is a manual text field. Custom… stays available | `load.bulletMake` |
+| caliber | cartridge designation, e.g. `6.5CM`. When the active **caliber library** in Settings has records (ChamberSim or GRT), this is a dropdown of its calibers (current off-list values and Custom… stay possible); choosing one fills the target's bullet diameter. Changing to another cartridge when load data exists asks **Keep load / Clear load / Cancel**; without a readable library it is plain manual text | `target.caliber` |
+| bullet make | projectile manufacturer. When the active **projectile library** in Settings has records (ChamberSim `data/projectiles/*.json`, GRT `projectiles/*.projectile.xml` or GRT SQLite), this is a dropdown of its manufacturers; without a readable library it is a manual text field. Custom… stays available | `load.bulletMake` |
 | bullet diameter | bullet diameter. When a rifle is selected its `rifle.json` `bulletDiameter_mm` is imported; editing the caliber fills it from the active caliber library (e.g. 6.5 Creedmoor → 6.71 mm). It can be zeroed to clear it | `target.bulletDiameter_mm` |
 | bullet model | projectile model. Dropdown of the chosen manufacturer's models from the active projectile library under the same conditions, filtered to bullets whose `gdia` matches the target's **bullet diameter** (0.013 mm tolerance for inch conversions/rounding). When the typed diameter is the cartridge's **bore** diameter (e.g. 6.5 mm for 6.5 Creedmoor), the active caliber library (ChamberSim `data/calibers/*.json`, GRT `calibers/*.caliber` or GRT SQLite) resolves it to the **groove** diameter (6.71 mm) so the matching 6.5 mm bullets are listed. With no bullet diameter, selected rifle or recognised caliber, all models for the make are listed so picking one fills the diameter and mass. Every option shows `model · calibre designation · weight` (e.g. `ELD Match Extremely Low Drag Match 26333 · .264 · 147 gr`), and picking one fills mass, length, G1/G7 BC, tail data and the target's bullet diameter. Without a readable library it is a manual text field | `load.bulletModel` |
 | bullet mass | projectile weight (gr / g). Dropdown of the library weights for the chosen make/model when the projectile library has records (with its unit picker); otherwise the manual number entry. Choosing **— no mass —** or entering 0/blank via Custom… clears it | `load.projectileMass_gr` |
@@ -409,7 +409,7 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | primer lot | primer lot | `load.primerLot` |
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
 | powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% appends **(C)** in red; the unit dropdown switches the free/over amount between **ml** and **gr** (grains of water), and hover the value for the inputs. ChamberSim reports the same ratio as its **Load ratio** in the result panel and ladder table (`charge / (bulk density × case volume left by the bullet)`). The percentage (rounded to two decimals) is stored as `load.powderFill_percent` in `logbook.json` and refreshed whenever the load/geometry changes; it is omitted when not computable | stored `load.powderFill_percent` (derived)
-| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim / GRT / QuickLoad** hands that file to the matching program set in Preferences (which opens it and comes to the front) | `load.path` |
+| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim / GRT / QuickLoad** hands that file to the matching program set in Settings (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
 under `data/<entry>/loads/<target>/<target or plate>/<file>` (ChamberSim, GRT or another configured type),
@@ -432,7 +432,7 @@ is copied into the entry and a warning offers **Keep rifle** (cancel the import)
 &lt;matching rifle&gt;** (when a rifle profile with the file's cartridge exists, preferring the file's
 `GunName`), or **Unlink rifle & import**.
 
-**Load data libraries come from one active source per category.** Preferences ▸ Programs holds the
+**Load data libraries come from one active source per category.** Settings ▸ Programs holds the
 program base folders and binaries (with Browse… buttons) and the **Load data sources**: the active
 source for **Projectiles**, **Calibers** and **Propellants** (`Auto`, `ChamberSim`, `GRT` or
 `Manual only`), plus optional explicit paths for ChamberSim's data folder, GRT's projectiles XML/JSON
@@ -481,7 +481,7 @@ start-pressure constants for the nine primer types, GRT's database has no brass/
 those fields stay manual.
 
 **Each target may show its load in units of its own.** The unit picker beside a load value normally
-follows the settings (`Preferences ▸ Units`); changing it here is saved **for that target only**, in the
+follows the settings (`Settings ▸ Units`); changing it here is saved **for that target only**, in the
 record as a deviation from `config.json` (`target.units`, e.g. `{"diameter": "mm"}`) — so on one page a
 6.5 CM target's bullet diameter reads `6.5 mm` while a .308 target's reads `0.3079 in`, and the report
 prints each target's load in its own unit. Choosing the default again removes the deviation.
@@ -519,7 +519,7 @@ its profile on the right in three tabs:
 | **Photos** | all rifle photos as a gallery: **Add photo…** selects **multiple** photos at once (first becomes primary if there is none yet), a star overlaid on each thumbnail (**★** primary, **☆** make this the primary — swaps it into the primary slot and moves the old primary into the extras), and a small **−** overlaid on each thumbnail removes it (removing the primary promotes the next one) |
 | **Registration** | barrel serial number, action serial number, gun license number, gun license issue date, gun license expiry date, created (read-only), modified (read-only), notes |
 
-- Every numeric measurement has a **unit dropdown**: it shows the default from Preferences ▸ Units;
+- Every numeric measurement has a **unit dropdown**: it shows the default from Settings ▸ Units;
   choosing another unit stores an override on that rifle field (`units`, e.g.
   `{"barrelLength_mm": "in"}`) and changes only that field's display; values are kept in the base unit
   internally. **Picatinny angle** and **scope mount cant** are numbers with a fixed `MOA` label;
@@ -663,7 +663,7 @@ on — show the **Group** values (`shots`, `ES` and angle, `W / H`, `MR`, `POI`,
 and the **Chronograph** values (`shots`, `average`, `sd (n−1)`, `sd (n)`, `spread`, `tof`, `s-t-s`,
 `spin`). The right-hand Group/Chronograph cards and the report measurement tables show the same
 selected rows as the overlays — all values always stay stored in `logbook.json`. Which values appear
-is set as a default in **Preferences ▸ Overlay**
+is set as a default in **Settings ▸ Overlay**
 (a tick box per value, saved in `config.json` as `overlay.group` / `overlay.chrono`). The **(i)**
 beside **Group** and **Chronograph** explains each value; the Group hint includes **ATZ**.
 
@@ -678,7 +678,7 @@ choose the values for the open target only. The choice is saved on that target a
 `logbook.json`, so the entry carries its own configuration; **Use defaults** there removes the
 override and returns to `config.json`.
 
-The speeds are stored in m/s and displayed in the chosen velocity unit (`Preferences ▸ Units`); the
+The speeds are stored in m/s and displayed in the chosen velocity unit (`Settings ▸ Units`); the
 statistics are computed on the m/s values, so the unit only changes how they are shown. The report's
 session table prints the same five figures.
 
@@ -692,7 +692,7 @@ session table prints the same five figures.
 | **Set reference** | click the two ends of a known length on the paper, then type that length in millimetres — the scale is computed from the two points |
 | **Point of aim** | one click where the rifle was pointed; uses the selected target, and makes a new one if none is selected; then returns to *Look* |
 | **Mark impact** | one click per hole, numbered in the order you click; needs a target, a scale and an aim, and binds the hole to the shot chosen in *Chronograph Mappings* if one is |
-| zoom `−` `%` `+` **Fit**, **wheel** | the view; *wheel* enables the mouse wheel for zoom (unticked by default; **Preferences ▸ Behaviour ▸ Wheel zoom by default** sets the starting state and stores it as `wheelZoom` in `config.json`) |
+| zoom `−` `%` `+` **Fit**, **wheel** | the view; *wheel* enables the mouse wheel for zoom (unticked by default; **Settings ▸ Behaviour ▸ Wheel zoom by default** sets the starting state and stores it as `wheelZoom` in `config.json`) |
 | **↺ 90°** | rotates the page's photograph 90° left after it was added (or replaced), turning the reference points, aim, holes, number placement and overlay boxes with it. Useful when a portrait/landscape phone photo came in sideways |
 | **Tools ▸ Export ▸ Overlay** | writes the **selected target's** overlay — the page's photograph with that target's marks and the ticked cards — to `output_artefacts/` (`<page>_t<n>_<calibre>_<powder>_<charge>_overlay.png`); needs a page and a target selected, with an aim, holes and a scale. The file appears under Photos with an `export` badge |
 
@@ -713,7 +713,7 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 
 | Menu | Items |
 |:---|:---|
-| **ShootersLog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit ShootersLog Logbook* (⌘Q) |
+| **ShootersLog Logbook** | *Settings…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit ShootersLog Logbook* (⌘Q) |
 | **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose · *Print…* (⌘P) — the entry report while the Report tab is showing, or the selected rifle's report while the Rifles dialog is open |
 | **Edit** | the platform's usual items |
 | **Tools** | *Import Entries…* — copy one or more complete entry data packs into this logbook · *Import Rifle…* — copy a rifle data pack into `rifles/` · *Export ▸ Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Export ▸ Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Export ▸ Overlay* — write the selected target's overlay PNG to `output_artefacts/` |
@@ -759,7 +759,7 @@ browser, use the browser's own *File ▸ Print*.
 The heading is **ShootersLog - Logbook** with the program's icon at the right of the heading line (no date
 — the day is in the table below). The report is rendered into the tab itself rather than into a frame,
 so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
-The paper — size and orientation — is the one chosen in **Preferences ▸ Report** (default A4 portrait); the
+The paper — size and orientation — is the one chosen in **Settings ▸ Report** (default A4 portrait); the
 print dialog opens on that paper turned the right way. Page breaks are set for it (12 mm margins):
 a target starts a new sheet with its heading and first target together, and **every target is on one
 sheet of its own** — a page of four targets prints as four sheets, each holding that target's load table
@@ -786,14 +786,14 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ---
 
-## Preferences (ShootersLog Logbook ▸ Preferences…)
+## Settings (ShootersLog Logbook ▸ Settings…)
 
-**Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`) and **Time format** (`24h` or
-`12h`). Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date
+**Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`), **Time format** (`24h` or
+`12h`) and **Log level**. Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date
 format; chronograph times in the Chronograph Mappings list, drag envelope, hover card, time cells and report follow
 the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
 
-**Preferences is the one place settings are edited.** Every setting in `config.json` has a field here — the
+**Settings is the one place settings are edited.** Every setting in `config.json` has a field here — the
 file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs,
 Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
 one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top
@@ -806,7 +806,7 @@ the Git repository as a clickable link.
 | **Units** | the chosen unit of every quantity (see below) |
 | **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work) · *Extensions* · *Depth* |
 | **Programs** | each program is **Home folder** + **Program / binary** (ChamberSim, GRT, QuickLoad), each with **Browse…**: a folder panel for Home and a file panel for the program (a macOS `.app` bundle, executable or shell script; the program may live outside Home, in which case its full path is kept as the binary pointer and Home remains the data base). Under **Load data sources**: active source for *Projectiles*, *Calibers* and *Propellants* (`Auto` — ChamberSim then GRT, `ChamberSim`, `GRT`, `Manual only`), plus optional explicit paths (with Browse…) for *ChamberSim data folder* (folder), *GRT projectiles folder* (folder) and *GRT plain SQLite database* (file). Blank paths are found by crawling each program's Home folder (and nearby ancestors) for `projectiles`/`calibers`/`propellants` folders holding **JSON or XML**, and GRT SQLite `.db` files anywhere under the base. The active source only is read; no library means manual fields |
-| **Behaviour** | *Reference length* — the default for the scale, a value **and its unit** (`mm` or `in`; stored in mm, shown as chosen) · *Wheel zoom step* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim |
+| **Behaviour** | *Reference length* — the default for the scale, a value **and its unit** (`mm` or `in`; stored in mm, shown as chosen) · *Wheel zoom step* · *Wheel zoom by default* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim · *Date format* · *Time format* · *Log level* — `error`, `info`, `debug` or `trace` (applies immediately on Save and logs the new level) |
 | **Report** | *Page size* — A4, A3, A5, Letter, Legal or Tabloid · *Orientation* — portrait or landscape: the paper the report prints on (stored as `report.pageSize`, `report.orientation`; default A4 portrait) |
 
 ### Units
@@ -814,10 +814,10 @@ the Git repository as a clickable link.
 Each quantity has its own chosen unit (the default); an entry can carry its own units for a value, and a
 target's load can deviate per value again (stored on the target).
 
-In the Preferences dialog the fields take half of each row, so a full unit name or program path is
+In the Settings dialog the fields take half of each row, so a full unit name or program path is
 readable rather than clipped.
 
-**Dialogs can be moved.** Drag the **Preferences** window by its heading or tab bar, and drag
+**Dialogs can be moved.** Drag the **Settings** window by its heading or tab bar, and drag
 the **photo viewer** by the picture itself to anywhere on screen; fields, tabs and buttons still work as
 usual. A dialog opens centred again the next time it is shown. Values are stored in the entry's units in the file and in SI in memory, so switching
 units never changes a number's meaning.
@@ -841,6 +841,24 @@ units never changes a number's meaning.
 | Wind speed | m/s, fps, km/h, mph, kn | m/s |
 | Wind direction | degrees, compass | degrees |
 
+### Interaction log
+
+Each time the program opens it creates a new `<logbook root>/logs/logbook_<datetime>.log` file (the
+`logs/` folder is ignored by git). Every interaction is timestamped and tagged with its level:
+
+| Level | What is written |
+|:---|:---|
+| **error** | failed operations and failed HTTP responses (4xx/5xx), client API errors |
+| **info** | lifecycle lines (start/close, root/log switches, settings saved, log level changes), user actions/status messages, entry open/create/rename/delete, chrono/photo/load imports, report/export/open-in-program, non-autosave mutations |
+| **debug** | plus HTTP request details, autosaves, library/config reads and menu actions |
+| **trace** | plus request URIs, UI button clicks and field changes |
+
+The active minimum level is **Settings ▸ Behaviour ▸ Log level** (`config.json` `logLevel`, default
+`info`). Changing it while the program runs applies immediately on *Save*, writes the change line
+with the new level, and then continues logging at the new level. The current log file path is shown
+in the Settings hint and returned by `/api/config`. The page also posts UI events to `/api/log`
+(level-filtered by the server).
+
 ---
 
 ## What is on disk
@@ -848,8 +866,9 @@ units never changes a number's meaning.
 ```
 <logbook>/                          the logbook folder (where run.sh and config.json are)
 ├── run.sh                          starts the window
-├── config.json                     the settings (Preferences)
+├── config.json                     the settings (Settings)
 ├── index.json                      every entry: date, location, shooter, its pages, each page's targets
+├── logs/                           per-run interaction logs logbook_<datetime>.log (ignored)
 ├── rifles/                         the rifle library: <name>_<caliber>/{rifle.json,photos/}
 ├── data/                           the shoot records — one folder per entry
 │   └── 12122026_Vlakplaas_GLeonard/        ddmmyyyy_<location>_<shooter>
@@ -1009,7 +1028,7 @@ managed by **File ▸ Rifles…** (the library dialog):
 **File ▸ Rifles… functionality.** The library dialog has the rifle list on the left with **+** (new) and
 **−** (delete, with confirmation; entries keep the values already copied to them); picking a name shows
 the tabs **Rifle · Barrel & Action · Trigger, Sights & Muzzle · Registration · Photos · Report**. Every
-measured field has the Preferences default unit and its own unit dropdown; the dialog can be resized by
+measured field has the Settings default unit and its own unit dropdown; the dialog can be resized by
 the bottom-right tab; **Save** writes to `rifles.json` (atomic, directly — no external service), **Close**
 asks before discarding unsaved edits. **Photos** manages the whole gallery with multiple upload, the star
 to choose the primary/favourite and the small **−** to remove; the **Report** tab caches the per-entry

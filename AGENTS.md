@@ -20,7 +20,7 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   `app/print_*.go`; `wails.json` names the product `ShootersLog`. Build with the Makefile targets,
   never hand-run a different Wails version. Native menu items live in `app/menu.go` and emit actions
   on the `menu` event handled by `bindWindow()` in `app.js`.
-- **Files are the contract.** `config.json` holds settings only (edited through Preferences), each
+- **Files are the contract.** `config.json` holds settings only (edited through Settings), each
   entry is `data/<entry>/logbook.json`, `rifles/<name>_<caliber>/{rifle.json,photos/}` is the rifle
   library, and `index.json` is derived (`entries` + `rifles` arrays). Preserve existing JSON keys and read old records: the unit codec in
   `internal/store/units.go` converts older plain keys (`coal`, `caseVolume`, `bulletDiameter`, …)
@@ -30,7 +30,7 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   `/rifles/`, `/app/build/` and `/deploy/`; do not commit entries, photos, databases, original
   GRT/ChamberSim databases, or sample load-data CSVs. Load files chosen in the UI are copied into the
   entry's `loads/` folder; never write into the original load folder. Only read ChamberSim data
-  (e.g. `data/propellants/*.json`) from the folders set in Preferences (`apps`/`dataSources`); do not bundle its
+  (e.g. `data/propellants/*.json`) from the folders set in Settings (`apps`/`dataSources`); do not bundle its
   database.
 - **New behaviour gets a test.** Add Go tests beside the package (`*_test.go`) and run
   `cd app && go test ./...` before committing. Check the page script with
@@ -93,8 +93,9 @@ make deploy           # build all three platforms and package into deploy/
 │   ├── cmd/devserver/        development-only browser server
 │   ├── frontend/             generated Wails bindings and empty frontend shell
 │   └── testdata/
-├── config.json           settings (Preferences; units, loads roots, apps, report, overlay, wheelZoom, …)
+├── config.json           settings (Settings; units, loads roots, apps, report, overlay, logLevel, …)
 ├── index.json            derived entry list
+├── logs/                 per-run interaction logs logbook_<datetime>.log (ignored)
 ├── rifles/<name>_<caliber>/  rifle.json + photos/ (ignored)
 ├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/, photos/
 ├── packaging/            prepare.sh, package.sh, Dockerfile.linux, README.md, DEPLOY.md
@@ -110,7 +111,8 @@ make deploy           # build all three platforms and package into deploy/
   `dataSources` (active source per projectiles/calibers/propellants plus explicit ChamberSim data,
   GRT projectiles XML and GRT SQLite paths), `report.pageSize/orientation`,
   `overlay.group/chrono` (default overlay rows), `referenceLength_mm/Unit`, `zoomStep`, `wheelZoom`,
-  `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat` and `listen`. Per-target unit
+  `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat`, `logLevel` (`error`/`info`/`debug`/`trace`)
+  and `listen`. Per-target unit
   deviations live in `target.units`; per-target overlay overrides live in `target.overlay` and
   `target.overlayShow`.
 - **Derived vs stored.** Energy, power factor, target velocity, time of flight, supersonic→transonic

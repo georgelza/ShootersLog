@@ -41,6 +41,7 @@ import (
 
 	"logbook/internal/config"
 	"logbook/internal/httpserver"
+	"logbook/internal/logging"
 	"logbook/internal/store"
 )
 
@@ -76,6 +77,12 @@ func serve(args []string) {
 		log.Fatal(err)
 	}
 	url := "http://" + ln.Addr().String() + "/"
+	if logPath, err := logging.Open(*root, cfg.LogLevel); err != nil {
+		log.Printf("could not open interaction log: %v", err)
+	} else {
+		defer logging.Close()
+		logging.Infof("development server started: root=%s url=%s log=%s", *root, url, logPath)
+	}
 	srv := &httpserver.Server{Store: s, Config: cfg}
 	fmt.Println("ShootersLog Logbook — development server —", url, "— root", *root)
 	if *open {

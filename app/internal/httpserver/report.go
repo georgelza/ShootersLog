@@ -63,6 +63,7 @@ import (
 
 	"logbook/internal/config"
 	"logbook/internal/groupmath"
+	"logbook/internal/logging"
 	"logbook/internal/model"
 	"logbook/internal/render"
 )
@@ -75,6 +76,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
+	logging.Infof("report opened: %s", dir)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(body))
 }
@@ -667,7 +669,7 @@ func clock(c *model.Clock) string {
 	return string(*c)
 }
 
-// dateText shows an entry's stored yyyy-mm-dd date in Preferences' date format.
+// dateText shows an entry's stored yyyy-mm-dd date in Settings' date format.
 func (s *Server) dateText(v string) string {
 	format := "dd/mm/yyyy"
 	if s.Config != nil && s.Config.DateFormat == "mm/dd/yyyy" {
@@ -683,7 +685,7 @@ func (s *Server) dateText(v string) string {
 	return v
 }
 
-// clockText shows a chronograph time in Preferences' time format: 24h or 12h with AM/PM.
+// clockText shows a chronograph time in Settings' time format: 24h or 12h with AM/PM.
 func (s *Server) clockText(c *model.Clock) string {
 	if c == nil {
 		return "—"

@@ -157,7 +157,7 @@ type Config struct {
 	} `json:"overlay"`
 
 	ReferenceLengthMm float64 `json:"referenceLength_mm"`
-	// ReferenceLengthUnit is how that default is shown in Preferences: "mm" or "in". The value itself
+	// ReferenceLengthUnit is how that default is shown in Settings: "mm" or "in". The value itself
 	// is always stored in millimetres, so the scale never depends on the display choice.
 	ReferenceLengthUnit  string  `json:"referenceLengthUnit"`
 	ZoomStep             float64 `json:"zoomStep"`  // one wheel notch multiplies the view by this
@@ -167,7 +167,10 @@ type Config struct {
 	// DateFormat is how dates are shown: "dd/mm/yyyy" or "mm/dd/yyyy". TimeFormat is "24h" or "12h".
 	DateFormat string `json:"dateFormat"`
 	TimeFormat string `json:"timeFormat"`
-	Listen     string `json:"listen"`
+	// LogLevel is the minimum level written to logs/logbook_<datetime>.log: "error", "info",
+	// "debug" or "trace". Changing it in Settings applies immediately.
+	LogLevel string `json:"logLevel"`
+	Listen   string `json:"listen"`
 }
 
 // catalytic: the unit tables, in the order the UI shows them.
@@ -266,6 +269,7 @@ func Default() *Config {
 		GroupBasis:           "centre",
 		DateFormat:           "dd/mm/yyyy",
 		TimeFormat:           "24h",
+		LogLevel:             "info",
 		Listen:               "127.0.0.1:0",
 	}
 	for _, q := range quantities {
@@ -340,9 +344,18 @@ func Load(root string) (*Config, error) {
 	if c.TimeFormat != "12h" {
 		c.TimeFormat = "24h"
 	}
+	c.normalizeLogLevel()
 	c.migrateApps(root)
 	c.normalizeDataSources()
 	return c, nil
+}
+
+func (c *Config) normalizeLogLevel() {
+	switch c.LogLevel {
+	case "error", "info", "debug", "trace":
+	default:
+		c.LogLevel = "info"
+	}
 }
 
 // normalizeDataSources keeps the active-source choices valid and trims the explicit paths.
@@ -534,6 +547,7 @@ func migrateProgram(p *Program, root string) {
 func (c *Config) Save(root string) error {
 	// A legacy program value that arrived through the API (not Load) has nowhere to be written in
 	// the two-field form; migrate it first so a save never silently drops it.
+	c.normalizeLogLevel()
 	migrateProgram(&c.Apps.ChamberSim, root)
 	migrateProgram(&c.Apps.GRT, root)
 	migrateProgram(&c.Apps.QuickLoad, root)

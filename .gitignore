@@ -17,5 +17,6 @@ app/build/
 data/
 deploy/
 log/
+logs/
 rifles/
 Screenshot*

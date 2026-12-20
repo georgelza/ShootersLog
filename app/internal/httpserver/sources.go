@@ -11,7 +11,7 @@
 //   Revised               :   20 Dec 2026 @ 12:00
 //
 //   Where the load-data libraries (projectiles, calibers, propellants) come from: the active source
-//   chosen in Preferences, read from ChamberSim's JSON folders, GRT's projectiles/calibers XML
+//   chosen in Settings, read from ChamberSim's JSON folders, GRT's projectiles/calibers XML
 //   folders or GRT's SQLite database. When no source is readable the library is empty and the page
 //   keeps the manual entry boxes.
 //

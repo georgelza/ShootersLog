@@ -143,6 +143,28 @@ func TestWheelZoomDefaultsOffAndPersists(t *testing.T) {
 	}
 }
 
+// LogLevel defaults to info and must be one of error, info, debug or trace.
+func TestLogLevelDefaultsAndNormalizes(t *testing.T) {
+	if Default().LogLevel != "info" {
+		t.Errorf("default log level = %q, want info", Default().LogLevel)
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"logLevel":"trace"}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil || cfg.LogLevel != "trace" {
+		t.Errorf("saved log level = %q, err %v", cfg.LogLevel, err)
+	}
+	if err := SaveText(root, []byte(`{"logLevel":"verbose"}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load(root)
+	if err != nil || cfg.LogLevel != "info" {
+		t.Errorf("invalid log level should fall back to info, got %q, err %v", cfg.LogLevel, err)
+	}
+}
+
 // An older config.json holds apps as command strings, and a folder value is a valid GRT home.
 // Load migrates them into home + binary; Save writes the two-field form.
 func TestLegacyProgramStringsMigrateToHomeAndBinary(t *testing.T) {

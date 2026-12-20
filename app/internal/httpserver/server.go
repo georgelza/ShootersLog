@@ -59,6 +59,7 @@ import (
 	"logbook/internal/config"
 	"logbook/internal/groupmath"
 	"logbook/internal/loadfile"
+	"logbook/internal/logging"
 	"logbook/internal/model"
 	"logbook/internal/render"
 	"logbook/internal/store"
@@ -177,7 +178,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/config", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
-			writeJSON(w, map[string]any{"config": s.Config, "quantities": s.Config.Quantities(), "version": Build})
+			logging.Debugf("settings read")
+			writeJSON(w, map[string]any{"config": s.Config, "quantities": s.Config.Quantities(), "version": Build, "logFile": logging.Path()})
 		case http.MethodPut:
 			var c config.Config
 			if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
@@ -189,10 +191,45 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 			s.Config = &c
-			writeJSON(w, map[string]any{"config": s.Config, "quantities": s.Config.Quantities()})
+			oldLevel, newLevel := logging.SetLevel(c.LogLevel)
+			if oldLevel != newLevel {
+				logging.Infof("settings saved: log level %s -> %s", oldLevel, newLevel)
+			} else {
+				logging.Infof("settings saved (log level %s)", c.LogLevel)
+			}
+			writeJSON(w, map[string]any{"config": s.Config, "quantities": s.Config.Quantities(), "logFile": logging.Path()})
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
+	})
+
+	// interaction events from the page: user actions/clicks and client-side status messages
+	mux.HandleFunc("/api/log", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+		var req struct {
+			Level   string `json:"level"`
+			Message string `json:"message"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if !logging.ValidLevel(req.Level) {
+			http.Error(w, "invalid log level", http.StatusBadRequest)
+			return
+		}
+		msg := strings.TrimSpace(req.Message)
+		if len(msg) > 4000 {
+			msg = msg[:4000]
+		}
+		if msg != "" {
+			logging.Log(req.Level, "ui: %s", msg)
+		}
+		writeJSON(w, map[string]bool{"ok": true})
 	})
 
 	mux.HandleFunc("/api/entry", func(w http.ResponseWriter, r *http.Request) {
@@ -221,6 +258,7 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		logging.Infof("entry created: %s (%s · %s · %s)", dir, req.Date, req.Location, req.Shooter)
 		writeJSON(w, map[string]any{"dir": dir, "document": doc})
 	})
 
@@ -287,6 +325,7 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		logging.Infof("entry renamed: %s -> %s", dir, newDir)
 		writeJSON(w, map[string]string{"dir": newDir})
 	})
 
@@ -496,6 +535,7 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		logging.Infof("photo imported: %s -> %s/%s", filepath.Base(req.Path), dir, rel)
 		writeJSON(w, map[string]string{"path": rel})
 	})
 
@@ -530,6 +570,7 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		logging.Infof("chronograph imported: %s -> %s (%d sessions)", filepath.Base(req.Path), dir, len(datasets))
 		writeJSON(w, s.entryResponse(doc))
 	})
 
@@ -611,12 +652,14 @@ func (s *Server) Handler() http.Handler {
 				http.Error(w, err.Error(), http.StatusNotFound)
 				return
 			}
+			logging.Infof("entry opened: %s (%s · %s · %s)", dir, doc.Entry.Date, doc.Entry.Location.Name, doc.Entry.Shooter)
 			writeJSON(w, s.entryResponse(doc))
 		case http.MethodDelete:
 			if err := s.Store.DeleteEntry(dir); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
+			logging.Infof("entry deleted: %s", dir)
 			writeJSON(w, map[string]string{"deleted": dir})
 		case http.MethodPut:
 			var doc model.Document
@@ -628,6 +671,7 @@ func (s *Server) Handler() http.Handler {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
+			logging.Debugf("entry saved: %s (pages=%d)", dir, len(doc.Entry.Places))
 			writeJSON(w, s.entryResponse(&doc))
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -666,6 +710,7 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		logging.Infof("chronograph uploaded: %s -> %s (%d sessions)", header.Filename, dir, len(datasets))
 		writeJSON(w, s.entryResponse(doc))
 	})
 
@@ -1019,6 +1064,7 @@ func (s *Server) Handler() http.Handler {
 			info = &loadfile.Info{Source: src, Title: title}
 		}
 		info.Path = rel
+		logging.Infof("load imported: %s -> %s/%s", filepath.Base(req.Path), dir, rel)
 		writeJSON(w, info)
 	})
 
@@ -1038,7 +1084,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, info)
 	})
 
-	// hand a load to ChamberSim, GRT or QuickLoad using the program set in Preferences
+	// hand a load to ChamberSim, GRT or QuickLoad using the program set in Settings
 	mux.HandleFunc("/api/open", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Path   string `json:"path"`
@@ -1053,11 +1099,13 @@ func (s *Server) Handler() http.Handler {
 		if target != "" && !filepath.IsAbs(target) && req.Dir != "" {
 			target = s.Store.Abs(req.Dir, target) // the load's local copy inside the entry
 		}
-		note, err := s.openInProgram(programRoleForLoad(req.Path, req.Source), target)
+		role := programRoleForLoad(req.Path, req.Source)
+		note, err := s.openInProgram(role, target)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		logging.Infof("open in %s: %s", role, target)
 		writeJSON(w, map[string]string{"opened": target, "note": note})
 	})
 
@@ -1093,6 +1141,7 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		logging.Infof("overlay exported: %s (%d files)", dir, len(written))
 		writeJSON(w, map[string]any{"files": written, "document": doc, "derived": derive(doc)})
 	})
 
@@ -1109,7 +1158,7 @@ func (s *Server) Handler() http.Handler {
 		http.ServeFile(w, r, s.Store.Abs(parts[0], parts[1]))
 	})
 
-	return mux
+	return withLogging(mux)
 }
 
 // chronoExtraFor averages the per-shot flight values the chronograph overlay can show.

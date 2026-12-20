@@ -15,7 +15,7 @@
 //   Functions/Types:
 //       type App struct
 //       func (App) startup()
-//       func (App) domReady()
+//       func (App) shutdown()
 //       func (App) documentOpened()
 //       func (App) Version()
 //       func (App) Root()
@@ -62,6 +62,7 @@ import (
 
 	"logbook/internal/config"
 	"logbook/internal/httpserver"
+	"logbook/internal/logging"
 	"logbook/internal/store"
 )
 
@@ -77,16 +78,17 @@ type App struct {
 	version string
 }
 
-// domReady runs once the page is loaded: on macOS this is late enough to undo AppKit's automatic
-// Settings… rewrite of the application menu item.
-func (a *App) domReady(ctx context.Context) {
-	fixPreferencesMenuItem()
+// shutdown logs the end of the run and closes the interaction log.
+func (a *App) shutdown(ctx context.Context) {
+	logging.Infof("application closing")
+	logging.Close()
 }
 
 // startup is called when the window exists; the dialogs need a context.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	log.Printf("logbook %s — window — root %s", a.version, a.root)
+	logging.Infof("window ready: version=%s root=%s", a.version, a.root)
 	if pending := a.pending; pending != "" {
 		a.pending = ""
 		go func() { _, _ = a.openPath(pending) }()
@@ -200,6 +202,7 @@ func (a *App) openFolder(dir string) (string, error) {
 		a.root = root
 		a.applyConfig(cfg)
 		a.store.Root = root
+		a.openInteractionLog(root, cfg)
 		if _, err := os.Stat(filepath.Join(root, "index.json")); err != nil {
 			_ = a.store.RebuildIndex()
 		}
@@ -239,6 +242,7 @@ func (a *App) openPath(path string) (string, error) {
 		a.root = root
 		a.applyConfig(cfg)
 		a.store.Root = root
+		a.openInteractionLog(root, cfg)
 	}
 	name := filepath.Base(dir)
 	wailsruntime.EventsEmit(a.ctx, "open-entry", name)
@@ -331,7 +335,7 @@ func (a *App) SaveEntryAs(dir string) (string, error) {
 	return target, nil
 }
 
-// ReloadConfiguration reads config.json again — after Preferences has been edited — and tells the
+// ReloadConfiguration reads config.json again — after Settings has been edited — and tells the
 // page, so the units and the folders it shows are the ones on disk.
 func (a *App) ReloadConfiguration() {
 	cfg, err := config.Load(a.root)
@@ -345,11 +349,24 @@ func (a *App) ReloadConfiguration() {
 	}
 }
 
-// applyConfig keeps the three readers of the settings on the same file.
+// applyConfig keeps the three readers of the settings on the same file and applies a changed log
+// level immediately.
 func (a *App) applyConfig(cfg *config.Config) {
 	a.config = cfg
 	a.store.Units = cfg
 	a.server.Config = cfg
+	if old, now := logging.SetLevel(cfg.LogLevel); old != now {
+		log.Printf("log level changed: %s -> %s", old, now)
+	}
+}
+
+// openInteractionLog starts a new log file under a newly opened logbook root.
+func (a *App) openInteractionLog(root string, cfg *config.Config) {
+	if logPath, err := logging.Open(root, cfg.LogLevel); err != nil {
+		log.Printf("could not open interaction log: %v", err)
+	} else {
+		logging.Infof("logbook root opened: %s (log %s)", root, logPath)
+	}
 }
 
 // isFile says whether the path is a file that exists.
@@ -589,7 +606,7 @@ func (a *App) PickFiles(kind string) ([]string, error) {
 	})
 }
 
-// dialogStart resolves a Preferences path (absolute, ~, or relative to the logbook root) to an
+// dialogStart resolves a Settings path (absolute, ~, or relative to the logbook root) to an
 // existing folder for a panel to open in; a file path opens in its containing folder.
 func (a *App) dialogStart(start string) string {
 	start = strings.TrimSpace(start)
@@ -613,7 +630,7 @@ func (a *App) dialogStart(start string) string {
 	return a.root
 }
 
-// PickPath opens the platform's panel for a Preferences path: "folder" chooses a folder,
+// PickPath opens the platform's panel for a Settings path: "folder" chooses a folder,
 // "program" chooses any file (an executable, shell script or macOS .app bundle), and "sqlite"
 // chooses a database file. The chosen absolute path is returned and stored unchanged.
 func (a *App) PickPath(kind, start string) (string, error) {

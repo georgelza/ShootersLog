@@ -3608,11 +3608,11 @@ fields and unit overrides.
 - **Getting Started screen and document.** The guide lives in the project root as
   `Getting_started.md`; the page's `<dialog id="welcome-dialog">` renders it through
   `renderGettingStarted()` in `app.js`, with a source note at the top (`Contents from
-  Getting_started.md`). `GET /api/getting-started` serves the logbook root's `Getting_started.md`
-  when present, else the embedded copy at `app/internal/httpserver/web/Getting_started.md`
-  (`gettingstarted.go`); `TestGettingStartedEmbeddedMatchesRoot` keeps the two copies identical and
-  `TestGettingStartedServedFromRootOrFallback` covers both paths. The deployment packages include
-  `Getting_started.md` at their root. `config.json` has `welcomeSeen` (default false): on startup the
+  Getting_started.md`). `GET /api/getting-started` reads the logbook root's `Getting_started.md`
+  from disk at request time (`gettingstarted.go`) — nothing is compiled into the binary; a missing
+  file answers 404 naming `Getting_started.md`. `packaging/package.sh` includes `Getting_started.md`
+  at the root of each deployment package. Tests: `TestGettingStartedServedFromRoot` (served and
+  re-read after edit) and `TestGettingStartedMissingFromRoot` (404). `config.json` has `welcomeSeen` (default false): on startup the
   page shows the dialog once when it is not true; its CSS paints **white on black** in dark mode and
   **black on white** in light mode with matching high-contrast buttons. The guide walks a new user
   through: (1) `File ▸ Rifles…` to build a rifle; (2) `+` beside **Entry** or `File ▸ New Entry` to

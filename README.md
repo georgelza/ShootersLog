@@ -12,6 +12,7 @@ This file describes **what the program asks for and what it keeps**: every panel
 required, and where it lands on disk. It is deliberately plain so it can be rewritten in friendlier
 words.
 
+- For a Quick Start, see [Getting_strted.md](Getting_strted.md)
 - Design and the decisions behind it: [logbook.md](logbook.md)
 
 The logbook folder is two things side by side, so the root stays small and readable:
@@ -185,7 +186,8 @@ typed in and clears the red.
 On the **first start** (while `config.json` has no `welcomeSeen: true`) ShootersLog opens the
 one-time **Getting Started** screen in the centre of the window — white on black in dark mode, black
 on white in light mode — with a note at the top that its contents come from `Getting_started.md` in
-the logbook root (an embedded copy is the fallback if the file is absent). It walks through building
+the logbook root (read from disk at runtime, never compiled into the binary; `package.sh` ships the
+file beside the app). It walks through building
 a rifle (`File ▸ Rifles…`), creating the first Entry, adding a Target and its Target Pages or
 Plates, importing chronograph files (optional), setting each Target Page/Plate's load, and matching
 chronograph shots to targets/hits. Closing it writes `welcomeSeen: true` to `config.json` so it is

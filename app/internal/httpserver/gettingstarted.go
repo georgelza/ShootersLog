@@ -8,10 +8,11 @@
 //   Version               :   0.21.0
 //   File                  :   gettingstarted.go
 //   Created               :   20 Dec 2026
-//   Revised               :   20 Dec 2026 @ 21:00
+//   Revised               :   20 Dec 2026 @ 21:30
 //
-//   Serving the bootstrap Getting Started guide: the logbook root's Getting_started.md when present
-//   (the project root in development and in the deployment packages), otherwise the embedded copy.
+//   Serving the bootstrap Getting Started guide from Getting_started.md in the logbook root. The
+//   file is read from disk at request time and is shipped alongside the binary by package.sh; it
+//   is not compiled into the program.
 //
 //   Functions/Types:
 //       func (Server) gettingStartedText()
@@ -26,24 +27,27 @@ package httpserver
 
 import (
 	"bytes"
-	_ "embed"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 )
 
-//go:embed web/Getting_started.md
-var embeddedGettingStarted []byte
-
-// gettingStartedText returns Getting_started.md: the logbook root's copy when it exists and is not
-// empty, else the embedded copy (so the guide always renders, even in an older logbook folder).
-func (s *Server) gettingStartedText() []byte {
-	if s != nil && s.Store != nil && s.Store.Root != "" {
-		if b, err := os.ReadFile(filepath.Join(s.Store.Root, "Getting_started.md")); err == nil && len(bytes.TrimSpace(b)) > 0 {
-			return b
-		}
+// gettingStartedText reads Getting_started.md from the logbook root at request time. It is never
+// embedded in the binary: the document is delivered as a file beside the app in deployment packages.
+func (s *Server) gettingStartedText() ([]byte, error) {
+	if s == nil || s.Store == nil || s.Store.Root == "" {
+		return nil, os.ErrNotExist
 	}
-	return embeddedGettingStarted
+	path := filepath.Join(s.Store.Root, "Getting_started.md")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(bytes.TrimSpace(b)) == 0 {
+		return nil, errors.New("Getting_started.md is empty")
+	}
+	return b, nil
 }
 
 func (s *Server) handleGettingStarted(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +55,16 @@ func (s *Server) handleGettingStarted(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	b, err := s.gettingStartedText()
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, os.ErrNotExist) {
+			status = http.StatusNotFound
+		}
+		http.Error(w, "could not read Getting_started.md: "+err.Error(), status)
+		return
+	}
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(s.gettingStartedText())
+	_, _ = w.Write(b)
 }

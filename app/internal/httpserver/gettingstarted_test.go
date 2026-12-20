@@ -8,14 +8,14 @@
 //   Version               :   0.21.0
 //   File                  :   gettingstarted_test.go
 //   Created               :   20 Dec 2026
-//   Revised               :   20 Dec 2026 @ 21:00
+//   Revised               :   20 Dec 2026 @ 21:30
 //
-//   The Getting Started guide: the embedded copy stays in step with the root Getting_started.md,
-//   and the endpoint serves the logbook root's copy when present.
+//   The Getting Started guide is served from Getting_started.md on disk in the logbook root, never
+//   embedded in the binary; a missing file reports clearly.
 //
 //   Functions/Types:
-//       func TestGettingStartedEmbeddedMatchesRoot()
-//       func TestGettingStartedServedFromRootOrFallback()
+//       func TestGettingStartedServedFromRoot()
+//       func TestGettingStartedMissingFromRoot()
 //
 //   License:
 //       See <project root>/License.md
@@ -35,38 +35,44 @@ import (
 	"logbook/internal/store"
 )
 
-// The root Getting_started.md and the embedded fallback must carry the same text.
-func TestGettingStartedEmbeddedMatchesRoot(t *testing.T) {
-	rootDoc, err := os.ReadFile(filepath.Join("..", "..", "..", "Getting_started.md"))
-	if err != nil {
-		t.Fatalf("read root Getting_started.md: %v", err)
-	}
-	if string(rootDoc) != string(embeddedGettingStarted) {
-		t.Error("Getting_started.md in the project root differs from app/internal/httpserver/web/Getting_started.md — update both")
-	}
-}
-
-// GET /api/getting-started returns the logbook root's Getting_started.md when it exists, else the
-// embedded copy.
-func TestGettingStartedServedFromRootOrFallback(t *testing.T) {
+// GET /api/getting-started returns the logbook root's Getting_started.md, read at request time.
+func TestGettingStartedServedFromRoot(t *testing.T) {
 	root := t.TempDir()
 	srv := &Server{Store: store.New(root), Config: config.Default()}
-
+	const guide = "# Custom guide\n\nEdit Getting_started.md in the logbook root.\n"
+	if err := os.WriteFile(filepath.Join(root, "Getting_started.md"), []byte(guide), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	req := httptest.NewRequest("GET", "/api/getting-started", nil)
 	w := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(w, req)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "# Welcome to ShootersLog") {
-		t.Fatalf("fallback status = %d body = %q", w.Code, w.Body.String())
+	if w.Code != 200 || w.Body.String() != guide {
+		t.Errorf("status = %d body = %q, want root guide", w.Code, w.Body.String())
 	}
-
-	const custom = "# Custom guide\n\nEdit Getting_started.md in the logbook root.\n"
-	if err := os.WriteFile(filepath.Join(root, "Getting_started.md"), []byte(custom), 0o644); err != nil {
+	if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/markdown") {
+		t.Errorf("Content-Type = %q, want text/markdown", ct)
+	}
+	// editing the file on disk changes what the next request serves: nothing is compiled in.
+	if err := os.WriteFile(filepath.Join(root, "Getting_started.md"), []byte("# Edited\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	req = httptest.NewRequest("GET", "/api/getting-started", nil)
 	w = httptest.NewRecorder()
 	srv.Handler().ServeHTTP(w, req)
-	if w.Code != 200 || w.Body.String() != custom {
-		t.Errorf("root guide status = %d body = %q, want custom root text", w.Code, w.Body.String())
+	if w.Code != 200 || w.Body.String() != "# Edited\n" {
+		t.Errorf("edited guide status = %d body = %q", w.Code, w.Body.String())
+	}
+}
+
+// Without Getting_started.md in the logbook root the endpoint reports it is missing rather than
+// falling back to text compiled into the binary.
+func TestGettingStartedMissingFromRoot(t *testing.T) {
+	root := t.TempDir()
+	srv := &Server{Store: store.New(root), Config: config.Default()}
+	req := httptest.NewRequest("GET", "/api/getting-started", nil)
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, req)
+	if w.Code != 404 || !strings.Contains(w.Body.String(), "Getting_started.md") {
+		t.Errorf("missing guide status = %d body = %q, want 404 naming Getting_started.md", w.Code, w.Body.String())
 	}
 }

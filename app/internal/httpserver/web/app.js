@@ -714,16 +714,16 @@ function renderGettingStarted(text) {
 }
 
 // The first-run Getting Started guide: shown once when config.json has no welcomeSeen flag yet;
-// its text is read from Getting_started.md in the logbook root (with the embedded copy as fallback).
-// Closing it writes welcomeSeen: true so it is not shown again on the next start; the page theme
-// chooses white-on-black or black-on-white.
+// its text is read from Getting_started.md in the logbook root at request time (not embedded in the
+// binary). Closing it writes welcomeSeen: true so it is not shown again on the next start; the page
+// theme chooses white-on-black or black-on-white.
 async function openWelcome() {
   const dlg = el('welcome-dialog');
   if (!dlg || dlg.open) return;
   const body = el('welcome-body');
   try {
     const res = await fetch('/api/getting-started', { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new Error((await res.text()).trim() || `HTTP ${res.status}`);
     body.innerHTML = renderGettingStarted(await res.text());
   } catch (err) {
     body.innerHTML = '';

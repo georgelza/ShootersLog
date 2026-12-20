@@ -658,7 +658,7 @@ body.list-reordering, body.list-reordering * { cursor: grabbing !important; user
 .title-sep { color: var(--placeholder); }
 
 /* first-run Getting Started dialog: white on black in dark mode, black on white in light mode.
-   Its body is rendered from Getting_started.md in the logbook root (embedded copy as fallback). */
+   Its body is rendered from the Getting_started.md file in the logbook root. */
 #welcome-dialog {
   width: min(760px, 92vw); max-height: 90vh; overflow: auto;
   background: #000; color: #fff; border: 1px solid #fff; padding: 22px 26px 20px;

@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   ShootersLog Logbook
+//   Project               :   ShootersLog
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -64,7 +64,7 @@ const (
 var version = "0.1.0" // set with -X main.version at build time
 
 func main() {
-	store.AppName = "shooterslog-logbook " + version
+	store.AppName = "shooterslog " + version
 	httpserver.Build = version
 	if len(os.Args) < 2 {
 		usage()

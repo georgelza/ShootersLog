@@ -1,4 +1,4 @@
-# ShootersLog Logbook: build the window for each platform, run it and package it for self-deployment.
+# ShootersLog: build the window for each platform, run it and package it for self-deployment.
 #   make prepare install Go modules, the Wails CLI and the host's build prerequisites
 #   make dev     run the development-only browser server (go run ./cmd/devserver)
 #   make run     build macOS arm64 and start it with ./run.sh

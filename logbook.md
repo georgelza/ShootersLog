@@ -1,9 +1,9 @@
-# ShootersLog Logbook
+# ShootersLog
 
 ChamberSim Reloaded computes what a load should do before it is fired. The logbook records **what it did** once the trigger
 was pulled: the day, the gun, the load, the paper, and the chronograph.
 
-It is built to stand on its own. ShootersLog Logbook is **its own application**, written in Go and shipped as one static binary
+It is built to stand on its own. ShootersLog is **its own application**, written in Go and shipped as one static binary
 (§14), so a shooter who never opens the solver can still keep the record: photographs, chronograph files, groups, and the
 results of a day. When the
 load *was* developed here, the page points at the `.csrload` that produced it, and the two halves join up — but the pointer is
@@ -2643,7 +2643,7 @@ has no time, no velocity and does not count in the session.
 
 #### 16.4.19 The report's heading, and one picture per target
 
-- **the heading is `ShootersLog - Logbook`**, with the program's icon aligned to the **right** of the heading line, and no date
+- **the heading is `ShootersLog`**, with the program's icon aligned to the **right** of the heading line, and no date
   — the day is in the Entry table below. The icon is embedded as a data URI from `internal/httpserver/web/logo.png` (the app
   icon at 256 px), so the report keeps its mark when it is saved or printed;
 - **the report is rendered into the tab, not into a frame**: an `<iframe>` prints only the screenful it shows — the window
@@ -2682,7 +2682,7 @@ has no time, no velocity and does not count in the session.
 (*Page size*: A4, A3, A5, Letter, Legal, Tabloid; *Orientation*: portrait, landscape; defaults A4 portrait).
 Settings is the one editor: every key in `config.json` has a field there, and the screen is **six tabs**; the dialog is
 one fixed size on every tab (900 × 720, sized to the largest — Units — so switching tabs never resizes the window) with the
-program's icon at its top right, and *About ShootersLog Logbook* shows the version and the one-line description only — no
+program's icon at its top right, and *About ShootersLog* shows the version and the one-line description only — no
 folder path, no entry count. Every key in the file has a field there — Logbook (root,
 shooter, theme), Units (the 16 quantities), Load files (folders, extensions, depth), Programs (the three commands),
 Behaviour (reference length, wheel zoom, statistics, group basis) and Report (page size, orientation). `listen` is the one
@@ -3698,13 +3698,13 @@ the system dialog, and the program is one icon instead of a browser tab.
 
 - the window loads the page from the mux that already exists (`assetserver.Options.Handler`), so every `/api/*` route, the
   canvas and the report are the same code — nothing in `internal/` changed;
-- the menu bar is **ShootersLog Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
+- the menu bar is **ShootersLog · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
   it is called — the first build had **File** first, so its items appeared under *Logbook*. The application menu is now
-  declared first and explicitly: **ShootersLog Logbook** → *Settings…* (⌘, — the **settings screen** below), *Reload Configuration*
-  (reads `config.json` again and redraws the page's units), *Quit ShootersLog Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
+  declared first and explicitly: **ShootersLog** → *Settings…* (⌘, — the **settings screen** below), *Reload Configuration*
+  (reads `config.json` again and redraws the page's units), *Quit ShootersLog* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
   a **folder** panel: the logbook itself or one entry, below), *Save* (⌘S), *Save As…* (⇧⌘S, a copy of the record where the
-  user chooses). **Help** → *About ShootersLog Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
-- **the preferences screen is in the window**: *ShootersLog Logbook ▸ Settings…* shows `config.json` in a monospaced editor with the
+  user chooses). **Help** → *About ShootersLog*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
+- **the preferences screen is in the window**: *ShootersLog ▸ Settings…* shows `config.json` in a monospaced editor with the
   file's path above it. Saving is validated on the Go side (`config.SaveText`: it must be a JSON object of the settings'
   shape) before anything is written, so a broken edit cannot leave settings the program would then use; the error is shown
   in the screen and the file is untouched. A good save reloads and redraws the page (units, load folders, programs);

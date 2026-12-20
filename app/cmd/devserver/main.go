@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   ShootersLog Logbook
+//   Project               :   ShootersLog
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -57,7 +57,7 @@ func serve(args []string) {
 	fs.Parse(args)
 
 	*root, _ = filepath.Abs(*root)
-	store.AppName = "shooterslog-logbook dev"
+	store.AppName = "shooterslog dev"
 	httpserver.Build = "dev"
 	cfg, err := config.Ensure(*root)
 	if err != nil {
@@ -84,7 +84,7 @@ func serve(args []string) {
 		logging.Infof("development server started: root=%s url=%s log=%s", *root, url, logPath)
 	}
 	srv := &httpserver.Server{Store: s, Config: cfg}
-	fmt.Println("ShootersLog Logbook — development server —", url, "— root", *root)
+	fmt.Println("ShootersLog — development server —", url, "— root", *root)
 	if *open {
 		go openBrowser(url)
 	}

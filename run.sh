@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs ShootersLog Logbook against the folder holding this script. Build first with `make arm64`
+# Runs ShootersLog against the folder holding this script. Build first with `make arm64`
 # (macOS) or `make linux`; on Windows run app/build/bin/shooterslog.exe directly.
 set -eu
 ROOT="$(cd "$(dirname "$0")" && pwd)"

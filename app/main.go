@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   ShootersLog Logbook
+//   Project               :   ShootersLog
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -22,7 +22,7 @@
 //
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Command logbook is ShootersLog Logbook in its own window: the same page and the same Go backend that
+// Command logbook is ShootersLog in its own window: the same page and the same Go backend that
 // `logbook serve` hands to a browser, inside a Wails shell. The window brings what a browser cannot:
 // the platform's Open and Save panels, a real menu bar, printing, and the program as one icon.
 //
@@ -67,7 +67,7 @@ func main() {
 
 	s := store.New(*root)
 	server := &httpserver.Server{Store: s}
-	store.AppName = "shooterslog-logbook " + version
+	store.AppName = "shooterslog " + version
 	httpserver.Build = version
 	var cfg *config.Config
 	if !bindingsOnly {

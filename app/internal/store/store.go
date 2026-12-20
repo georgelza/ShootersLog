@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   ShootersLog Logbook
+//   Project               :   ShootersLog
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -78,7 +78,7 @@ const (
 )
 
 // AppName is stamped into every document; main sets it from the binary's version.
-var AppName = "logbook"
+var AppName = "shooterslog"
 
 // Store is a logbook root. Units decides how numbers are written into logbook.json.
 type Store struct {

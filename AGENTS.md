@@ -1,4 +1,4 @@
-# ShootersLog Logbook: instructions for agents
+# ShootersLog: instructions for agents
 
 Go 1.26 / Wails v2 desktop application for recording shooting activities: entries, target pages and
 targets, chronograph imports, the rifle library, load data, overlay cards, printable reports and

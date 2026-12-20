@@ -6673,7 +6673,7 @@ function rifleReportHTML(r, photoSrc) {
   const usageHtml = rows.length
     ? rows.map((u) => `<tr><td class="l">${escHtml(fmtDate(u.date))}</td><td class="l">${escHtml(u.location || '')}</td><td>${u.shots || 0}</td></tr>`).join('')
     : '<tr><td class="l" colspan="3">no entries counted yet</td></tr>';
-  return `<h1>ShootersLog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
+  return `<h1>ShootersLog</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
     + `<div class="rdoc-summary"><b>Total shots: ${total}</b> · <b>Entries: ${rows.length}</b></div>`
     + photo
     + `<h2>Rifle</h2><table>${infoHtml}</table>`

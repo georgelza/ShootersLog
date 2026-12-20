@@ -746,12 +746,12 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 
 | Menu | Items |
 |:---|:---|
-| **ShootersLog Logbook** | *Settings…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit ShootersLog Logbook* (⌘Q) |
+| **ShootersLog** | *Settings…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit ShootersLog* (⌘Q) |
 | **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose · *Print…* (⌘P) — the entry report while the Report tab is showing, or the selected rifle's report while the Rifles dialog is open |
 | **Edit** | the platform's usual items |
 | **Tools** | **Import** ▸ *Entries…* — copy one or more complete entry data packs into this logbook · *Rifle…* — copy a rifle data pack into `rifles/` · *Load…* — load a `.csrload`/`.grtload`/`.dat`/`.slload` into the selected target/plate (same picker as the Load card used to offer). **Export** ▸ *Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Load…* — save the selected target's Load card as a reusable `.slload` · *Overlay* — write the selected target's overlay PNG to `output_artefacts/`. **Open** ▸ *ChamberSim / GRT / QuickLoad* — open the selected target's referenced `.csrload`/`.grtload`/`.dat` file in that program automatically (or launch the program with no file); each item is greyed out until its Home folder and Program/binary are set in Settings |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
-| **Help** | *About ShootersLog Logbook* · *Open Logbook Folder* |
+| **Help** | *About ShootersLog* · *Open Logbook Folder* |
 
 *Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
 that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is
@@ -789,7 +789,7 @@ from anywhere in the entry view, and **Tools ▸ Export ▸ Rifle…** does it f
 list. **File ▸ Print…** (⌘P) opens the platform's print dialog (with *Save as PDF* as usual). In a
 browser, use the browser's own *File ▸ Print*.
 
-The heading is **ShootersLog - Logbook** with the program's icon at the right of the heading line (no date
+The heading is **ShootersLog** with the program's icon at the right of the heading line (no date
 — the day is in the table below). The report is rendered into the tab itself rather than into a frame,
 so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
 The paper — size and orientation — is the one chosen in **Settings ▸ Report** (default A4 portrait); the
@@ -819,7 +819,7 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ---
 
-## Settings (ShootersLog Logbook ▸ Settings…)
+## Settings (ShootersLog ▸ Settings…)
 
 **Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`), **Time format** (`24h` or
 `12h`) and **Log level**. Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date
@@ -943,7 +943,7 @@ edited by hand, rebuilt when missing.
 ```json
 {
   "format": 1,
-  "app": "shooterslog-logbook 0.21.0",
+  "app": "shooterslog 0.21.0",
   "created_at": "2026-12-12T07:30:00Z",
   "modified_at": "2026-12-12T18:05:00Z",
   "units": { "velocity": "fps", "length": "in", "pressure": "hPa", ... },

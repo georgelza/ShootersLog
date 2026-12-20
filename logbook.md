@@ -3238,8 +3238,9 @@ row selection/override (`render_test.go`).
 
 #### 16.4.52 Steel / plate targets and the Target/Plates rename
 
-The old **Target Page** concept is now simply a **Target** (singular/plural in the sidebar); under it
-are **Targets** on paper and **Plates** on steel. A target has a `kind`: **paper** (the photograph,
+The top **Target** concept (singular/plural in the sidebar); under it are **Target Pages** on paper
+and **Plates** on steel. (Originally the paper aims were called Targets here; they are now Target
+Pages so the paper and steel branches read differently.) A target has a `kind`: **paper** (the photograph,
 reference/scale/aim geometry and group statistics) or **steel** (no photo, no geometry). The Target
 `+` asks which kind first; a paper target asks for its photo, while a steel target asks only for its
 distance and starts with `Plate 1` ready, so a single entry can mix paper and steel targets.
@@ -3601,6 +3602,50 @@ fields and unit overrides.
   invalid `.dat`) and `httpserver/quickload_test.go` (import into a target, picker/list/browse
   source, local copy, rejection cleanup), plus QuickLOAD binary discovery and `.dat` role checks in
   `httpserver/loads_test.go` and extension migration in `config_test.go`.
+
+#### 16.4.59 First-run Getting Started guide, Target Pages naming and chronograph-free steel shots
+
+- **Getting Started screen and document.** The guide lives in the project root as
+  `Getting_started.md`; the page's `<dialog id="welcome-dialog">` renders it through
+  `renderGettingStarted()` in `app.js`, with a source note at the top (`Contents from
+  Getting_started.md`). `GET /api/getting-started` serves the logbook root's `Getting_started.md`
+  when present, else the embedded copy at `app/internal/httpserver/web/Getting_started.md`
+  (`gettingstarted.go`); `TestGettingStartedEmbeddedMatchesRoot` keeps the two copies identical and
+  `TestGettingStartedServedFromRootOrFallback` covers both paths. The deployment packages include
+  `Getting_started.md` at their root. `config.json` has `welcomeSeen` (default false): on startup the
+  page shows the dialog once when it is not true; its CSS paints **white on black** in dark mode and
+  **black on white** in light mode with matching high-contrast buttons. The guide walks a new user
+  through: (1) `File ▸ Rifles…` to build a rifle; (2) `+` beside **Entry** or `File ▸ New Entry` to
+  create the first Entry; (3) `+` beside **Target**, choosing **Paper target** or **Steel / plate**,
+  then the distance, and adding **Target Pages** (paper: reference scale, point of aim, impacts) or
+  **Plates** (steel); (4) importing chronograph files (optional) into **Chronograph Files**; (5)
+  setting each Target Page/Plate's Load card or importing a load file; and (6) matching chrono shots
+  to targets/hits for paper (range/drag/hover) and steel (tick/drag shots, HIT/MISS, the Steel card
+  / shot-table `+` for no-chrono rows). Closing the dialog PUTs the config with `welcomeSeen: true`
+  so it is not shown again; `Help ▸ Getting Started` reopens it on demand (`getting-started` menu
+  event, without changing the flag). A
+  fresh empty logbook now gets `[]` from `Store.Entries()` /
+  `GET /api/entries` instead of `null`, so first-start startup reaches the guide without a
+  client-side iteration error (`TestEntriesEmptyIsEmptySlice`). Config test:
+  `TestWelcomeSeenDefaultsFalseAndPersists`.
+- **Target Pages / Plates naming.** The nested sidebar fold beneath a paper Target is now
+  **Target Page** / **Target Pages** (previously it also read **Target** / **Targets**, colliding
+  with the top Target fold); beneath a steel Target it remains **Plate** / **Plates**. The add button
+  titles, the Target card's count row (`target pages` / `plates`), and the empty/mapping hints follow
+  the same names. README and the window overview were updated.
+- **Steel shots without chronograph data.** The model already represented an unlinked steel impact
+  (`datasetShot: -1`, no `dataset`) and `syncSteelTargets` preserved it, but there was no way to
+  create one without dragging a chronograph record. The **Steel · Plate** card heading (`#card-group`,
+  above the Chronograph card) and the bar above the steel shot table both carry a **+** button
+  (`addUnlinkedSteelShot`): it appends
+  `{n: next, x_mm: 0, y_mm: 0, datasetShot: -1}` to the selected plate, which is marked **MISS** until
+  toggled **HIT** and can be reordered; a chronograph row dragged onto it links that record later
+  (preserving hit/ignored). Steel rows also gain a **del** column (`−`) that deletes the row and
+  renumbers the plate without touching any chronograph file; the drag-reorder guard ignores it. The
+  steel pick hints and mapping empty states mention both **+** controls. Derive/report already handle
+  unlinked rows: they count as shots/hits/misses in the Steel card and report but contribute no
+  chronograph readings; `TestSteelUnlinkedShotsWithoutChronograph` covers the round-trip, derive
+  view and report.
 
 #### 16.5 Settings and units
 

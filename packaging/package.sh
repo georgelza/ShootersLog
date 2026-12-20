@@ -1,6 +1,6 @@
 #!/bin/sh
 # Packages the built platform binaries into deploy/: one unpacked folder and one .zip per
-# platform, each holding the app, README.md, logbook.md, License.md and the default config.json.
+# platform, each holding the app, README.md, Getting_started.md, logbook.md, License.md and the default config.json.
 set -eu
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$HERE/app"
@@ -32,7 +32,7 @@ stage() {
 		chmod 0755 "$dir/shooterslog"
 		;;
 	esac
-	cp "$HERE/License.md" "$HERE/logbook.md" "$HERE/README.md" "$dir/"
+	cp "$HERE/License.md" "$HERE/logbook.md" "$HERE/README.md" "$HERE/Getting_started.md" "$dir/"
 	cp "$DEFAULT_CFG" "$dir/config.json"
 	rm -rf "$OUT/$name"
 	cp -Rp "$dir" "$OUT/$name"

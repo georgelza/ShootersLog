@@ -40,7 +40,7 @@
     </details>
 
     <details class="fold" open>
-      <summary><span id="targets-title">Target</span> <span id="targets-page" class="fold-note"></span><button id="btn-add-target" class="mini" title="Add a target/plate to this target">+</button></summary>
+      <summary><span id="targets-title">Target Page</span> <span id="targets-page" class="fold-note"></span><button id="btn-add-target" class="mini" title="Add a target page/plate to this target">+</button></summary>
       <ul id="targets" class="list"></ul>
     </details>
 
@@ -92,6 +92,10 @@
       <div class="card" id="card-load"></div>
       <div class="card" id="card-group"></div>
       <div class="card" id="card-chrono"></div>
+    </div>
+    <div id="impacts-tools" class="impacts-tools" hidden>
+      <button id="btn-add-steel-shot" class="mini" type="button" title="Add a shot to this plate without a chronograph record">+</button>
+      <span class="hint">add a shot without chrono data, then set HIT or MISS</span>
     </div>
     <table id="impacts">
       <thead><tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Chronograph Mappings list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr></thead>
@@ -308,6 +312,16 @@
     <p class="about-by">By: George Leonard (<a href="mailto:georgelza@gmail.com">georgelza@gmail.com</a>)<br>
       Git Repo: <a href="https://github.com/georgelza/ShotLog_Logbook.git">https://github.com/georgelza/ShotLog_Logbook.git</a></p>
     <div class="dialog-actions"><button value="close" class="primary">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="welcome-dialog" aria-label="Getting Started">
+  <form method="dialog">
+    <p class="welcome-source">Contents from <code>Getting_started.md</code></p>
+    <div id="welcome-body" class="welcome-body"></div>
+    <div class="dialog-actions">
+      <button value="close" class="primary">Got it — start shooting</button>
+    </div>
   </form>
 </dialog>
 

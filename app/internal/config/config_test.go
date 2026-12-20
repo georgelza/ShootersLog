@@ -173,6 +173,24 @@ func TestLoadExtensionsAlwaysPresent(t *testing.T) {
 	}
 }
 
+// The Getting Started dialog is shown once: welcomeSeen defaults false and persists when set.
+func TestWelcomeSeenDefaultsFalseAndPersists(t *testing.T) {
+	if Default().WelcomeSeen {
+		t.Error("welcomeSeen should default false so a first start shows the guide")
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"welcomeSeen":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.WelcomeSeen {
+		t.Error("welcomeSeen true should persist")
+	}
+}
+
 // LogLevel defaults to info and must be one of error, info, debug or trace.
 func TestLogLevelDefaultsAndNormalizes(t *testing.T) {
 	if Default().LogLevel != "info" {

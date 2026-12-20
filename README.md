@@ -26,6 +26,7 @@ logbook/          the logbook folder
 ├── Makefile      arm64 / linux / win / run / deploy builds
 ├── run.sh        starts the built window
 ├── deploy/       generated deployment packages (`make deploy`): shooterslog-<platform>.zip, unpacked copies, README.md, SHA256SUMS
+├── Getting_started.md  first-run guide shown once in the window (edit this file to change it)
 └── README.md · logbook.md
 ```
 
@@ -161,7 +162,7 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 ├ sidebar (left) ─┬ canvas (middle) ──────────────────┬ cards (right)─────────────────────────┤
 │ Entry           │ toolbar: Look · Set reference ·   │ Entry                                 │
 │ Target     │ Point of aim · Mark impact ·      │ Conditions                            │
-│ Targets         │ zoom − % + Fit wheel · rotate ↺90°│ Page                                  │
+│ Target Pages    │ zoom − % + Fit wheel · rotate ↺90°│ Page                                  │
 │ Photos          │                                   │ Load                                  │ 
 │ Chronograph File(s) │                                   │ Group                                 │
 │ Chronograph Mappings │ the photograph of the page        │ Chronograph                           │
@@ -172,7 +173,7 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 
 The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
 the **cards** are the record of what is selected. The sidebar headings pluralise with their contents
-(`Entry`/`Entries`, `Target`/`Targets`, `Target`/`Targets`). Expanded sidebar sections share the
+(`Entry`/`Entries`, `Target`/`Targets`, `Target Page`/`Target Pages` on paper or `Plate`/`Plates` on steel). Expanded sidebar sections share the
 available height: short lists keep their rows, taller lists take the remaining space and scroll only
 when their rows do not fit; collapsing a section hands its space to the others, and expanding one
 takes space back and adds scroll bars where needed. The entry name in the title
@@ -180,6 +181,16 @@ bar is renamed by **right-clicking** it. Drag the divider beside the left sideba
 right-hand cards to resize either panel (the widths are remembered in the window). Edits write as you go; the Entry name turns red
 while changes have not been confirmed by *File ▸ Save* (⌘S), which also commits a field still being
 typed in and clears the red.
+
+On the **first start** (while `config.json` has no `welcomeSeen: true`) ShootersLog opens the
+one-time **Getting Started** screen in the centre of the window — white on black in dark mode, black
+on white in light mode — with a note at the top that its contents come from `Getting_started.md` in
+the logbook root (an embedded copy is the fallback if the file is absent). It walks through building
+a rifle (`File ▸ Rifles…`), creating the first Entry, adding a Target and its Target Pages or
+Plates, importing chronograph files (optional), setting each Target Page/Plate's load, and matching
+chronograph shots to targets/hits. Closing it writes `welcomeSeen: true` to `config.json` so it is
+not shown again; reopen it any time from **Help ▸ Getting Started**, or edit
+`Getting_started.md` directly.
 
 ---
 
@@ -208,12 +219,13 @@ A paper target row shows its label and, in brackets, what it still lacks: `(no p
 or both; a steel target row shows `· steel`. Drag a target row up or down to reorder the targets in
 the entry (and in the report).
 
-### Targets / Plates
+### Target Pages / Plates
 
-Below the selected Target are the **targets** of a paper sheet (one per bull/aim) or the **plates** of
-a steel target (Plate 1, Plate 2, …), whichever the selected target holds. `+` adds one; double-click
+Below the selected Target are the **Target Pages** of a paper sheet (one per bull/aim) or the **Plates**
+of a steel target (Plate 1, Plate 2, …), whichever the selected target holds. The heading is
+**Target Page** / **Target Pages** on paper and **Plate** / **Plates** on steel. `+` adds one; double-click
 a row to rename it; `−` deletes it and its holes/shots. Drag a row up or down to reorder the
-targets/plates (the target numbers follow the new order); on paper targets the `№` button shows or
+Target Pages/Plates (the target numbers follow the new order); on paper targets the `№` button shows or
 hides that target's number on the photograph. On a steel target a plate row shows its hits/shots.
 
 ### Photos
@@ -324,7 +336,7 @@ their quantity (each row has its own unit picker, which applies to this entry on
 | distance | firing point to paper/steel (m / yd / ft) | yes | `shotPlaces[].distance_m` |
 | reference | the known length on the paper used to scale the photo | paper, for any mark | `reference.length_mm` |
 | scale | derived: pixels per millimetre | paper | `shotPlaces[].pxPerMm` |
-| targets / plates | how many targets or plates this target holds | — | `shotPlaces[].targets` |
+| target pages / plates | how many Target Pages (paper) or Plates (steel) this target holds | — | `shotPlaces[].targets` |
 | photo | paper only: the photograph; click the name to open it, **Replace…** to choose another | paper | `shotPlaces[].photo` (+ `photoSource`, the upload) |
 | visual | steel plate only: optional visualization picture (plate or range), with **+ / −** controls in the Steel card; stored in the entry's `photos/` folder | no | `targets[].visual` |
 
@@ -364,9 +376,17 @@ to target, speed at target, Mach transition and spin) and can hold **multiple pl
   on one plate is greyed and locked on the others (with its owner shown as `· locked: …`) and can
   only be unticked on the plate that owns it. The shot table shows the selected shots across files
   with their shot number, time and velocity.
-- **Hit / Miss per shot.** Every selected row has a **HIT / MISS** toggle; click it to record whether
+- **Hit / Miss per shot.** Every row has a **HIT / MISS** toggle; click it to record whether
   that shot hit the plate. The `counted` tick excludes a row from the statistics (misses stay part of
-  the shot count; an excluded shot is neither a hit nor a miss).
+  the shot count; an excluded shot is neither a hit nor a miss). Deleting a row (`−`) removes it from
+  the plate without touching any chronograph file.
+- **Shots without a chronograph.** A steel plate does not need chrono data. Use the **+** in the
+  **Steel · Plate** card heading (above the Chronograph card) or the **+** above the shot table to
+  add a row with no chronograph record (`datasetShot: -1`), then set **HIT / MISS**
+  (and `counted` if needed) — add one row per shot fired. These rows count in the Steel card's
+  shots · hits · misses · hit %, count as rounds fired in the rifle's shoot history, and print in the
+  report with blank time/velocity; the Chronograph card stays empty for them. A chronograph record can
+  be linked later by dragging its row onto the unlinked shot row.
 - **What the cards show.** The **Steel** card shows shots · hits · misses · hit %, and its visual
   picture; the **Chronograph** card shows the selected chronograph values; the Group card and all
   group statistics (ES, W/H, MR, POI, ATZ, CEP) are absent because there is no paper geometry. The
@@ -732,12 +752,12 @@ session table prints the same five figures.
 `Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group
 circle; the selected target's cards are drawn when their Group/Chronograph ticks are on.
 
-**Every target also carries its number** — the same number the *Targets* list shows beside it — in a
+**Every target also carries its number** — the same number the *Target Pages* list shows beside it — in a
 small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows
 the pointer; **click again (or press Enter) to place it**, or **Escape** to put it back where it was. The
 placement is stored as a fraction of the picture, so it is the same in the page, the exported overlay and
 the printed report, and is painted above the overlay cards so a card cannot cover it. Each target in
-the *Targets* list has a **№** toggle to remove its number from the page or add it back (`hideNumber`
+the *Target Pages* list has a **№** toggle to remove its number from the page or add it back (`hideNumber`
 in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet's four groups apart.
 
 ---
@@ -751,7 +771,7 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 | **Edit** | the platform's usual items |
 | **Tools** | **Import** ▸ *Entries…* — copy one or more complete entry data packs into this logbook · *Rifle…* — copy a rifle data pack into `rifles/` · *Load…* — load a `.csrload`/`.grtload`/`.dat`/`.slload` into the selected target/plate (same picker as the Load card used to offer). **Export** ▸ *Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Load…* — save the selected target's Load card as a reusable `.slload` · *Overlay* — write the selected target's overlay PNG to `output_artefacts/`. **Open** ▸ *ChamberSim / GRT / QuickLoad* — open the selected target's referenced `.csrload`/`.grtload`/`.dat` file in that program automatically (or launch the program with no file); each item is greyed out until its Home folder and Program/binary are set in Settings |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
-| **Help** | *About ShootersLog* · *Open Logbook Folder* |
+| **Help** | *Getting Started* · *About ShootersLog* · *Open Logbook Folder* |
 
 *Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
 that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is

@@ -162,6 +162,8 @@ func (a *App) menu() *menu.Menu {
 		}),
 	)
 	help := menu.NewMenuFromItems(
+		menu.Text("Getting Started", nil, func(*menu.CallbackData) { a.emit("getting-started") }),
+		menu.Separator(),
 		menu.Text("About ShootersLog", nil, func(*menu.CallbackData) { a.emit("about") }),
 		menu.Text("Open Logbook Folder", nil, func(*menu.CallbackData) {
 			if err := a.RevealRoot(); err != nil {

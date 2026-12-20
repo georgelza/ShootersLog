@@ -176,11 +176,11 @@ func (s *Store) Entries() ([]Summary, error) {
 	ents, err := os.ReadDir(s.entriesDir())
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil // a logbook with no data folder yet is simply empty
+			return []Summary{}, nil // a logbook with no data folder yet is simply empty
 		}
 		return nil, err
 	}
-	var out []Summary
+	out := []Summary{}
 	for _, e := range ents {
 		if !e.IsDir() {
 			continue

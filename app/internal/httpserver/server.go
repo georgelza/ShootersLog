@@ -210,6 +210,8 @@ func (s *Server) Handler() http.Handler {
 	})
 
 	// interaction events from the page: user actions/clicks and client-side status messages
+	mux.HandleFunc("/api/getting-started", s.handleGettingStarted)
+
 	mux.HandleFunc("/api/log", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

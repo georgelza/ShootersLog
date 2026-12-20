@@ -112,6 +112,9 @@ type Config struct {
 	Shooter string `json:"shooter"`
 	// Theme is the window's colours: "dark" (the default) or "light".
 	Theme string `json:"theme"`
+	// WelcomeSeen records that the first-run Getting Started dialog has been dismissed; it is
+	// shown once on a new installation and can be reopened from Help ▸ Getting Started.
+	WelcomeSeen bool `json:"welcomeSeen"`
 
 	// Units are chosen by quantity id: length, velocity, energy, angular, atz, temperature,
 	// pressure, wind, direction.

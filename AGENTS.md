@@ -101,7 +101,7 @@ make deploy           # build all three platforms and package into deploy/
 ├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/, photos/
 ├── packaging/            prepare.sh, package.sh, Dockerfile.linux, README.md, DEPLOY.md
 ├── deploy/               generated deployment packages (ignored)
-├── Makefile · README.md · logbook.md · License.md · run.sh
+├── Makefile · README.md · Getting_started.md · logbook.md · License.md · run.sh
 ```
 
 ## Domain notes
@@ -112,8 +112,8 @@ make deploy           # build all three platforms and package into deploy/
   `dataSources` (active source per projectiles/calibers/propellants plus explicit ChamberSim data,
   GRT projectiles XML and GRT SQLite paths), `report.pageSize/orientation`,
   `overlay.group/chrono` (default overlay rows), `referenceLength_mm/Unit`, `zoomStep`, `wheelZoom`,
-  `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat`, `logLevel` (`error`/`info`/`debug`/`trace`)
-  and `listen`. Per-target unit
+  `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat`, `logLevel` (`error`/`info`/`debug`/`trace`),
+  `welcomeSeen` (first-run Getting Started dialog dismissed) and `listen`. Per-target unit
   deviations live in `target.units`; per-target overlay overrides live in `target.overlay` and
   `target.overlayShow`.
 - **Derived vs stored.** Energy, power factor, target velocity, time of flight, supersonic→transonic
@@ -163,6 +163,21 @@ make deploy           # build all three platforms and package into deploy/
   `<caliber>_<bullet weight>.slload`. Manual / ShootersLog-created loads keep barrel length/twist
   only in the `.slload` `rifle` snapshot (`barrelLength_mm`, `twistLength_mm`); an external
   `.csrload`/`.grtload`/QuickLoad payload is left as received (those fields stay under `load` too).
+- **Getting_started.md, first start, Target Pages and chronograph-free steel shots.** The bootstrap
+  guide's text lives in root `Getting_started.md` (embedded copy at
+  `app/internal/httpserver/web/Getting_started.md`; keep them identical — a test checks it). The page
+  fetches it from `GET /api/getting-started` (logbook root copy when present, else embedded), renders
+  it as simple Markdown in `<dialog id="welcome-dialog">` with a `Contents from Getting_started.md`
+  note at the top, white on black in dark mode / black on white in light mode. It is shown once:
+  `config.json` `welcomeSeen` (false/absent) opens it on startup and closing saves
+  `welcomeSeen: true`; there is no menu reopen. The sidebar's top fold is
+  **Target**/**Targets** (one distance, paper or steel); beneath a paper Target the next fold is
+  **Target Page**/**Target Pages**, beneath a steel Target it is **Plate**/**Plates**. A steel plate
+  can record shots without chrono data: the **+** in the **Steel · Plate** card heading (above the
+  Chronograph card) or the **+** above the shot table appends an unlinked row (`datasetShot: -1`, no dataset) that can be toggled
+  HIT/MISS (`hit`) and later linked by dragging a
+  Chronograph Mappings row onto it; a row's `−` deletes it without touching chrono files, and
+  unlinked steel rows still count as shots/hits/misses in the cards and report (no chrono readings).
 - **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
   `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
   (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

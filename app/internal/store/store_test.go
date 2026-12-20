@@ -509,3 +509,16 @@ func TestImportEntryPack(t *testing.T) {
 		t.Error("an entry already in this logbook's data folder must be refused")
 	}
 }
+
+// An empty logbook lists no entries as an empty JSON array, never null: a first start must open
+// the page (and its Getting Started guide) without a client-side iteration error.
+func TestEntriesEmptyIsEmptySlice(t *testing.T) {
+	s := New(t.TempDir())
+	list, err := s.Entries()
+	if err != nil {
+		t.Fatalf("Entries: %v", err)
+	}
+	if list == nil || len(list) != 0 {
+		t.Errorf("empty logbook Entries() = %#v, want empty non-nil slice", list)
+	}
+}

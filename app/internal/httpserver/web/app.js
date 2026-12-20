@@ -295,7 +295,7 @@ async function newEntry() {
 el('btn-new-entry').onclick = () => newEntry().catch(err => setHint('error: ' + err.message));
 
 async function loadEntries() {
-  const list = await api('/api/entries');
+  const list = (await api('/api/entries')) || [];
   const box = el('entries');
   box.innerHTML = '';
   for (const e of list) {
@@ -402,15 +402,15 @@ function updatePageLabel() {
 }
 
 // pluralize the sidebar fold headings by what they hold: the top fold is the Target (paper or
-// steel at a distance); beneath it are the Targets on paper or Plates on steel.
+// steel at a distance); beneath a paper target are its Target Pages, beneath a steel target its Plates.
 function updateSectionTitles() {
   const set = (id, n, one, many) => { const e = el(id); if (e) e.textContent = n > 1 ? many : one; };
   set('entries-title', el('entries')?.children.length || 0, 'Entry', 'Entries');
   set('places-title', state.doc?.entry?.shotPlaces?.length || 0, 'Target', 'Targets');
   const steel = isSteelPlace(currentPlace());
-  set('targets-title', currentPlace()?.targets?.length || 0, steel ? 'Plate' : 'Target', steel ? 'Plates' : 'Targets');
+  set('targets-title', currentPlace()?.targets?.length || 0, steel ? 'Plate' : 'Target Page', steel ? 'Plates' : 'Target Pages');
   const addTarget = el('btn-add-target');
-  if (addTarget) addTarget.title = steel ? 'Add a plate' : 'Add a target';
+  if (addTarget) addTarget.title = steel ? 'Add a plate' : 'Add a target page';
 }
 
 // save writes the document. `quiet` is for form fields: it must not re-render the cards, or the
@@ -590,6 +590,7 @@ async function bindWindow() {
     if (action === 'export-rifle') { await exportRifleReport(); return; }
     if (action === 'export-load') { await exportLoad(); return; }
     if (action === 'export-overlay') { await exportOverlay(); return; }
+    if (action === 'getting-started') { await openWelcome(); return; }
     if (action === 'about') { openAbout(); return; }
     if (action === 'import-entries') { await importEntries(); return; }
     if (action === 'import-rifle') { await importRifles(); return; }
@@ -655,6 +656,99 @@ function openAbout() {
   });
   dlg.showModal();
 }
+
+// Markdown for the bootstrap Getting Started screen: headings, paragraphs, nested ordered and
+// unordered lists, **bold** and `code`. Every character is escaped before tags are added, so the
+// document cannot inject HTML.
+function renderGettingStarted(text) {
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const inline = (s) => esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const stack = [];
+  let html = '', para = [], liOpen = false;
+  const flushPara = () => { if (para.length) { html += '<p>' + inline(para.join(' ')) + '</p>'; para = []; } };
+  const closeLists = () => {
+    if (liOpen) { html += '</li>'; liOpen = false; }
+    while (stack.length) { const l = stack.pop(); html += '</' + l.tag + '>'; }
+  };
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '');
+    if (!line.trim()) { flushPara(); closeLists(); continue; }
+    let m = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (m) {
+      flushPara(); closeLists();
+      const level = m[1].length;
+      html += `<h${level}>${inline(m[2])}</h${level}>`;
+      continue;
+    }
+    m = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(line);
+    if (m) {
+      flushPara();
+      const indent = m[1].replace(/\t/g, '  ').length;
+      const tag = /\d/.test(m[2]) ? 'ol' : 'ul';
+      while (stack.length && stack[stack.length - 1].indent > indent) {
+        if (liOpen) { html += '</li>'; liOpen = false; }
+        const l = stack.pop(); html += '</' + l.tag + '>';
+      }
+      if (stack.length && stack[stack.length - 1].indent === indent) {
+        if (liOpen) { html += '</li>'; liOpen = false; }
+        if (stack[stack.length - 1].tag !== tag) {
+          const l = stack.pop(); html += '</' + l.tag + '>';
+        }
+      }
+      if (!stack.length || stack[stack.length - 1].indent < indent) {
+        stack.push({ indent, tag });
+        html += '<' + tag + '>';
+      }
+      html += '<li>' + inline(m[3]);
+      liOpen = true;
+      continue;
+    }
+    if (stack.length) html += ' ' + inline(line.trim());
+    else para.push(line.trim());
+  }
+  flushPara(); closeLists();
+  return html;
+}
+
+// The first-run Getting Started guide: shown once when config.json has no welcomeSeen flag yet;
+// its text is read from Getting_started.md in the logbook root (with the embedded copy as fallback).
+// Closing it writes welcomeSeen: true so it is not shown again on the next start; the page theme
+// chooses white-on-black or black-on-white.
+async function openWelcome() {
+  const dlg = el('welcome-dialog');
+  if (!dlg || dlg.open) return;
+  const body = el('welcome-body');
+  try {
+    const res = await fetch('/api/getting-started', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    body.innerHTML = renderGettingStarted(await res.text());
+  } catch (err) {
+    body.innerHTML = '';
+    const p = document.createElement('p');
+    p.textContent = 'Could not read Getting_started.md: ' + (err?.message || err);
+    body.appendChild(p);
+  }
+  dlg.showModal();
+}
+
+async function markWelcomeSeen() {
+  if (!state.cfg || state.cfg.welcomeSeen) return;
+  state.cfg.welcomeSeen = true;
+  try {
+    const res = await api('/api/config', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.cfg),
+    });
+    if (res.config) state.cfg = res.config;
+  } catch (err) { setHint('could not remember the welcome message: ' + err.message); }
+}
+
+el('welcome-dialog').addEventListener('close', () => {
+  if (!state.cfg || state.cfg.welcomeSeen) return;
+  markWelcomeSeen();
+});
 
 // Tools ▸ Import Entries…: pick one or more entry data packs (native multi-select on macOS),
 // validate each, and prompt for a new shooter/location if its canonical folder name is taken.
@@ -2364,9 +2458,9 @@ function renderMapping() {
   const place = currentPlace();
   if (isSteelPlace(place)) {
     if (!t) { list.innerHTML = '<li class="hint">add a plate to pick its shots</li>'; fitSidebar(); return; }
-    if (!datasets().length) { list.innerHTML = '<li class="hint">no chronograph imported</li>'; fitSidebar(); return; }
+    if (!datasets().length) { list.innerHTML = '<li class="hint">no chronograph imported — add shots to the plate with the + on the Steel card or above the shot table</li>'; fitSidebar(); return; }
     const ds = activeDatasetFor(t);
-    if (!ds) { list.innerHTML = '<li class="hint">click a Chronograph File on the left for this plate</li>'; fitSidebar(); return; }
+    if (!ds) { list.innerHTML = '<li class="hint">click a Chronograph File on the left for this plate — or add shots with the + on the Steel card or above the shot table</li>'; fitSidebar(); return; }
     renderSteelMapping(t, ds, list, prevScroll);
     fitSidebar();
     return;
@@ -3488,12 +3582,12 @@ el('btn-add-place').onclick = async () => {
 
 el('btn-add-target').onclick = async () => {
   if (!state.doc) {
-    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target and its plates/targets.');
+    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a Target Page or Plate.');
     return;
   }
   const place = currentPlace();
   if (!place) {
-    await showMessage('No target yet', 'Add a target first (use the + next to Target), then add a target/plate.');
+    await showMessage('No target yet', 'Add a target first (use the + next to Target), then add a Target Page or Plate.');
     return;
   }
   const t = newTarget(place);
@@ -3502,6 +3596,7 @@ el('btn-add-target').onclick = async () => {
   if (isSteelPlace(place)) { await loadImage(); fitView(); }
   renderLists(); draw(); renderResults();
 };
+
 
 
 el('chrono-file').onchange = async (ev) => {
@@ -4152,7 +4247,7 @@ function renderPage() {
     dl.append(dt, dd);
   }
 
-  const dt2 = document.createElement('dt'); dt2.textContent = steel ? 'plates' : 'targets';
+  const dt2 = document.createElement('dt'); dt2.textContent = steel ? 'plates' : 'target pages';
   const dd2 = document.createElement('dd');
   dd2.textContent = String(p.targets?.length || 0);
   dl.append(dt2, dd2);
@@ -5266,6 +5361,21 @@ function renderLoad() {
   refreshPowderFill(t);
 }
 
+// addUnlinkedSteelShot appends a shot row to a steel plate without a chronograph record: the row
+// can be marked HIT or MISS now and a chronograph record can be dragged onto it later to link one.
+async function addUnlinkedSteelShot(t) {
+  const place = currentPlace();
+  if (!place || !isSteelPlace(place) || !t) return;
+  t.impacts = t.impacts || [];
+  const next = t.impacts.reduce((m, im) => Math.max(m, Number(im.n) || 0), 0) + 1;
+  t.impacts.push({ n: next, x_mm: 0, y_mm: 0, datasetShot: -1 });
+  await save(true); renderLists(); renderResults(); draw();
+  setHint(`${t.label}: shot ${next} added without a chronograph record — set HIT or MISS`);
+}
+
+// the + above the steel shot table does the same as the + in the Steel card heading
+el('btn-add-steel-shot').onclick = () => addUnlinkedSteelShot(currentTarget());
+
 function renderResults() {
   highlightChronoFile('', false);
   renderEntry();
@@ -5286,7 +5396,14 @@ function renderResults() {
     const misses = counted.length - hits;
     const pct = counted.length ? Math.round(hits * 100 / counted.length) + '%' : '—';
     g.innerHTML = '<h3></h3>';
-    g.querySelector('h3').textContent = `Steel · ${t.label}`;
+    const steelHead = g.querySelector('h3');
+    steelHead.textContent = `Steel · ${t.label}`;
+    const addShot = document.createElement('button');
+    addShot.type = 'button'; addShot.className = 'mini steel-add-shot'; addShot.textContent = '+';
+    addShot.title = 'Add a shot to this plate without a chronograph record';
+    addShot.setAttribute('aria-label', `Add a shot to ${t.label}`);
+    addShot.onclick = () => addUnlinkedSteelShot(t);
+    steelHead.appendChild(addShot);
     const dl = document.createElement('dl');
     const addRow = (label, value) => {
       const dt = document.createElement('dt'); dt.textContent = label;
@@ -5334,8 +5451,8 @@ function renderResults() {
     const pickHint = document.createElement('p');
     pickHint.className = 'hint';
     pickHint.textContent = activeDatasetFor(t)
-      ? 'Pick shots for this plate in the Chronograph Mappings list (left); click another Chronograph File to switch files.'
-      : 'Click a Chronograph File on the left for this plate, then pick its shots in the Chronograph Mappings list.';
+      ? 'Pick shots for this plate in the Chronograph Mappings list (left); click another Chronograph File to switch files. No chrono? Use the + on this Steel card or above the shot table to add shots.'
+      : 'Click a Chronograph File on the left for this plate, then pick its shots in the Chronograph Mappings list — or add shots without chrono data with the + on this Steel card or above the shot table.';
     g.appendChild(pickHint);
     const extras = chronoExtrasFor(dv);
     const chronoRows = overlayRowsFor('chrono', t)
@@ -5373,12 +5490,16 @@ function renderResults() {
   renderConditions();
 
   hideShotPop();
+  const steelTools = el('impacts-tools');
+  if (steelTools) steelTools.hidden = !steel;
+  const addSteelShot = el('btn-add-steel-shot');
+  if (addSteelShot) addSteelShot.disabled = !t;
   const thead = el('impacts').querySelector('thead');
   thead.innerHTML = steel
-    ? '<tr><th title="chronograph shot number — click to unlink a row">shot</th><th>time</th><th title="from the chronograph">velocity</th><th title="Hit or miss on this steel plate">hit</th><th title="Exclude this shot from the statistics">counted</th></tr>'
+    ? '<tr><th title="chronograph shot number — click to unlink a row">shot</th><th>time</th><th title="from the chronograph">velocity</th><th title="Hit or miss on this steel plate">hit</th><th title="Exclude this shot from the statistics">counted</th><th title="Delete this shot">del</th></tr>'
     : '<tr><th>#</th><th title="the chronograph shot this hole reads — click a linked one to unlink it">shot</th><th>time</th><th title="typed in, or dragged over from the Chronograph Mappings list">velocity</th><th>x</th><th>y</th><th>ign</th><th title="Delete this shot">del</th></tr>';
   thead.title = steel
-    ? 'Drop a Chronograph Mappings record on these headings to add a new row; drop it on an existing row to replace that row\'s record'
+    ? 'Drop a Chronograph Mappings record on these headings to add a new row; drop it on an existing row to replace that row\'s record. Use the + on the Steel card or above the shot table to add a shot without a chronograph record.'
     : 'Drop a Chronograph Mappings record on a hole row to link that shot';
   const tb = el('impacts').querySelector('tbody');
   tb.innerHTML = '';
@@ -5406,7 +5527,8 @@ function renderResults() {
         <td>${sv?.time ? fmtTime(sv.time) : ''}</td>
         <td>${sv?.velocity_mps != null ? fmt('velocity', sv.velocity_mps, false) : ''}</td>
         <td><button type="button" class="hit-toggle ${im.hit ? 'hit' : 'miss'}" title="click to toggle hit / miss">${im.hit ? 'HIT' : 'MISS'}</button></td>
-        <td class="incl">${im.ignored ? '' : '✓'}</td>`;
+        <td class="incl">${im.ignored ? '' : '✓'}</td>
+        <td class="row-delete-cell"><span class="row-delete" title="Delete this shot">−</span></td>`;
       tr.dataset.n = String(im.n);
       tr.classList.add('reorderable');
       if (im.ignored) tr.classList.add('excluded');
@@ -5450,9 +5572,16 @@ function renderResults() {
         im.ignored = !im.ignored;
         await save(true); renderLists(); renderResults(); draw();
       };
+      tr.querySelector('.row-delete').onclick = async (ev) => {
+        ev.stopPropagation();
+        if (!(await askYes('Delete the shot', `${t.label}: row ${im.n} leaves the plate.`, 'Delete'))) return;
+        t.impacts = (t.impacts || []).filter(x => x.n !== im.n);
+        t.impacts.forEach((x, i) => { x.n = i + 1; });
+        await save(true); renderLists(); renderResults(); draw();
+      };
       // steel shot rows can be dragged up/down to reorder the hits as they were recorded
       tr.addEventListener('mousedown', (ev) => {
-        if (ev.button !== 0 || ev.target.closest('button, .shotCell, .incl')) return;
+        if (ev.button !== 0 || ev.target.closest('button, .shotCell, .incl, .row-delete-cell, .row-delete')) return;
         const startY = ev.clientY;
         let active = false;
         const clear = () => document.querySelectorAll('#impacts tbody tr').forEach(r => r.classList.remove('drag-over'));
@@ -7096,5 +7225,6 @@ document.querySelectorAll('details.fold').forEach(d => d.addEventListener('toggl
   await loadEntries();
   if (!state.dir) { renderLists(); renderResults(); draw(); }
   setModeCursor();
+  if (!state.cfg?.welcomeSeen) await openWelcome();
 })().catch(err => { setHint('error: ' + err.message); console.error(err); });
 window.addEventListener('resize', () => { fitView(); draw(); fitSidebar(); });

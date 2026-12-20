@@ -2,6 +2,7 @@
   "root": ".",
   "shooter": "GLeonard",
   "theme": "dark",
+  "welcomeSeen": true,
   "units": {
     "angular": "moa",
     "atz": "moa",
@@ -27,7 +28,8 @@
     "extensions": [
       ".csrload",
       ".grtload",
-      ".slload"
+      ".slload",
+      ".dat"
     ],
     "maxDepth": 4
   },

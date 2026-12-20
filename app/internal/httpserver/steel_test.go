@@ -116,6 +116,52 @@ func TestSteelReportAndDerived(t *testing.T) {
 	}
 }
 
+// A steel plate can record shots without any chronograph data: rows unlinked from a chronograph
+// record (datasetShot: -1) still count as shots and hits/misses, contribute no chronograph
+// readings, and stay as unlinked rows when saved and read back.
+func TestSteelUnlinkedShotsWithoutChronograph(t *testing.T) {
+	srv, dir, doc := steelTestServer(t)
+	doc.Entry.Datasets = nil
+	doc.Entry.Places[0].Targets[0].Dataset = ""
+	doc.Entry.Places[0].Targets[0].First = 0
+	doc.Entry.Places[0].Targets[0].Impacts = []model.Impact{
+		{N: 1, DatasetShot: -1, Hit: true},
+		{N: 2, DatasetShot: -1}, // miss
+	}
+	if err := srv.Store.Save(dir, doc); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	loaded, err := srv.Store.Load(dir)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(loaded.Entry.Places) != 1 || len(loaded.Entry.Places[0].Targets) != 1 ||
+		len(loaded.Entry.Places[0].Targets[0].Impacts) != 2 ||
+		loaded.Entry.Places[0].Targets[0].Impacts[0].DatasetShot != -1 ||
+		!loaded.Entry.Places[0].Targets[0].Impacts[0].Hit {
+		t.Errorf("unlinked steel rows did not round-trip: %+v", loaded.Entry.Places)
+	}
+	dv := derive(doc)["P1"]["T1"]
+	if dv.Group.Count != 0 || dv.Session.Count != 0 {
+		t.Errorf("unlinked steel shots should have no group or chronograph session: group=%d session=%d", dv.Group.Count, dv.Session.Count)
+	}
+	if len(dv.Speeds) != 2 || dv.Speeds[0].Velocity != nil || dv.Speeds[0].Time != nil || dv.Speeds[0].Shot != 0 {
+		t.Errorf("unlinked steel rows should have no velocity/time/shot: %+v", dv.Speeds)
+	}
+	req := httptest.NewRequest("GET", "/report/"+dir, nil)
+	w := httptest.NewRecorder()
+	srv.handleReport(w, req)
+	if w.Code != 200 {
+		t.Fatalf("report status = %d: %s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	for _, want := range []string{"steel / plate", "chrono file: <b>—</b>", ">hit<", ">miss<"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("steel report missing %q", want)
+		}
+	}
+}
+
 // Plate visualization pictures live in the entry's photos/ folder but must not clutter the
 // Photos library list beside the entry's own pictures.
 func TestSteelVisualNotInPhotosLibrary(t *testing.T) {

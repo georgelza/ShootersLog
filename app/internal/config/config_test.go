@@ -143,6 +143,32 @@ func TestWheelZoomDefaultsOffAndPersists(t *testing.T) {
 	}
 }
 
+// ShootersLog's own .slload extension is always part of the load picker's extensions.
+func TestSLLoadExtensionAlwaysPresent(t *testing.T) {
+	has := func(list []string) bool {
+		for _, e := range list {
+			if e == ".slload" {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(Default().Loads.Extensions) {
+		t.Errorf("default extensions = %v, want .slload", Default().Loads.Extensions)
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"loads":{"extensions":[".csrload",".grtload"]}}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !has(cfg.Loads.Extensions) || len(cfg.Loads.Extensions) != 3 {
+		t.Errorf("old extensions should gain .slload: %v", cfg.Loads.Extensions)
+	}
+}
+
 // LogLevel defaults to info and must be one of error, info, debug or trace.
 func TestLogLevelDefaultsAndNormalizes(t *testing.T) {
 	if Default().LogLevel != "info" {

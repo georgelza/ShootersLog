@@ -10,7 +10,7 @@
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20
 //
-//   Reading a load file: the title, bullet, propellant, charge, COAL and mass from a .csrload or .grtload.
+//   Reading a load file: .csrload, .grtload and ShootersLog's own .slload (complete load + rifle).
 //
 //   Functions/Types:
 //       type Info struct
@@ -29,6 +29,7 @@
 package loadfile
 
 import (
+	"bytes"
 	"encoding/xml"
 	"fmt"
 	"os"
@@ -47,38 +48,54 @@ const (
 )
 
 // Info is what a load file told us. The names on the left are the logbook's; the names in the
-// comments are the ones the file actually uses, taken from a real `.csrload`.
+// comments are the ones the file actually uses, taken from a real `.csrload`. For a `.slload` the
+// complete model.LoadRef is also carried in Load; Source is "slload".
 type Info struct {
-	Source         string            `json:"source"` // "chambersim" | "grt"
-	Path           string            `json:"path"`
-	Title          string            `json:"title,omitempty"`
-	Caliber        string            `json:"caliber,omitempty"`           // CaliberName
-	GunName        string            `json:"gunName,omitempty"`           // GunName
-	BulletMake     string            `json:"bulletMake,omitempty"`        // projectile/mname
-	BulletType     string            `json:"bulletModel,omitempty"`       // projectile/pname
-	BulletMass     *float64          `json:"projectileMass_gr,omitempty"` // caliber/ps (grains) or projectile/mp (grams)
-	Propellant     string            `json:"propellant,omitempty"`        // propellant/mname + pname
-	Charge         *float64          `json:"charge_gr,omitempty"`         // propellant/mc (grams)
-	Diameter       *float64          `json:"bulletDiameter_mm,omitempty"` // caliber/Dz or projectile/Dbul
-	COALMm         *float64          `json:"coal_mm,omitempty"`           // caliber/oal
-	CaseVolumeMl   *float64          `json:"caseVolume_ml,omitempty"`     // caliber/casevol (cm3)
-	CaseLengthMm   *float64          `json:"caseLength_mm,omitempty"`     // caliber/caselen (mm)
-	BarrelLengthMm *float64          `json:"barrelLength_mm,omitempty"`   // gun/xe (mm)
-	TwistLengthMm  *float64          `json:"twistLength_mm,omitempty"`    // gun/twistlen (mm)
-	SeatingDepthMm *float64          `json:"seatingDepth_mm,omitempty"`   // projectile/gdepth (mm)
-	BulletLengthMm *float64          `json:"bulletLength_mm,omitempty"`   // projectile/glen (mm)
-	G1BC           *float64          `json:"g1BC,omitempty"`              // projectile/g1bc
-	G7BC           *float64          `json:"g7BC,omitempty"`              // projectile/g7bc
-	BulletTailMm   *float64          `json:"bulletTail_mm,omitempty"`     // projectile/gtailh (mm)
-	TailDiaAMm     *float64          `json:"bulletTailDiaA_mm,omitempty"` // projectile/gTailDiaA (mm)
-	TailDiaBMm     *float64          `json:"bulletTailDiaB_mm,omitempty"` // projectile/gTailDiaB (mm)
-	TailType       *float64          `json:"bulletTailType,omitempty"`    // projectile/gTailType
-	BulletUBCS     string            `json:"bulletUBCS,omitempty"`        // projectile/gUBCS
-	BulletMaterial string            `json:"bulletMaterial,omitempty"`    // projectile/gmaterial
-	BulletLot      string            `json:"bulletLot,omitempty"`         // projectile/lotid
-	PowderLot      string            `json:"powderLot,omitempty"`         // propellant/lotid
-	Powder         *model.PowderData `json:"powder,omitempty"`            // propellant block snapshot (pcd, pc, Qex, ...)
-	Fields         int               `json:"fields"`                      // how many inputs the file carried
+	Source              string            `json:"source"` // "chambersim" | "grt" | "slload"
+	Path                string            `json:"path"`
+	Title               string            `json:"title,omitempty"`
+	Caliber             string            `json:"caliber,omitempty"`           // CaliberName
+	GunName             string            `json:"gunName,omitempty"`           // GunName
+	GunID               string            `json:"gunId,omitempty"`             // .slload linked rifle id
+	Rifle               *model.LoadRifle  `json:"rifle,omitempty"`             // .slload rifle snapshot
+	BulletMake          string            `json:"bulletMake,omitempty"`        // projectile/mname
+	BulletType          string            `json:"bulletModel,omitempty"`       // projectile/pname
+	BulletMass          *float64          `json:"projectileMass_gr,omitempty"` // caliber/ps (grains) or projectile/mp (grams)
+	Propellant          string            `json:"propellant,omitempty"`        // propellant/mname + pname
+	Charge              *float64          `json:"charge_gr,omitempty"`         // propellant/mc (grams)
+	Diameter            *float64          `json:"bulletDiameter_mm,omitempty"` // caliber/Dz or projectile/Dbul
+	COALMm              *float64          `json:"coal_mm,omitempty"`           // caliber/oal
+	HeadspaceMm         *float64          `json:"headspace_mm,omitempty"`      // ogive/CBTO reading
+	ShoulderMm          *float64          `json:"shoulder_mm,omitempty"`       // case headspace / shoulder datum
+	NeckTensionMm       *float64          `json:"neckTension_mm,omitempty"`    // neck tension
+	NeckWallThicknessMm *float64          `json:"neckWallThickness_mm,omitempty"`
+	CaseVolumeMl        *float64          `json:"caseVolume_ml,omitempty"`     // caliber/casevol (cm3)
+	CaseLengthMm        *float64          `json:"caseLength_mm,omitempty"`     // caliber/caselen (mm)
+	BarrelLengthMm      *float64          `json:"barrelLength_mm,omitempty"`   // gun/xe (mm)
+	TwistLengthMm       *float64          `json:"twistLength_mm,omitempty"`    // gun/twistlen (mm)
+	SeatingDepthMm      *float64          `json:"seatingDepth_mm,omitempty"`   // projectile/gdepth (mm)
+	BulletLengthMm      *float64          `json:"bulletLength_mm,omitempty"`   // projectile/glen (mm)
+	G1BC                *float64          `json:"g1BC,omitempty"`              // projectile/g1bc
+	G7BC                *float64          `json:"g7BC,omitempty"`              // projectile/g7bc
+	BulletTailMm        *float64          `json:"bulletTail_mm,omitempty"`     // projectile/gtailh (mm)
+	TailDiaAMm          *float64          `json:"bulletTailDiaA_mm,omitempty"` // projectile/gTailDiaA (mm)
+	TailDiaBMm          *float64          `json:"bulletTailDiaB_mm,omitempty"` // projectile/gTailDiaB (mm)
+	TailType            *float64          `json:"bulletTailType,omitempty"`    // projectile/gTailType
+	BulletUBCS          string            `json:"bulletUBCS,omitempty"`        // projectile/gUBCS
+	BulletMaterial      string            `json:"bulletMaterial,omitempty"`    // projectile/gmaterial
+	BulletLot           string            `json:"bulletLot,omitempty"`         // projectile/lotid
+	PowderLot           string            `json:"powderLot,omitempty"`         // propellant/lotid
+	BrassMake           string            `json:"brassMake,omitempty"`
+	BrassLot            string            `json:"brassLot,omitempty"`
+	PrimerMake          string            `json:"primerMake,omitempty"`
+	PrimerModel         string            `json:"primerModel,omitempty"`
+	PrimerLot           string            `json:"primerLot,omitempty"`
+	Model               string            `json:"model,omitempty"`
+	Note                string            `json:"note,omitempty"`
+	Powder              *model.PowderData `json:"powder,omitempty"` // propellant block snapshot (pcd, pc, Qex, ...)
+	// Load is the complete definition for a .slload file; nil for ChamberSim/GRT XML files.
+	Load   *model.LoadRef `json:"load,omitempty"`
+	Fields int            `json:"fields"` // how many inputs the file carried
 }
 
 const grainsPerGram = 15.4323584
@@ -102,6 +119,10 @@ func Read(path string) (*Info, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
+	}
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}))
+	if strings.EqualFold(filepath.Ext(path), ".slload") || (len(trimmed) > 0 && trimmed[0] == '{') {
+		return readSLLoad(b, path)
 	}
 	var root node
 	if err := xml.Unmarshal(b, &root); err != nil {

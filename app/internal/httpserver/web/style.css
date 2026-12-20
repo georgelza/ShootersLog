@@ -89,16 +89,16 @@ main { flex: 1; display: grid; grid-template-columns: 260px 1fr 320px; min-heigh
 #canvas { display: block; margin: 0 auto; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--placeholder); }
 
-.results { border-left: 1px solid var(--mid); padding: 10px; overflow: auto; }
-.cards { display: grid; gap: 8px; margin-bottom: 10px; }
+.results { border-left: 1px solid var(--mid); padding: 10px; overflow: auto; min-width: 0; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
 .card {
   border: 1px solid var(--mid); border-radius: var(--radius); padding: 8px 10px;
-  background: var(--window); font-variant-numeric: tabular-nums;
+  background: var(--window); font-variant-numeric: tabular-nums; min-width: 0;
 }
 .card h3 { margin: 0 0 6px; font-size: 12px; color: var(--placeholder); text-transform: uppercase; letter-spacing: .06em; }
-.card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+.card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 0; }
 .card dt { color: var(--placeholder); }
-.card dd { margin: 0; text-align: right; }
+.card dd { margin: 0; text-align: right; min-width: 0; }
 /* the shot table only: the report brings its own table styles and is rendered in this page, so
    nothing here may reach outside #impacts */
 #impacts { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -154,8 +154,13 @@ dialog h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter
 /* the Target Page's unit pickers matched to one length too (Conditions keeps its own) */
 #card-page dd select { flex: 0 0 62px; width: 62px; }
 /* the Load… button opens at the same left edge as the entry boxes above it */
-#card-load dd.file-row { justify-content: flex-start; }
+#card-load dd.file-row { justify-content: flex-start; flex-wrap: wrap; }
+#card-load dd.file-row button { flex: 0 0 auto; }
 #card-load dd.file-row button:first-child { flex: 1 1 auto; }
+
+/* the load source is a link to the file in the load browser when a file was used */
+.card dd a.load-source-link { color: var(--link); text-decoration: underline; cursor: pointer; }
+.card dd .load-source-text { color: var(--text); }
 .card dd input[type="number"], .card dd input[type="text"] { flex: 1; min-width: 0; }
 .card dd select { flex: 0 0 auto; }
 tr.excluded td { color: var(--placeholder); }
@@ -212,18 +217,19 @@ main { grid-template-columns: var(--left-w, 260px) 5px minmax(0, 1fr) 5px var(--
 .resizer:hover::before, body.col-resizing .resizer::before { color: var(--link); opacity: 1; }
 body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none !important; }
 .card dt { white-space: nowrap; font-size: 12px; }
-.card dl { grid-template-columns: 92px 1fr; }
+.card dl { grid-template-columns: 92px minmax(0, 1fr); }
 .card dd input[type="number"], .card dd input[type="text"] { width: 100%; }
-.card dd select { max-width: 110px; }
+.card dd select { max-width: 110px; min-width: 0; }
 #card-conditions select { max-width: none; min-width: 104px; }
 
 /* labels fit, and the Entry card is compact */
 /* the label column fits the longest load label (neck wall thickness) without it running under the
    entry field */
-.card dl { grid-template-columns: 126px 1fr; }
-#card-entry dl { grid-template-columns: 76px 1fr; }
+.card dl { grid-template-columns: 126px minmax(0, 1fr); }
+#card-entry dl { grid-template-columns: 76px minmax(0, 1fr); }
 #card-entry input, #card-entry textarea { min-height: 22px; padding: 2px 6px; font-size: 12.5px; }
 .card dd input, .card dd select { min-height: 24px; padding: 2px 6px; }
+.card dd textarea { flex: 1 1 auto; min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
 
 /* the sidebar: each open section shares the panel height via fitSidebar() in app.js; its list
    scrolls only when its rows exceed the space it gets */

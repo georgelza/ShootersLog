@@ -25,6 +25,8 @@
 //       type Rifle struct
 //       type RifleShotUsage struct
 //       type Gun struct
+//       type LoadRifle struct
+//       type ShootersLogLoad struct
 //       type Target struct
 //       type ShotPlace struct
 //       type Crop struct
@@ -203,6 +205,46 @@ func (l *LoadRef) PowderName() string {
 		return strings.TrimSpace(l.PowderMake + " " + l.PowderModel)
 	}
 	return l.Propellant
+}
+
+// LoadRifle is the rifle snapshot carried by a .slload file: the shooting-relevant part of the
+// linked rifle profile (no photos, serial numbers or licence details). A load can be used on more
+// than one rifle; this records what the load was built for while the load fields stay portable.
+type LoadRifle struct {
+	ID                   string   `json:"id,omitempty"`
+	Name                 string   `json:"name,omitempty"`
+	Make                 string   `json:"make,omitempty"`
+	Model                string   `json:"model,omitempty"`
+	Caliber              string   `json:"caliber,omitempty"`
+	BulletDiameterMm     *float64 `json:"bulletDiameter_mm,omitempty"`
+	ActionMake           string   `json:"actionMake,omitempty"`
+	ActionModel          string   `json:"actionModel,omitempty"`
+	BarrelMake           string   `json:"barrelMake,omitempty"`
+	BarrelLengthMm       *float64 `json:"barrelLength_mm,omitempty"`
+	BarrelGrooves        *int     `json:"barrelGrooves,omitempty"`
+	BarrelTwistDirection string   `json:"barrelTwistDirection,omitempty"`
+	TwistRateMm          *float64 `json:"twistRate_mm,omitempty"`
+	BarrelContour        string   `json:"barrelContour,omitempty"`
+	ChassisMake          string   `json:"chassisMake,omitempty"`
+	ChassisModel         string   `json:"chassisModel,omitempty"`
+	ZeroRangeM           *float64 `json:"zeroRange_m,omitempty"`
+	ZeroRangeUnit        string   `json:"zeroRangeUnit,omitempty"`
+	Notes                string   `json:"notes,omitempty"`
+}
+
+// ShootersLogLoad is the .slload document: a reusable load definition saved from a target's Load
+// card. Format names the file type, Rifle is the linked rifle snapshot when there was one, and Load
+// is the complete LoadRef (bullet, powder, charge, COAL, headspace, brass, primer, lots, ...).
+type ShootersLogLoad struct {
+	Format           string     `json:"format"`
+	Version          int        `json:"version"`
+	SavedAt          string     `json:"saved_at,omitempty"`
+	Title            string     `json:"title,omitempty"`
+	Caliber          string     `json:"caliber,omitempty"`
+	BulletDiameterMm *float64   `json:"bulletDiameter_mm,omitempty"`
+	Gun              Gun        `json:"gun,omitempty"`
+	Rifle            *LoadRifle `json:"rifle,omitempty"`
+	Load             LoadRef    `json:"load"`
 }
 
 // Rifle is one firearm in the logbook's rifle library (rifles.json, next to config.json and

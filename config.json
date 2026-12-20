@@ -26,14 +26,15 @@
     ],
     "extensions": [
       ".csrload",
-      ".grtload"
+      ".grtload",
+      ".slload"
     ],
     "maxDepth": 4
   },
   "apps": {
     "chambersim": {
       "home": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded",
-      "binary": ""
+      "binary": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/build/debug/ChamberSimReloaded.app"
     },
     "grt": {
       "home": "",

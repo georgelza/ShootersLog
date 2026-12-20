@@ -25,10 +25,46 @@
 package main
 
 import (
+	"strings"
+
 	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/menu/keys"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"logbook/internal/config"
 )
+
+// programConfigured says whether a program's Home and Binary are both set in Settings; Tools ▸ Open
+// items are greyed out until they are.
+func (a *App) programConfigured(role string) bool {
+	cfg := a.config
+	if a.server != nil && a.server.Config != nil {
+		cfg = a.server.Config
+	}
+	if cfg == nil {
+		return false
+	}
+	var p config.Program
+	switch role {
+	case "chambersim":
+		p = cfg.Apps.ChamberSim
+	case "grt":
+		p = cfg.Apps.GRT
+	case "quickload":
+		p = cfg.Apps.QuickLoad
+	default:
+		return false
+	}
+	return strings.TrimSpace(p.Home) != "" && strings.TrimSpace(p.Binary) != ""
+}
+
+func (a *App) openMenuItem(label, role, action string) *menu.MenuItem {
+	item := menu.Text(label, nil, func(*menu.CallbackData) { a.emit(action) })
+	if !a.programConfigured(role) {
+		item.Disable()
+	}
+	return item
+}
 
 // menu is the window's menu bar.
 //
@@ -80,18 +116,27 @@ func (a *App) menu() *menu.Menu {
 			a.emit("print")
 		}),
 	)
-	// Export is a submenu: Entry… and Rifle… both ask for the format (PDF, RTF, Word) next; Rifle…
-	// first shows the rifle list. Overlay is the selected target’s PNG written to output_artefacts/.
+	// Tools has matching Import and Export submenus: Entries/Rifle/Load in, Entry/Rifle/Load/Overlay out.
+	importMenu := menu.NewMenuFromItems(
+		menu.Text("Entries…", nil, func(*menu.CallbackData) { a.emit("import-entries") }),
+		menu.Text("Rifle…", nil, func(*menu.CallbackData) { a.emit("import-rifle") }),
+		menu.Text("Load…", nil, func(*menu.CallbackData) { a.emit("import-load") }),
+	)
 	export := menu.NewMenuFromItems(
 		menu.Text("Entry…", nil, func(*menu.CallbackData) { a.emit("export-entry") }),
 		menu.Text("Rifle…", nil, func(*menu.CallbackData) { a.emit("export-rifle") }),
+		menu.Text("Load…", nil, func(*menu.CallbackData) { a.emit("export-load") }),
 		menu.Text("Overlay", nil, func(*menu.CallbackData) { a.emit("export-overlay") }),
 	)
+	openMenu := menu.NewMenuFromItems(
+		a.openMenuItem("ChamberSim", "chambersim", "open-chambersim"),
+		a.openMenuItem("GRT", "grt", "open-grt"),
+		a.openMenuItem("QuickLoad", "quickload", "open-quickload"),
+	)
 	tools := menu.NewMenuFromItems(
-		menu.Text("Import Entries…", nil, func(*menu.CallbackData) { a.emit("import-entries") }),
-		menu.Text("Import Rifle…", nil, func(*menu.CallbackData) { a.emit("import-rifle") }),
-		menu.Separator(),
+		menu.SubMenu("Import", importMenu),
 		menu.SubMenu("Export", export),
+		menu.SubMenu("Open", openMenu),
 	)
 	// Window: the report as a tab, and the usual window items. The toolkit's Window-menu role is a
 	// whole submenu of its own and cannot carry an extra item, so the items are named here.

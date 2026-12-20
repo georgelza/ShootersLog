@@ -29,6 +29,8 @@
 //       func (App) SaveEntryAs()
 //       func (App) ReloadConfiguration()
 //       func (App) applyConfig()
+//       func (App) configChanged()
+//       func (App) refreshMenu()
 //       func isFile()
 //       func (App) Print()
 //       func (App) SaveReport()
@@ -38,6 +40,8 @@
 //       func pickFilter()
 //       func (App) PickFile()
 //       func (App) PickFiles()
+//       func (App) loadDialogStart()
+//       func (App) SaveLoad()
 //       func (App) dialogStart()
 //       func (App) PickPath()
 //
@@ -62,6 +66,7 @@ import (
 
 	"logbook/internal/config"
 	"logbook/internal/httpserver"
+	"logbook/internal/loadfile"
 	"logbook/internal/logging"
 	"logbook/internal/store"
 )
@@ -358,6 +363,25 @@ func (a *App) applyConfig(cfg *config.Config) {
 	if old, now := logging.SetLevel(cfg.LogLevel); old != now {
 		log.Printf("log level changed: %s -> %s", old, now)
 	}
+	a.refreshMenu()
+}
+
+// configChanged is the HTTP config-save callback: keep the app's copy and the Tools menu (whose
+// Open items depend on the configured programs) in step.
+func (a *App) configChanged(cfg *config.Config) {
+	a.config = cfg
+	if a.store != nil {
+		a.store.Units = cfg
+	}
+	a.refreshMenu()
+}
+
+// refreshMenu rebuilds the application menu so Tools ▸ Open reflects the configured programs.
+func (a *App) refreshMenu() {
+	if a.ctx == nil {
+		return
+	}
+	wailsruntime.MenuSetApplicationMenu(a.ctx, a.menu())
 }
 
 // openInteractionLog starts a new log file under a newly opened logbook root.
@@ -584,26 +608,97 @@ func pickFilter(kind string) wailsruntime.FileFilter {
 	case "chrono":
 		filter = wailsruntime.FileFilter{DisplayName: "Chronograph files", Pattern: "*.csv;*.xlsx;*.fit"}
 	case "load":
-		filter = wailsruntime.FileFilter{DisplayName: "Loads", Pattern: "*.csrload;*.grtload"}
+		filter = wailsruntime.FileFilter{DisplayName: "Loads", Pattern: "*.csrload;*.grtload;*.slload"}
 	}
 	return filter
 }
 
+// loadDialogStart is the folder the Load… panel opens in: the logbook's own loads/ library when it
+// exists, otherwise the first existing configured loads root, otherwise the logbook root.
+func (a *App) loadDialogStart() string {
+	local := filepath.Join(a.root, "loads")
+	if info, err := os.Stat(local); err == nil && info.IsDir() {
+		return local
+	}
+	if a.config != nil {
+		for _, r := range a.config.Loads.Roots {
+			p := strings.TrimSpace(r)
+			if p == "" {
+				continue
+			}
+			if strings.HasPrefix(p, "~") {
+				if home, err := os.UserHomeDir(); err == nil {
+					p = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p, "~"), string(os.PathSeparator)))
+				}
+			}
+			if !filepath.IsAbs(p) {
+				p = filepath.Join(a.root, p)
+			}
+			if info, err := os.Stat(p); err == nil && info.IsDir() {
+				return p
+			}
+		}
+	}
+	return a.root
+}
+
 func (a *App) PickFile(kind string) (string, error) {
+	dir := a.root
+	if kind == "load" {
+		dir = a.loadDialogStart()
+	}
 	return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title:            "Choose a file",
-		DefaultDirectory: a.root,
+		DefaultDirectory: dir,
 		Filters:          []wailsruntime.FileFilter{pickFilter(kind)},
 	})
 }
 
 // PickFiles is PickFile for several files at once (the Photos tab's multiple upload).
 func (a *App) PickFiles(kind string) ([]string, error) {
+	dir := a.root
+	if kind == "load" {
+		dir = a.loadDialogStart()
+	}
 	return wailsruntime.OpenMultipleFilesDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title:            "Choose files",
-		DefaultDirectory: a.root,
+		DefaultDirectory: dir,
 		Filters:          []wailsruntime.FileFilter{pickFilter(kind)},
 	})
+}
+
+// SaveLoad saves the selected target's Load card as a reusable .slload definition. The native save
+// panel starts in the logbook's loads/ library; a name without .slload gets the extension.
+func (a *App) SaveLoad(dir, place, target string) (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("no window")
+	}
+	doc, err := a.server.SLLoadForTarget(dir, place, target)
+	if err != nil {
+		return "", err
+	}
+	loadDir := filepath.Join(a.root, "loads")
+	if err := os.MkdirAll(loadDir, 0o755); err != nil {
+		return "", err
+	}
+	name := loadfile.SuggestName(*doc)
+	chosen, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+		Title:            "Save load",
+		DefaultFilename:  name,
+		DefaultDirectory: loadDir,
+		Filters:          []wailsruntime.FileFilter{{DisplayName: "ShootersLog load", Pattern: "*.slload"}},
+	})
+	if err != nil || chosen == "" {
+		return "", err
+	}
+	if !strings.EqualFold(filepath.Ext(chosen), ".slload") {
+		chosen = strings.TrimSuffix(chosen, filepath.Ext(chosen)) + ".slload"
+	}
+	if err := loadfile.WriteSLLoad(chosen, *doc); err != nil {
+		return "", err
+	}
+	logging.Infof("load exported: %s -> %s (%s)", dir, chosen, doc.Title)
+	return chosen, nil
 }
 
 // dialogStart resolves a Settings path (absolute, ~, or relative to the logbook root) to an

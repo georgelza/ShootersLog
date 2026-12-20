@@ -407,15 +407,38 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | brass lot | case lot number, listed right above primer make | `load.brassLot` |
 | primer make / model | primer make and model | `load.primerMake` / `primerModel` |
 | primer lot | primer lot | `load.primerLot` |
-| load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
+| load source | `chambersim`, `grt`, `quickload`, `slload`, `manual`, `other`; when `load.path` is set this is a **link** that opens the load file browser at the stored file (highlighting it), otherwise plain text. Editing any load field sets it to `manual` | `load.source` / `load.path` |
 | powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% appends **(C)** in red; the unit dropdown switches the free/over amount between **ml** and **gr** (grains of water), and hover the value for the inputs. ChamberSim reports the same ratio as its **Load ratio** in the result panel and ladder table (`charge / (bulk density × case volume left by the bullet)`). The percentage (rounded to two decimals) is stored as `load.powderFill_percent` in `logbook.json` and refreshed whenever the load/geometry changes; it is omitted when not computable | stored `load.powderFill_percent` (derived)
-| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim / GRT / QuickLoad** hands that file to the matching program set in Settings (which opens it and comes to the front) | `load.path` |
+| file | the right-hand Load card no longer carries **Load… / Save… / Open in…** buttons. Use **Tools ▸ Import ▸ Load…** to load a `.csrload`, `.grtload` or ShootersLog **`.slload`** into the selected target/plate, **Tools ▸ Export ▸ Load…** to save the current Load card as a reusable `.slload`, and **Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad** to open the current load (or launch the program) — Open items are greyed out until Settings has both Home folder and Program/binary for that program | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
-under `data/<entry>/loads/<target>/<target or plate>/<file>` (ChamberSim, GRT or another configured type),
+under `data/<entry>/loads/<target>/<target or plate>/<file>` (ChamberSim, GRT, ShootersLog or another configured type),
 and the record keeps that relative path plus the numbers read from it. The source can change later;
-the local copy stays the version that was used. **Load…** / **Open in …** resolve that path
-inside the entry. From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
+the local copy stays the version that was used. **Tools ▸ Import ▸ Load…** / **Tools ▸ Open ▸ …** resolve that path
+inside the entry.
+
+**Reusable loads (`.slload`).** **Tools ▸ Export ▸ Load…** saves the current target's complete
+right-hand Load card as a ShootersLog `.slload` JSON file: `format:
+"shooterslog.slload"`, `version`, `saved_at`, a title, the cartridge **caliber** and
+**bullet diameter**, the target's **gun** (id/name), a **rifle snapshot** when a rifle profile is
+linked (name/make/model/calibre, barrel length/twist/grooves, chassis, zero range and notes — no serial
+numbers, licence details or photos), and the full **load** (`LoadRef`: bullet make/model/lot/mass/
+length/BCs/tail/material, powder make/model/lot and `powder` data snapshot, charge, COAL, ogive,
+case headspace, neck tension, neck wall thickness, brass make/lot/case length/case volume, primer
+make/model/lot, barrel length/twist, seating depth, source, note, powder fill). The native save panel
+starts in `<logbook root>/loads/` and suggests a name built from calibre/bullet/powder/charge; the
+browser fallback writes a unique file there. Saved `.slload` definitions in the logbook's own
+`loads/` folder are automatically visible to **Tools ▸ Import ▸ Load…** without editing
+`loads.roots`. Loading a `.slload` replaces the target's load with the saved definition (`load.source = "slload"`, local copy
+path in the entry), sets the target's calibre/bullet diameter and rifle context, and keeps an
+existing linked rifle when the cartridge matches; a different cartridge shows the usual **Keep /
+Switch / Unlink** dialog. A linked rifle with the same id in this logbook is reused when present,
+otherwise the saved gun name is shown. Editing any load field afterwards turns the source to `manual`
+as usual, while **Tools ▸ Export ▸ Load…** can store it again as a new definition. `.slload` files are always accepted
+by the load picker (`loads.extensions` gains `.slload` automatically) and the root `loads/` folder is
+ignored by git.
+
+From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
 diameter — the ballistic coefficients (`g1bc`, `g7bc`), bullet length (`glen`), case volume (`casevol`),
 and also keeps a few details the card does not show: case length (`caselen`), seating depth (`gdepth`),
 barrel length (`xe`), twist length (`twistlen`), bullet tail height/diameters/type (`gtailh`,
@@ -505,7 +528,7 @@ The rifle library lives in `rifles/` at the logbook root — beside `config.json
 not inside `data/` (which holds the entry folders). Each rifle has its own
 `rifles/<name>_<caliber>/rifle.json` and `rifles/<name>_<caliber>/photos/`. Open the library from
 **File ▸ Rifles…**, from the **Rifles** button (browser), or from the Load card's rifle dropdown
-(**Manage rifles…**). **Tools ▸ Import Rifle…** copies a rifle data pack (`<name>_<caliber>/` with
+(**Manage rifles…**). **Tools ▸ Import ▸ Rifle…** copies a rifle data pack (`<name>_<caliber>/` with
 `rifle.json` and `photos/`) from another folder/computer into `rifles/`.
 
 The dialog lists the rifles on the left with **+** (new) and **−** (delete); clicking a name shows
@@ -716,7 +739,7 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 | **ShootersLog Logbook** | *Settings…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit ShootersLog Logbook* (⌘Q) |
 | **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose · *Print…* (⌘P) — the entry report while the Report tab is showing, or the selected rifle's report while the Rifles dialog is open |
 | **Edit** | the platform's usual items |
-| **Tools** | *Import Entries…* — copy one or more complete entry data packs into this logbook · *Import Rifle…* — copy a rifle data pack into `rifles/` · *Export ▸ Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Export ▸ Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Export ▸ Overlay* — write the selected target's overlay PNG to `output_artefacts/` |
+| **Tools** | **Import** ▸ *Entries…* — copy one or more complete entry data packs into this logbook · *Rifle…* — copy a rifle data pack into `rifles/` · *Load…* — load a `.csrload`/`.grtload`/`.slload` into the selected target/plate (same picker as the Load card used to offer). **Export** ▸ *Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Load…* — save the selected target's Load card as a reusable `.slload` · *Overlay* — write the selected target's overlay PNG to `output_artefacts/`. **Open** ▸ *ChamberSim / GRT / QuickLoad* — open the selected target's load file in that program (or launch the program with no file); each item is greyed out until its Home folder and Program/binary are set in Settings |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
 | **Help** | *About ShootersLog Logbook* · *Open Logbook Folder* |
 
@@ -730,7 +753,7 @@ dialog is open, *Save* saves the rifle, *Print…* prints its report, and *Save 
 choices for the selected rifle. *Tools ▸ Export ▸ Overlay* keeps the selected target's PNG export
 in `output_artefacts/`.
 
-*Tools ▸ Import Entries…* takes one or more folders that are complete **entry data packs** — a
+*Tools ▸ Import ▸ Entries…* takes one or more folders that are complete **entry data packs** — a
 directory holding `logbook.json` together with its `source_artefacts/`, `chrono/`, `output_artefacts/`
 and `loads/` folders. On macOS the folder panel allows selecting several entry folders at once; on
 Windows/Linux, or anywhere, you can also point it at a parent folder holding several entry folders.
@@ -740,7 +763,7 @@ date/location/shooter; if that name already exists, a prompt lets you change the
 and retry. Sources are untouched and the first imported entry is opened. This is how entries are
 backed up on one computer and restored on another.
 
-*Tools ▸ Import Rifle…* takes one or more rifle data packs (`<name>_<caliber>/` containing
+*Tools ▸ Import ▸ Rifle…* takes one or more rifle data packs (`<name>_<caliber>/` containing
 `rifle.json` and optionally `photos/`) and copies them into `rifles/`.
 
 ---
@@ -804,7 +827,7 @@ the Git repository as a clickable link.
 |:---|:---|
 | **Logbook** | *Root* — the folder the entries live in · *Shooter* — the name new entries start with · *Theme* — dark or light |
 | **Units** | the chosen unit of every quantity (see below) |
-| **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work) · *Extensions* · *Depth* |
+| **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work; the logbook's own `loads/` library is also searched when present) · *Extensions* — default `.csrload .grtload .slload` (`.slload` is always accepted) · *Depth* |
 | **Programs** | each program is **Home folder** + **Program / binary** (ChamberSim, GRT, QuickLoad), each with **Browse…**: a folder panel for Home and a file panel for the program (a macOS `.app` bundle, executable or shell script; the program may live outside Home, in which case its full path is kept as the binary pointer and Home remains the data base). Under **Load data sources**: active source for *Projectiles*, *Calibers* and *Propellants* (`Auto` — ChamberSim then GRT, `ChamberSim`, `GRT`, `Manual only`), plus optional explicit paths (with Browse…) for *ChamberSim data folder* (folder), *GRT projectiles folder* (folder) and *GRT plain SQLite database* (file). Blank paths are found by crawling each program's Home folder (and nearby ancestors) for `projectiles`/`calibers`/`propellants` folders holding **JSON or XML**, and GRT SQLite `.db` files anywhere under the base. The active source only is read; no library means manual fields |
 | **Behaviour** | *Reference length* — the default for the scale, a value **and its unit** (`mm` or `in`; stored in mm, shown as chosen) · *Wheel zoom step* · *Wheel zoom by default* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim · *Date format* · *Time format* · *Log level* — `error`, `info`, `debug` or `trace` (applies immediately on Save and logs the new level) |
 | **Report** | *Page size* — A4, A3, A5, Letter, Legal or Tabloid · *Orientation* — portrait or landscape: the paper the report prints on (stored as `report.pageSize`, `report.orientation`; default A4 portrait) |
@@ -821,6 +844,11 @@ readable rather than clipped.
 the **photo viewer** by the picture itself to anywhere on screen; fields, tabs and buttons still work as
 usual. A dialog opens centred again the next time it is shown. Values are stored in the entry's units in the file and in SI in memory, so switching
 units never changes a number's meaning.
+
+**Right panel.** The right-hand cards and shot table use the full panel width: the card grid
+and label/value columns are constrained with `minmax(0, 1fr)` and `min-width: 0` (including the
+Entry note textarea), so long values or a narrow resizer cannot push the right side of the panel
+past its column/window edge; everything fits inside the panel padding.
 
 | Quantity | Choices | Base |
 |:---|:---|:---|
@@ -869,6 +897,7 @@ page posts UI events to `/api/log` (level-filtered by the server).
 ├── config.json                     the settings (Settings)
 ├── index.json                      every entry: date, location, shooter, its pages, each page's targets
 ├── logs/                           per-run interaction logs logbook_<datetime>.log (ignored)
+├── loads/                          reusable ShootersLog .slload definitions (ignored)
 ├── rifles/                         the rifle library: <name>_<caliber>/{rifle.json,photos/}
 ├── data/                           the shoot records — one folder per entry
 │   └── 12122026_Vlakplaas_GLeonard/        ddmmyyyy_<location>_<shooter>

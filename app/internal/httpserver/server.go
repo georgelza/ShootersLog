@@ -162,6 +162,9 @@ type Server struct {
 	Config *config.Config
 	// grtRunning is a test hook for GRT's running-process check; nil uses the OS probe.
 	grtRunning func() bool
+	// OnConfigChange is called after /api/config has saved new settings (the window uses it to
+	// refresh menu items such as Tools ▸ Open).
+	OnConfigChange func(*config.Config)
 }
 
 // Handler returns the mux.
@@ -196,6 +199,9 @@ func (s *Server) Handler() http.Handler {
 				logging.Infof("settings saved: log level %s -> %s", oldLevel, newLevel)
 			} else {
 				logging.Infof("settings saved (log level %s)", c.LogLevel)
+			}
+			if s.OnConfigChange != nil {
+				s.OnConfigChange(&c)
 			}
 			writeJSON(w, map[string]any{"config": s.Config, "quantities": s.Config.Quantities(), "logFile": logging.Path()})
 		default:
@@ -1050,7 +1056,7 @@ func (s *Server) Handler() http.Handler {
 		info, err := loadfile.Read(abs)
 		if err != nil {
 			ext := strings.ToLower(filepath.Ext(req.Path))
-			if ext == ".csrload" || ext == ".grtload" {
+			if ext == ".csrload" || ext == ".grtload" || ext == ".slload" {
 				_ = os.Remove(abs)
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
@@ -1064,8 +1070,48 @@ func (s *Server) Handler() http.Handler {
 			info = &loadfile.Info{Source: src, Title: title}
 		}
 		info.Path = rel
+		if info.Load != nil {
+			info.Load.Path = rel
+			info.Load.Source = "slload"
+		}
 		logging.Infof("load imported: %s -> %s/%s", filepath.Base(req.Path), dir, rel)
 		writeJSON(w, info)
+	})
+
+	// save the selected target's Load card as a reusable .slload definition. The window's Save
+	// panel calls the native method on App instead; this endpoint is the browser/devserver fallback
+	// and writes a unique file into the logbook's own loads/ library.
+	mux.HandleFunc("/api/load/export/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/load/export/")
+		var req struct {
+			Place  string `json:"place"`
+			Target string `json:"target"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		doc, err := s.SLLoadForTarget(dir, req.Place, req.Target)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		loadDir := filepath.Join(s.Store.Root, "loads")
+		if err := os.MkdirAll(loadDir, 0o755); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		path := uniqueSLLoadPath(loadDir, loadfile.SuggestName(*doc))
+		if err := loadfile.WriteSLLoad(path, *doc); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		logging.Infof("load exported: %s -> %s (%s)", dir, path, doc.Title)
+		writeJSON(w, map[string]any{"path": path, "name": filepath.Base(path), "document": doc})
 	})
 
 	mux.HandleFunc("/api/load/read", func(w http.ResponseWriter, r *http.Request) {
@@ -1082,6 +1128,37 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		writeJSON(w, info)
+	})
+
+	// resolve a target's stored load path (relative to the entry, or absolute) so the page can open
+	// its file browser at the file
+	mux.HandleFunc("/api/load/path/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		dir := strings.TrimPrefix(r.URL.Path, "/api/load/path/")
+		rel := r.URL.Query().Get("path")
+		if rel == "" {
+			http.Error(w, "no load path", http.StatusBadRequest)
+			return
+		}
+		abs := rel
+		if !filepath.IsAbs(abs) {
+			abs = s.Store.Abs(dir, rel)
+			if _, err := os.Stat(abs); err != nil {
+				// an older record may have stored the path relative to the logbook root
+				alt := filepath.Join(s.Store.Root, filepath.FromSlash(rel))
+				if _, err2 := os.Stat(alt); err2 == nil {
+					abs = alt
+				}
+			}
+		}
+		if _, err := os.Stat(abs); err != nil {
+			http.Error(w, "load file not found: "+abs, http.StatusNotFound)
+			return
+		}
+		writeJSON(w, map[string]string{"path": abs})
 	})
 
 	// hand a load to ChamberSim, GRT or QuickLoad using the program set in Settings

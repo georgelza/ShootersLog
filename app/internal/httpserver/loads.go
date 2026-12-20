@@ -277,17 +277,45 @@ type LoadEntry struct {
 	Source string `json:"source"` // chambersim | grt
 }
 
-// listLoads walks the configured roots for load files, up to loads.maxDepth.
+func (s *Server) loadExtensions() []string {
+	exts := []string{}
+	seen := map[string]bool{}
+	add := func(e string) {
+		e = strings.TrimSpace(e)
+		if e == "" {
+			return
+		}
+		if !strings.HasPrefix(e, ".") {
+			e = "." + e
+		}
+		if !seen[strings.ToLower(e)] {
+			seen[strings.ToLower(e)] = true
+			exts = append(exts, e)
+		}
+	}
+	if s.Config != nil {
+		for _, e := range s.Config.Loads.Extensions {
+			add(e)
+		}
+	}
+	if len(exts) == 0 {
+		add(".csrload")
+		add(".grtload")
+	}
+	// ShootersLog's own .slload definitions are always loadable
+	add(".slload")
+	return exts
+}
+
+// listLoads walks the configured roots (plus the logbook's own loads/ library when present) for
+// load files, up to loads.maxDepth.
 func (s *Server) listLoads() []LoadEntry {
 	out := []LoadEntry{}
 	cfg := s.Config
-	exts := cfg.Loads.Extensions
-	if len(exts) == 0 {
-		exts = []string{".csrload", ".grtload"}
-	}
-	maxDepth := cfg.Loads.MaxDepth
-	if maxDepth <= 0 {
-		maxDepth = 4
+	exts := s.loadExtensions()
+	maxDepth := 4
+	if cfg != nil && cfg.Loads.MaxDepth > 0 {
+		maxDepth = cfg.Loads.MaxDepth
 	}
 	seen := map[string]bool{}
 	abs := func(p string) string {
@@ -324,8 +352,11 @@ func (s *Server) listLoads() []LoadEntry {
 					}
 					seen[key] = true
 					src := "chambersim"
-					if strings.HasSuffix(low, ".grtload") {
+					switch {
+					case strings.HasSuffix(low, ".grtload"):
 						src = "grt"
+					case strings.HasSuffix(low, ".slload"):
+						src = "slload"
 					}
 					out = append(out, LoadEntry{Path: full, Name: name, Source: src})
 					break
@@ -333,11 +364,42 @@ func (s *Server) listLoads() []LoadEntry {
 			}
 		}
 	}
-	for _, root := range cfg.Loads.Roots {
-		dir := expandPath(root, s.Store.Root)
-		walk(dir, 0)
+	for _, root := range s.loadRoots() {
+		walk(root, 0)
 	}
 	return out
+}
+
+// loadRoots returns the configured load folders plus the logbook's own loads/ library when it
+// exists, so .slload definitions saved into it are immediately visible to the picker.
+func (s *Server) loadRoots() []string {
+	if s.Config == nil {
+		return nil
+	}
+	roots := []string{}
+	seen := map[string]bool{}
+	add := func(dir string) {
+		dir = filepath.Clean(dir)
+		if dir == "" || seen[dir] {
+			return
+		}
+		seen[dir] = true
+		roots = append(roots, dir)
+	}
+	if s.Store != nil {
+		local := filepath.Join(s.Store.Root, "loads")
+		if info, err := os.Stat(local); err == nil && info.IsDir() {
+			add(local)
+		}
+	}
+	for _, r := range s.Config.Loads.Roots {
+		if strings.TrimSpace(r) == "" {
+			continue
+		}
+		root := s.Store.Root
+		add(expandPath(r, root))
+	}
+	return roots
 }
 
 // expandPath turns ~ and a relative path (relative to the logbook root) into an absolute one.
@@ -440,9 +502,9 @@ type Browse struct {
 // browse lists a directory, starting at the first configured root when none is given. Only the
 // configured extensions are offered, and the user can walk up and down from there.
 func (s *Server) browse(path string) Browse {
-	roots := []string{}
-	for _, r := range s.Config.Loads.Roots {
-		roots = append(roots, expandPath(r, s.Store.Root))
+	roots := s.loadRoots()
+	if roots == nil {
+		roots = []string{}
 	}
 	if path == "" {
 		for _, r := range roots {
@@ -463,10 +525,7 @@ func (s *Server) browse(path string) Browse {
 	if err != nil {
 		return out
 	}
-	exts := s.Config.Loads.Extensions
-	if len(exts) == 0 {
-		exts = []string{".csrload", ".grtload"}
-	}
+	exts := s.loadExtensions()
 	for _, e := range ents {
 		name := e.Name()
 		if strings.HasPrefix(name, ".") {
@@ -480,8 +539,11 @@ func (s *Server) browse(path string) Browse {
 		for _, ext := range exts {
 			if strings.HasSuffix(low, strings.ToLower(ext)) {
 				src := "chambersim"
-				if strings.HasSuffix(low, ".grtload") {
+				switch {
+				case strings.HasSuffix(low, ".grtload"):
 					src = "grt"
+				case strings.HasSuffix(low, ".slload"):
+					src = "slload"
 				}
 				out.Files = append(out.Files, LoadEntry{Path: filepath.Join(path, name), Name: name, Source: src})
 				break

@@ -13,6 +13,7 @@
 //   What the Open panel can be pointed at: an entry, a logbook, or neither.
 //
 //   Functions/Types:
+//       func TestProgramConfiguredForToolsOpen()
 //       func TestDialogStart()
 //       func TestClassifyFolder()
 //
@@ -27,7 +28,26 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"logbook/internal/config"
 )
+
+func TestProgramConfiguredForToolsOpen(t *testing.T) {
+	a := &App{config: config.Default()}
+	for _, role := range []string{"chambersim", "grt", "quickload"} {
+		if a.programConfigured(role) {
+			t.Errorf("%s should not be configured by default", role)
+		}
+	}
+	a.config.Apps.GRT = config.Program{Home: "grt", Binary: "GordonsReloadingTool.exe"}
+	if !a.programConfigured("grt") {
+		t.Error("grt with home and binary should be configured")
+	}
+	a.config.Apps.GRT = config.Program{Home: "grt"}
+	if a.programConfigured("grt") {
+		t.Error("grt without binary should be greyed out")
+	}
+}
 
 // dialogStart resolves a Settings path to an existing folder for the Browse… panels: a folder
 // stays as it is, a file (an app/script/database) opens its containing folder, and relative or ~

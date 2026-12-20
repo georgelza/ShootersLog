@@ -27,6 +27,8 @@ export function Root():Promise<string>;
 
 export function SaveEntryAs(arg1:string):Promise<string>;
 
+export function SaveLoad(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function SaveReport(arg1:string,arg2:string,arg3:boolean):Promise<string>;
 
 export function SaveRifleReport(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<string>;

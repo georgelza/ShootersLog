@@ -96,6 +96,7 @@ make deploy           # build all three platforms and package into deploy/
 ├── config.json           settings (Settings; units, loads roots, apps, report, overlay, logLevel, …)
 ├── index.json            derived entry list
 ├── logs/                 per-run interaction logs logbook_<datetime>.log (ignored)
+├── loads/                reusable ShootersLog .slload definitions (ignored)
 ├── rifles/<name>_<caliber>/  rifle.json + photos/ (ignored)
 ├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/, photos/
 ├── packaging/            prepare.sh, package.sh, Dockerfile.linux, README.md, DEPLOY.md
@@ -140,6 +141,12 @@ make deploy           # build all three platforms and package into deploy/
   config/library reads, menu actions), `trace` (request URIs/content lengths, UI clicks and field
   changes). **Settings ▸ Behaviour ▸ Log level** selects the level; the current log file path is
   shown beneath it. Changing it applies immediately and logs the new level.
+- **Reusable loads.** `Tools ▸ Export ▸ Load…` writes `.slload` JSON (`shooterslog.slload`, version
+  1) into `<root>/loads/` or a chosen place; it carries the complete `LoadRef`, cartridge fields and
+  an optional shooting-relevant rifle snapshot. `Tools ▸ Import ▸ Load…` accepts `.slload` alongside
+  `.csrload`/`.grtload`; `.slload` is always accepted by the picker. The Load card has no file
+  buttons: `load source` is plain text or a link that opens the load browser at the stored file,
+  and `Tools ▸ Open ▸ ChamberSim/GRT/QuickLoad` are greyed until Home and Binary are configured.
 - **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
   `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
   (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

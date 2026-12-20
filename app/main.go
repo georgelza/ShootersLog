@@ -90,6 +90,7 @@ func main() {
 		}
 	}
 	app := &App{root: abs(*root), store: s, config: cfg, server: server, version: version}
+	server.OnConfigChange = app.configChanged
 
 	// the page is served by the program itself; LOGBOOK_LOG_REQUESTS=1 says what the window asked
 	// for, which is how the window is checked without a screenshot

@@ -279,7 +279,7 @@ func Default() *Config {
 	c.Report.Orientation = "portrait"
 	c.Overlay.Group = append([]string(nil), defaultOverlayGroup...)
 	c.Overlay.Chrono = append([]string(nil), defaultOverlayChrono...)
-	c.Loads.Extensions = []string{".csrload", ".grtload"}
+	c.Loads.Extensions = []string{".csrload", ".grtload", ".slload"}
 	c.Loads.MaxDepth = 4
 	c.DataSources.Projectiles = "auto"
 	c.DataSources.Calibers = "auto"
@@ -345,9 +345,23 @@ func Load(root string) (*Config, error) {
 		c.TimeFormat = "24h"
 	}
 	c.normalizeLogLevel()
+	c.ensureSLLoadExtension()
 	c.migrateApps(root)
 	c.normalizeDataSources()
 	return c, nil
+}
+
+// ensureSLLoadExtension keeps ShootersLog's own .slload files visible to the Load picker even in an
+// older config.json whose loads.extensions predates it.
+func (c *Config) ensureSLLoadExtension() {
+	for _, e := range c.Loads.Extensions {
+		if strings.EqualFold(strings.TrimSpace(e), ".slload") {
+			return
+		}
+	}
+	if len(c.Loads.Extensions) > 0 {
+		c.Loads.Extensions = append(c.Loads.Extensions, ".slload")
+	}
 }
 
 func (c *Config) normalizeLogLevel() {
@@ -548,6 +562,7 @@ func (c *Config) Save(root string) error {
 	// A legacy program value that arrived through the API (not Load) has nowhere to be written in
 	// the two-field form; migrate it first so a save never silently drops it.
 	c.normalizeLogLevel()
+	c.ensureSLLoadExtension()
 	migrateProgram(&c.Apps.ChamberSim, root)
 	migrateProgram(&c.Apps.GRT, root)
 	migrateProgram(&c.Apps.QuickLoad, root)

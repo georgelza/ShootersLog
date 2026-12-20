@@ -588,10 +588,15 @@ async function bindWindow() {
     if (action === 'report') { openReport(); return; }
     if (action === 'export-entry') { await exportEntryReport(); return; }
     if (action === 'export-rifle') { await exportRifleReport(); return; }
+    if (action === 'export-load') { await exportLoad(); return; }
     if (action === 'export-overlay') { await exportOverlay(); return; }
     if (action === 'about') { openAbout(); return; }
     if (action === 'import-entries') { await importEntries(); return; }
     if (action === 'import-rifle') { await importRifles(); return; }
+    if (action === 'import-load') { await importLoadFromMenu(); return; }
+    if (action === 'open-chambersim') { await openLoadInProgram('chambersim'); return; }
+    if (action === 'open-grt') { await openLoadInProgram('grt'); return; }
+    if (action === 'open-quickload') { await openLoadInProgram('quickload'); return; }
     if (action === 'print') { await printCurrent(); return; }
     if (action === 'save-as') {
       if (el('rifles-dialog').open) { await saveRifleReportAs(); return; }
@@ -1194,7 +1199,7 @@ function openSettings(page = 'logbook') {
   prefsText(loads, 'Extensions', (cfg.loads?.extensions || []).join(' '), (v) => {
     cfg.loads = cfg.loads || {};
     cfg.loads.extensions = v.split(/[\s,]+/).filter(Boolean);
-  }, '.csrload .grtload');
+  }, '.csrload .grtload .slload');
   prefsNumber(loads, 'Depth', cfg.loads?.maxDepth, (v) => {
     cfg.loads = cfg.loads || {};
     cfg.loads.maxDepth = v || 0;
@@ -3548,6 +3553,68 @@ el('steel-visual-file').onchange = async (ev) => {
   } catch (err) { setHint('could not add the visual: ' + err.message); }
 };
 
+// Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad: open the selected target's load file in that program,
+// or launch the program when no load file is set.
+async function openLoadInProgram(role) {
+  const L = currentTarget()?.load;
+  const label = role === 'grt' ? 'GRT' : role === 'quickload' ? 'QuickLoad' : 'ChamberSim';
+  // .slload belongs to ShootersLog; just launch the external program when that is the current load
+  const path = L?.path && !/\.slload$/i.test(L.path) ? L.path : '';
+  try {
+    const res = await api('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, dir: state.dir || '', source: role }) });
+    setHint(res.note || (`${label} opened` + (path ? ' — the load stays ' + path : '')));
+  } catch (e) { setHint('could not open ' + label + ': ' + e.message); }
+}
+
+// Tools ▸ Import ▸ Load…: opens the same load file picker as the Load card for the selected target.
+async function importLoadFromMenu() {
+  const t = currentTarget();
+  if (!t) { setHint('pick a target or plate first'); return; }
+  await openLoadPicker(t);
+}
+
+// exportLoad saves the selected target's Load card as a reusable .slload definition: the native
+// save panel in the window, or the logbook's loads/ library in the browser/devserver.
+async function exportLoad(target = null) {
+  const t = target || currentTarget();
+  const place = currentPlace();
+  if (!state.dir || !place || !t) { setHint('pick a target or plate first'); return; }
+  commitFocusedField();
+  try { await save(true); } catch { return; }
+  const native = napi();
+  if (native && typeof native.SaveLoad === 'function') {
+    try {
+      const path = await native.SaveLoad(state.dir, place.id, t.id);
+      if (path) setHint('saved load: ' + path);
+    } catch (err) { await showMessage('Save load', 'Could not save the load:\n' + (err.message || err)); }
+    return;
+  }
+  try {
+    const res = await api('/api/load/export/' + encodeURIComponent(state.dir), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ place: place.id, target: t.id }),
+    });
+    setHint('saved load: ' + res.path);
+  } catch (err) { await showMessage('Save load', 'Could not save the load:\n' + (err.message || err)); }
+}
+
+// openLoadSourceFile opens the load browser at the folder holding the target's stored load file
+// and highlights that file.
+async function openLoadSourceFile(t) {
+  const rel = t?.load?.path;
+  if (!rel || !state.dir) return;
+  try {
+    const res = await api('/api/load/path/' + encodeURIComponent(state.dir) + '?path=' + encodeURIComponent(rel));
+    const full = res.path || rel;
+    const cut = Math.max(full.lastIndexOf('/'), full.lastIndexOf('\\'));
+    const dir = cut > 0 ? full.slice(0, cut) : full;
+    const name = cut >= 0 ? full.slice(cut + 1) : full;
+    el('loads').showModal();
+    await browseInto(dir, name);
+  } catch (err) { setHint('could not open the load file browser: ' + err.message); }
+}
+
 // The load picker: a file browser that starts in the first of loads.roots, so the user can walk to
 // the file rather than being shown whatever happened to be found.
 async function openLoadPicker(t) {
@@ -3564,7 +3631,7 @@ async function openLoadPicker(t) {
   await browseInto('');
 }
 
-async function browseInto(path) {
+async function browseInto(path, highlight = '') {
   const list = el('loads-list');
   list.innerHTML = '<li class="hint">reading…</li>';
   let b;
@@ -3586,13 +3653,20 @@ async function browseInto(path) {
     li.onclick = () => browseInto(b.path + '/' + d);
     list.appendChild(li);
   }
+  let marked = null;
   for (const f of b.files || []) {
     const li = document.createElement('li');
-    li.textContent = (f.source === 'grt' ? 'GRT · ' : 'CSR · ') + f.name;
+    const tag = f.source === 'grt' ? 'GRT · ' : f.source === 'slload' ? 'SL · ' : 'CSR · ';
+    li.textContent = tag + f.name;
     li.title = f.path;
     li.onclick = () => chooseLoad(f);
+    if (highlight && String(f.name).toLowerCase() === String(highlight).toLowerCase()) {
+      li.classList.add('selected');
+      marked = li;
+    }
     list.appendChild(li);
   }
+  if (marked) marked.scrollIntoView({ block: 'center' });
   if (!(b.dirs || []).length && !(b.files || []).length) {
     list.innerHTML += '<li class="hint">nothing here</li>';
   }
@@ -3629,41 +3703,50 @@ async function chooseLoad(f) {
     // reads the local copy, so the original version stays with the record
     const info = await api('/api/load/import/' + encodeURIComponent(state.dir), { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: f.path, place: currentPlace()?.id || '', target: t.id }) });
-    t.load = t.load || {};
-    t.load.source = info.source;
-    t.load.path = info.path;
-    if (info.title) t.load.title = info.title;
-    if (info.powder) {
-      // the propellant block snapshot (bulk density pcd, material density pc, Qex, burn model)
-      t.load.powder = info.powder;
-      if (info.powder.mname) t.load.powderMake = info.powder.mname;
-      if (info.powder.pname) t.load.powderModel = info.powder.pname;
-      delete t.load.propellant;
-    } else if (info.propellant) {
-      t.load.propellant = info.propellant;
-      delete t.load.powderMake;
-      delete t.load.powderModel;
-      delete t.load.powder;
+    if (info.source === 'slload' && info.load) {
+      // our own definition carries the complete Load card, so replace the target's load wholesale
+      const loaded = JSON.parse(JSON.stringify(info.load));
+      loaded.source = 'slload';
+      loaded.path = info.path;
+      if (info.title) loaded.title = info.title;
+      t.load = loaded;
     } else {
-      delete t.load.powder;
+      t.load = t.load || {};
+      t.load.source = info.source;
+      t.load.path = info.path;
+      if (info.title) t.load.title = info.title;
+      if (info.powder) {
+        // the propellant block snapshot (bulk density pcd, material density pc, Qex, burn model)
+        t.load.powder = info.powder;
+        if (info.powder.mname) t.load.powderMake = info.powder.mname;
+        if (info.powder.pname) t.load.powderModel = info.powder.pname;
+        delete t.load.propellant;
+      } else if (info.propellant) {
+        t.load.propellant = info.propellant;
+        delete t.load.powderMake;
+        delete t.load.powderModel;
+        delete t.load.powder;
+      } else {
+        delete t.load.powder;
+      }
+      // what else a ChamberSim/GRT load file tells us: coefficients, bullet length and the rest
+      // that travels with the record even when the card does not show it
+      const take = (key, infoKey = key) => {
+        if (info[infoKey] != null && info[infoKey] !== '') t.load[key] = info[infoKey];
+        else delete t.load[key];
+      };
+      take('g1BC'); take('g7BC'); take('bulletLength_mm');
+      take('caseVolume_ml'); take('caseLength_mm');
+      take('barrelLength_mm'); take('twistLength_mm'); take('seatingDepth_mm');
+      take('bulletTail_mm'); take('bulletTailDiaA_mm'); take('bulletTailDiaB_mm');
+      take('bulletTailType'); take('bulletUBCS'); take('bulletMaterial');
+      take('bulletLot'); take('powderLot');
+      if (info.charge_gr != null) t.load.charge_gr = info.charge_gr;
+      if (info.projectileMass_gr != null) t.load.projectileMass_gr = info.projectileMass_gr;
+      if (info.coal_mm != null) t.load.coal_mm = info.coal_mm;
+      if (info.bulletMake) t.load.bulletMake = info.bulletMake;
+      if (info.bulletModel) t.load.bulletModel = info.bulletModel;
     }
-    // what else a ChamberSim load file tells us: coefficients, bullet length and the rest that
-    // travels with the record even when the card does not show it
-    const take = (key, infoKey = key) => {
-      if (info[infoKey] != null && info[infoKey] !== '') t.load[key] = info[infoKey];
-      else delete t.load[key];
-    };
-    take('g1BC'); take('g7BC'); take('bulletLength_mm');
-    take('caseVolume_ml'); take('caseLength_mm');
-    take('barrelLength_mm'); take('twistLength_mm'); take('seatingDepth_mm');
-    take('bulletTail_mm'); take('bulletTailDiaA_mm'); take('bulletTailDiaB_mm');
-    take('bulletTailType'); take('bulletUBCS'); take('bulletMaterial');
-    take('bulletLot'); take('powderLot');
-    if (info.charge_gr != null) t.load.charge_gr = info.charge_gr;
-    if (info.projectileMass_gr != null) t.load.projectileMass_gr = info.projectileMass_gr;
-    if (info.coal_mm != null) t.load.coal_mm = info.coal_mm;
-    if (info.bulletMake) t.load.bulletMake = info.bulletMake;
-    if (info.bulletModel) t.load.bulletModel = info.bulletModel;
     if (info.caliber) t.caliber = canonicalCaliberName(info.caliber);
     if (loadRifleAction === 'switch' && matchedRifle) {
       t.gun = { id: matchedRifle.id, name: matchedRifle.name || '' };
@@ -3671,9 +3754,22 @@ async function chooseLoad(f) {
       if (matchedRifle.barrelLength_mm != null && t.load.barrelLength_mm == null) t.load.barrelLength_mm = matchedRifle.barrelLength_mm;
       if (matchedRifle.twistRate_mm != null && t.load.twistLength_mm == null) t.load.twistLength_mm = matchedRifle.twistRate_mm;
     } else if (loadRifleAction === 'unlink') {
-      t.gun = { name: info.gunName || '' };
-    } else if (info.gunName) {
-      t.gun = { id: t.gun?.id || '', name: info.gunName };
+      t.gun = { name: info.gunName || info.rifle?.name || '' };
+    } else if (info.gunName || info.rifle?.name) {
+      if (t.gun?.id) {
+        // same cartridge: keep the target's linked rifle — a load fits more than one rifle
+      } else if (info.gunId && rifleBy(info.gunId)) {
+        const r = rifleBy(info.gunId);
+        const sameCaliber = !info.caliber || !r.caliber || caliberKey(info.caliber) === caliberKey(r.caliber);
+        t.gun = sameCaliber ? { id: r.id, name: r.name || info.gunName || '' }
+          : { name: info.gunName || info.rifle?.name || '' };
+      } else {
+        t.gun = { name: info.gunName || info.rifle?.name || '' };
+      }
+    }
+    if (info.rifle) {
+      if (t.load.barrelLength_mm == null && info.rifle.barrelLength_mm != null) t.load.barrelLength_mm = info.rifle.barrelLength_mm;
+      if (t.load.twistLength_mm == null && info.rifle.twistRate_mm != null) t.load.twistLength_mm = info.rifle.twistRate_mm;
     }
     if (info.bulletDiameter_mm) t.bulletDiameter_mm = info.bulletDiameter_mm;
     else if (loadRifleAction === 'switch' && matchedRifle && Number(matchedRifle.bulletDiameter_mm) > 0) {
@@ -4491,11 +4587,11 @@ function renderLoad() {
 
   // Editing any load field means the load is no longer the file it was read from: the source becomes
   // `manual` and stays visible, so the record never claims a provenance it has lost.
-  let sourceInput = null;
+  let sourceLabel = null;
   const touch = () => {
     if (L.source !== 'manual') {
       L.source = 'manual';
-      if (sourceInput) sourceInput.value = 'manual';
+      if (sourceLabel) sourceLabel.textContent = 'manual';
     }
   };
 
@@ -5108,28 +5204,23 @@ function renderLoad() {
     dl.append(dt, dd);
   }
 
-  sourceInput = text('load source', () => L.source, (v) => { L.source = v; });
-
-  const dt = document.createElement('dt'); dt.textContent = 'file';
-  const dd = document.createElement('dd'); dd.className = 'file-row';
-  const pick = document.createElement('button');
-  pick.textContent = 'Load…';
-  pick.onclick = () => openLoadPicker(t);
-  const openRole = (L.source === 'grt' || /\.grtload$/i.test(L.path || '')) ? 'grt'
-    : (L.source === 'quickload' || /\.(qxx|ql|qload)$/i.test(L.path || '')) ? 'quickload' : 'chambersim';
-  const openName = openRole === 'grt' ? 'GRT' : openRole === 'quickload' ? 'QuickLoad' : 'ChamberSim';
-  const open = document.createElement('button');
-  open.textContent = `Open in ${openName}`;
-  open.title = L.path ? L.path : `launches ${openName}; pick a load file to pass one`;
-  open.onclick = async () => {
-    try {
-      const res = await api('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: L.path || '', dir: state.dir || '', source: L.source || '' }) });
-      setHint(res.note || (`${openName} opened` + (L.path ? ' — the load stays ' + L.path : '')));
-    } catch (e) { setHint('could not open: ' + e.message); }
-  };
-  dd.append(pick, open);
-  dl.append(dt, dd);
+  // load source: a link to the file in the load browser when a file was specified, otherwise plain
+  // text; editing any load field turns it to manual (touch) as before
+  {
+    const dt = document.createElement('dt'); dt.textContent = 'load source';
+    const dd = document.createElement('dd');
+    const label = document.createElement(L.path ? 'a' : 'span');
+    label.className = L.path ? 'load-source-link' : 'load-source-text';
+    label.textContent = L.source || 'manual';
+    if (L.path) {
+      label.href = '#';
+      label.title = `${L.path} — open the load file browser at this file`;
+      label.onclick = (ev) => { ev.preventDefault(); openLoadSourceFile(t); };
+    }
+    sourceLabel = label;
+    dd.appendChild(label);
+    dl.append(dt, dd);
+  }
 
   box.appendChild(dl);
   refreshPowderFill(t);

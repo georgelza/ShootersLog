@@ -48,6 +48,8 @@ func programRoleForLoad(path, source string) string {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".grtload":
 		return "grt"
+	case ".slload":
+		return ""
 	case ".qxx", ".ql", ".qload":
 		return "quickload"
 	default:
@@ -198,6 +200,9 @@ func absIfPossible(p string) string {
 // .app bundles go through `open -a` first (bringing an existing instance to the front) and fall
 // back to `open -n -a ... --args` when LaunchServices refuses the document request.
 func (s *Server) openInProgram(role, loadPath string) (string, error) {
+	if role == "" {
+		return "", fmt.Errorf("a .slload load belongs to ShootersLog — there is no external program to open it")
+	}
 	p, label, ok := s.programForRole(role)
 	if !ok {
 		return "", fmt.Errorf("unknown program %q", role)

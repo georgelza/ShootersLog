@@ -1583,7 +1583,7 @@ Settings live in one JSON file, not in the registry and not in a hidden store �
   },
   "loads": {
     "roots": ["../ChamberSim-Reloaded/loads"],
-    "extensions": [".csrload", ".grtload"],
+    "extensions": [".csrload", ".grtload", ".slload"],
     "maxDepth": 4
   },
   "apps": {
@@ -1642,7 +1642,9 @@ data elsewhere sets `root` once.
 so it is told: a list of directories to search, the file extensions to look for, and how deep to walk. The `Load` picker
 browses those roots — one row per file, showing the title, the propellant and the charge it can read from it — and writes the
 pointer back **relative to the logbook root** whenever the file lives inside or beside it, so the entry stays portable. An
-empty list is a valid configuration: the picker then offers only "typed by hand" and "none".
+empty list is a valid configuration: the picker then offers only "typed by hand" and "none". The logbook's own `loads/`
+library (holding reusable `.slload` definitions) is searched automatically when it exists, and `.slload` is always accepted
+as an extension.
 
 **`apps` is where the other programs live: a home/base folder and a binary pointer.** Each program
 (`chambersim`, `grt`, `quickload`) is stored as `{"home": "...", "binary": "..."}`; the binary is the
@@ -1664,8 +1666,8 @@ The load's path is appended when the action runs. On macOS a `.app` bundle is op
 comes to the front; plain executables run directly with the load path. A blank binary looks for the
 program's usual name in the home folder; a bare binary with no home is resolved through `PATH`. The
 `Open in …` button chooses the program from the load's source/extension (`.csrload` → ChamberSim,
-`.grtload` → GRT, QuickLoad formats → QuickLoad). Empty program fields mean that program cannot be
-launched, and the action reports its missing Settings entry.
+`.grtload` → GRT, QuickLoad formats → QuickLoad). `.slload` files belong to ShootersLog and have no external
+program; an empty program field means that program cannot be launched, and the action reports its missing Settings entry.
 
 **`dataSources` chooses and locates the load-data libraries.** `projectiles`, `calibers` and
 `propellants` each pick one **active source**: `auto` (readable ChamberSim first, then GRT),
@@ -3487,6 +3489,57 @@ fields and unit overrides.
 - Tests cover legacy config migration and program objects (`config_test.go`), program resolution
   and launch selection (`loads_test.go`), GRT XML/SQLite parsing/dedup/encrypted-header skip, active
   source selection and manual fallback (`sources_test.go`).
+
+#### 16.4.57 Reusable `.slload` definitions and aligned Tools Import/Export
+
+- **Tools menus.** `Tools` now has matching **Import**, **Export** and **Open** submenus: `Tools ▸
+  Import ▸ Entries… / Rifle… / Load…`, `Tools ▸ Export ▸ Entry… / Rifle… / Load… / Overlay`, and
+  `Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad` (the Open items are disabled until that program has
+  both Home folder and Program/binary in Settings; the menu is rebuilt when settings change). The
+  two Load actions use the selected target/plate: Import ▸ Load… opens the same
+  `.csrload/.grtload/.slload` picker as the old Load button, and Export ▸ Load… saves the right-hand
+  Load card as a reusable `.slload`.
+- **ShootersLog load format.** `.slload` is indented JSON:
+  `format: "shooterslog.slload"`, `version: 1`, `saved_at`, `title`, `caliber`,
+  `bulletDiameter_mm`, `gun` (`id`, `name`), optional `rifle` snapshot (shooting-relevant profile
+  fields: name/make/model/calibre, bullet diameter, action/barrel make, barrel length/grooves/twist
+  direction/twist rate/contour, chassis, zero range, notes — no photos, serial numbers or licence
+  details), and the complete `load` object (`LoadRef`: bullet make/model/lot/mass/length/BCs/tail
+  geometry/material, powder make/model/lot and powder data snapshot, charge, COAL, ogive, case
+  headspace, neck tension, neck wall thickness, brass make/lot/case length/case volume, primer
+  make/model/lot, barrel length/twist, seating depth, model/note, powder fill, source `"slload"` with
+  the old local `path` cleared). Suggestion title/filename are built from
+  calibre/bullet/powder/charge (`loadfile.SuggestTitle`, `SuggestName`).
+- **Load card file controls moved to Tools.** The right-hand Load card no longer carries Load… /
+  Save… / Open in… buttons. **Tools ▸ Import ▸ Load…** opens the load picker for the selected
+  target/plate (same as the old Load button); **Tools ▸ Export ▸ Load…** saves the current Load card
+  as `.slload`; **Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad** opens the current load file (or
+  launches the program) and is greyed out until that program has both Home folder and
+  Program/binary set in Settings (menu rebuilt when settings change). The card's **load source**
+  is now plain text, or a link when `load.path` is set: clicking it resolves the stored file via
+  `GET /api/load/path/<entry>?path=…` and opens the load file browser at that folder with the file
+  highlighted (`browseInto(dir, name)`).
+- **Right-hand panel width.** `.results`/`.cards`/`.card`/`dd` are constrained with `min-width: 0`
+  and card grids use `minmax(0, 1fr)`; the Entry textarea is `width:100%; min-width:0;
+  max-width:100%; box-sizing:border-box`. Long values can shrink inside the panel instead of
+  expanding the right column past its padding/window edge, so the whole right nav bar is visible.
+- **Saving and loading.** **Tools ▸ Export ▸ Load…** calls the
+  native save panel starting in `<root>/loads/` (default name `*.slload`), writing the snapshot
+  atomically; the browser/devserver fallback posts to `/api/load/export/<entry>` and writes a unique
+  file into the logbook's `loads/` library (which is searched by the picker automatically and ignored
+  by git). The load picker's native filter and in-page browser accept `.csrload`, `.grtload` and
+  `.slload`; `.slload` is always added to `loads.extensions` on config load/save. Loading a `.slload`
+  copies it into the entry's `loads/` folder like any other load file, replaces the target's
+  `LoadRef` wholesale (`source: "slload"`, `path` = local copy) so every Card field round-trips, sets
+  target calibre/bullet diameter, and carries the rifle context: an existing linked rifle of the
+  same cartridge is kept (a load can move between rifles), a matching rifle id in the library is
+  linked when the target has none, otherwise the saved gun name is shown; a different cartridge uses
+  the existing **Keep / Switch / Unlink** dialog. External **Open in …** is handled by Tools ▸ Open
+  instead (greyed unless Home and Binary are configured). Editing any load field afterwards turns
+  source to `manual` as usual while Tools ▸ Export ▸ Load… can export a new `.slload`.
+- Tests cover `.slload` build/write/read round-trip, rifle snapshot filtering and format/version
+  validation (`loadfile/slload_test.go`), export/import/read/browse/empty-load refusal
+  (`httpserver/slload_test.go`) and the always-present `.slload` extension (`config_test.go`).
 
 #### 16.5 Settings and units
 

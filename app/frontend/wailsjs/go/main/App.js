@@ -42,6 +42,10 @@ export function ReloadConfiguration() {
   return window['go']['main']['App']['ReloadConfiguration']();
 }
 
+export function RevealLoad(arg1, arg2) {
+  return window['go']['main']['App']['RevealLoad'](arg1, arg2);
+}
+
 export function RevealRoot() {
   return window['go']['main']['App']['RevealRoot']();
 }

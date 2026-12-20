@@ -48,6 +48,7 @@
 package model
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 )
@@ -223,13 +224,33 @@ type LoadRifle struct {
 	BarrelLengthMm       *float64 `json:"barrelLength_mm,omitempty"`
 	BarrelGrooves        *int     `json:"barrelGrooves,omitempty"`
 	BarrelTwistDirection string   `json:"barrelTwistDirection,omitempty"`
-	TwistRateMm          *float64 `json:"twistRate_mm,omitempty"`
+	TwistLengthMm        *float64 `json:"twistLength_mm,omitempty"`
 	BarrelContour        string   `json:"barrelContour,omitempty"`
 	ChassisMake          string   `json:"chassisMake,omitempty"`
 	ChassisModel         string   `json:"chassisModel,omitempty"`
 	ZeroRangeM           *float64 `json:"zeroRange_m,omitempty"`
 	ZeroRangeUnit        string   `json:"zeroRangeUnit,omitempty"`
 	Notes                string   `json:"notes,omitempty"`
+}
+
+// UnmarshalJSON accepts the earlier twistRate_mm key used in older .slload files as
+// twistLength_mm (barrel length and twist belong to the rifle section).
+func (r *LoadRifle) UnmarshalJSON(b []byte) error {
+	type plain LoadRifle
+	var p plain
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	if p.TwistLengthMm == nil {
+		var legacy struct {
+			TwistRateMm *float64 `json:"twistRate_mm"`
+		}
+		if json.Unmarshal(b, &legacy) == nil && legacy.TwistRateMm != nil {
+			p.TwistLengthMm = legacy.TwistRateMm
+		}
+	}
+	*r = LoadRifle(p)
+	return nil
 }
 
 // ShootersLogLoad is the .slload document: a reusable load definition saved from a target's Load

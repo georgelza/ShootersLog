@@ -3502,23 +3502,33 @@ fields and unit overrides.
 - **ShootersLog load format.** `.slload` is indented JSON:
   `format: "shooterslog.slload"`, `version: 1`, `saved_at`, `title`, `caliber`,
   `bulletDiameter_mm`, `gun` (`id`, `name`), optional `rifle` snapshot (shooting-relevant profile
-  fields: name/make/model/calibre, bullet diameter, action/barrel make, barrel length/grooves/twist
-  direction/twist rate/contour, chassis, zero range, notes — no photos, serial numbers or licence
-  details), and the complete `load` object (`LoadRef`: bullet make/model/lot/mass/length/BCs/tail
+  fields: name/make/model/calibre, bullet diameter, action/barrel make, barrel length
+  `barrelLength_mm`/grooves/twist direction/twist length `twistLength_mm`/contour, chassis, zero
+  range, notes — no photos, serial numbers or licence details; old `twistRate_mm` files are read as
+  `twistLength_mm`), and the complete `load` object (`LoadRef`: bullet make/model/lot/mass/length/BCs/tail
   geometry/material, powder make/model/lot and powder data snapshot, charge, COAL, ogive, case
   headspace, neck tension, neck wall thickness, brass make/lot/case length/case volume, primer
-  make/model/lot, barrel length/twist, seating depth, model/note, powder fill, source `"slload"` with
-  the old local `path` cleared). Suggestion title/filename are built from
-  calibre/bullet/powder/charge (`loadfile.SuggestTitle`, `SuggestName`).
+  make/model/lot, seating depth, model/note, powder fill, source `"slload"` with
+  the old local `path` cleared). For a manual/ShootersLog-created load, barrel length and twist are
+  **not** written under `load` (they live in `rifle`); a load whose source was
+  `.csrload`/`.grtload`/QuickLoad keeps those fields as received under `load` too. On loading, the
+  target's working barrel length/twist come from its active linked rifle (or the `.slload` rifle
+  snapshot). Title is always regenerated from the current load
+  (`loadfile.SuggestTitle`, never a stale title from an older file); the default filename is
+  `<caliber>_<bullet weight>.slload` (`SuggestName`, e.g. `6.5_Creedmoor_147.slload`).
 - **Load card file controls moved to Tools.** The right-hand Load card no longer carries Load… /
   Save… / Open in… buttons. **Tools ▸ Import ▸ Load…** opens the load picker for the selected
   target/plate (same as the old Load button); **Tools ▸ Export ▸ Load…** saves the current Load card
   as `.slload`; **Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad** opens the current load file (or
   launches the program) and is greyed out until that program has both Home folder and
   Program/binary set in Settings (menu rebuilt when settings change). The card's **load source**
-  is now plain text, or a link when `load.path` is set: clicking it resolves the stored file via
-  `GET /api/load/path/<entry>?path=…` and opens the load file browser at that folder with the file
-  highlighted (`browseInto(dir, name)`).
+  shows only the original file extension (`.csrload`, `.grtload` or `.slload`) as a link when the
+  load is still unchanged from that file; clicking it calls the native `RevealLoad` — `open -R` on
+  macOS (Show in Finder, selecting the file), `explorer /select,…` on Windows (File Explorer,
+  selecting it), or the containing folder with `xdg-open` on Linux; the browser devserver keeps the
+  in-page load browser at the folder with the file highlighted via
+  `GET /api/load/path/<entry>?path=…` + `browseInto(dir, name)`. Editing any load field sets
+  `source = manual`, deletes `load.path` and paints plain `manual` text with no link.
 - **Right-hand panel width.** `.results`/`.cards`/`.card`/`dd` are constrained with `min-width: 0`
   and card grids use `minmax(0, 1fr)`; the Entry textarea is `width:100%; min-width:0;
   max-width:100%; box-sizing:border-box`. Long values can shrink inside the panel instead of

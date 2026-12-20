@@ -14,6 +14,7 @@
 //
 //   Functions/Types:
 //       func TestProgramConfiguredForToolsOpen()
+//       func TestRevealLoadRefusesMissingFile()
 //       func TestDialogStart()
 //       func TestClassifyFolder()
 //
@@ -27,9 +28,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"logbook/internal/config"
+	"logbook/internal/store"
 )
 
 func TestProgramConfiguredForToolsOpen(t *testing.T) {
@@ -46,6 +49,17 @@ func TestProgramConfiguredForToolsOpen(t *testing.T) {
 	a.config.Apps.GRT = config.Program{Home: "grt"}
 	if a.programConfigured("grt") {
 		t.Error("grt without binary should be greyed out")
+	}
+}
+
+func TestRevealLoadRefusesMissingFile(t *testing.T) {
+	root := t.TempDir()
+	a := &App{root: root, store: store.New(root)}
+	if err := a.RevealLoad("entry", ""); err == nil || !strings.Contains(err.Error(), "no file") {
+		t.Errorf("empty path error = %v", err)
+	}
+	if err := a.RevealLoad("entry", "loads/missing.slload"); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Errorf("missing file error = %v", err)
 	}
 }
 

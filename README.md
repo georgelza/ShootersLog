@@ -407,7 +407,7 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | brass lot | case lot number, listed right above primer make | `load.brassLot` |
 | primer make / model | primer make and model | `load.primerMake` / `primerModel` |
 | primer lot | primer lot | `load.primerLot` |
-| load source | `chambersim`, `grt`, `quickload`, `slload`, `manual`, `other`; when `load.path` is set this is a **link** that opens the load file browser at the stored file (highlighting it), otherwise plain text. Editing any load field sets it to `manual` | `load.source` / `load.path` |
+| load source | `chambersim`, `grt`, `quickload`, `slload`, `manual`, `other`; an unchanged load from a `.csrload`, `.grtload` or `.slload` file shows that extension as a **link** (e.g. `.csrload`) that shows the stored file in the platform’s file manager (**Show in Finder** via `open -R` on macOS, **File Explorer** `/select,` on Windows, folder via `xdg-open` on Linux; browser fallback opens the in-page load browser at the file). Editing any load field clears the path and shows `manual` with no link | `load.source` / `load.path` |
 | powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% appends **(C)** in red; the unit dropdown switches the free/over amount between **ml** and **gr** (grains of water), and hover the value for the inputs. ChamberSim reports the same ratio as its **Load ratio** in the result panel and ladder table (`charge / (bulk density × case volume left by the bullet)`). The percentage (rounded to two decimals) is stored as `load.powderFill_percent` in `logbook.json` and refreshed whenever the load/geometry changes; it is omitted when not computable | stored `load.powderFill_percent` (derived)
 | file | the right-hand Load card no longer carries **Load… / Save… / Open in…** buttons. Use **Tools ▸ Import ▸ Load…** to load a `.csrload`, `.grtload` or ShootersLog **`.slload`** into the selected target/plate, **Tools ▸ Export ▸ Load…** to save the current Load card as a reusable `.slload`, and **Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad** to open the current load (or launch the program) — Open items are greyed out until Settings has both Home folder and Program/binary for that program | `load.path` |
 
@@ -421,18 +421,27 @@ inside the entry.
 right-hand Load card as a ShootersLog `.slload` JSON file: `format:
 "shooterslog.slload"`, `version`, `saved_at`, a title, the cartridge **caliber** and
 **bullet diameter**, the target's **gun** (id/name), a **rifle snapshot** when a rifle profile is
-linked (name/make/model/calibre, barrel length/twist/grooves, chassis, zero range and notes — no serial
-numbers, licence details or photos), and the full **load** (`LoadRef`: bullet make/model/lot/mass/
-length/BCs/tail/material, powder make/model/lot and `powder` data snapshot, charge, COAL, ogive,
-case headspace, neck tension, neck wall thickness, brass make/lot/case length/case volume, primer
-make/model/lot, barrel length/twist, seating depth, source, note, powder fill). The native save panel
-starts in `<logbook root>/loads/` and suggests a name built from calibre/bullet/powder/charge; the
+linked (name/make/model/calibre, bullet diameter, **barrel length `barrelLength_mm` and twist
+`twistLength_mm`**, barrel grooves/twist direction, action, chassis, zero range and notes — no serial
+numbers, licence details or photos; if no linked rifle profile, the target's gun name/calibre and
+barrel/twist values form the snapshot), and the full **load** (`LoadRef`: bullet
+make/model/lot/mass/length/BCs/tail/material, powder make/model/lot and `powder` data snapshot,
+charge, COAL, ogive, case headspace, neck tension, neck wall thickness, brass make/lot/case
+length/case volume, primer make/model/lot, seating depth, source, note, powder fill). **For a manual
+(or ShootersLog-defined) load, barrel length and twist are excluded from `load` and live only in
+`rifle`; a payload imported from `.csrload`/`.grtload`/QuickLoad keeps those fields as received
+under `load` as well.** The native save panel
+starts in `<logbook root>/loads/` and defaults to `<caliber>_<bullet weight>.slload` (for example
+`6.5_Creedmoor_147.slload`); the `title` and `load.title` are regenerated from the current
+calibre/bullet/powder/charge, never kept from an older file. The
 browser fallback writes a unique file there. Saved `.slload` definitions in the logbook's own
 `loads/` folder are automatically visible to **Tools ▸ Import ▸ Load…** without editing
 `loads.roots`. Loading a `.slload` replaces the target's load with the saved definition (`load.source = "slload"`, local copy
 path in the entry), sets the target's calibre/bullet diameter and rifle context, and keeps an
 existing linked rifle when the cartridge matches; a different cartridge shows the usual **Keep /
-Switch / Unlink** dialog. A linked rifle with the same id in this logbook is reused when present,
+Switch / Unlink** dialog. The target load's working barrel length/twist are taken from the target's
+active linked rifle (or the `.slload` rifle snapshot when there is none). A linked rifle with the
+same id in this logbook is reused when present,
 otherwise the saved gun name is shown. Editing any load field afterwards turns the source to `manual`
 as usual, while **Tools ▸ Export ▸ Load…** can store it again as a new definition. `.slload` files are always accepted
 by the load picker (`loads.extensions` gains `.slload` automatically) and the root `loads/` folder is
@@ -509,9 +518,8 @@ record as a deviation from `config.json` (`target.units`, e.g. `{"diameter": "mm
 6.5 CM target's bullet diameter reads `6.5 mm` while a .308 target's reads `0.3079 in`, and the report
 prints each target's load in its own unit. Choosing the default again removes the deviation.
 
-A load read from a file keeps its **load source** (`chambersim`, `grt`, `quickload`). The moment any
-load field is edited — powder, charge, a lot number, COAL, case volume — the source becomes `manual`
-and the field says so, because the numbers are no longer the file's. Editing the rifle's own rows
+A load read from a file keeps its **load source** (`chambersim`, `grt`, `slload`, `quickload`) and its file extension label as a link until it is edited. The moment any
+load field is edited — powder, charge, a lot number, COAL, case volume — the source becomes `manual`, the file path is cleared and the link disappears, because the numbers are no longer the file's. Editing the rifle's own rows
 (gun, calibre, bullet diameter) does not touch it: those are the target's, not the load's.
 
 **Typing the rifle once.** Every target/plate after the first carries **copy from…** in its Load
@@ -739,7 +747,7 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 | **ShootersLog Logbook** | *Settings…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit ShootersLog Logbook* (⌘Q) |
 | **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose · *Print…* (⌘P) — the entry report while the Report tab is showing, or the selected rifle's report while the Rifles dialog is open |
 | **Edit** | the platform's usual items |
-| **Tools** | **Import** ▸ *Entries…* — copy one or more complete entry data packs into this logbook · *Rifle…* — copy a rifle data pack into `rifles/` · *Load…* — load a `.csrload`/`.grtload`/`.slload` into the selected target/plate (same picker as the Load card used to offer). **Export** ▸ *Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Load…* — save the selected target's Load card as a reusable `.slload` · *Overlay* — write the selected target's overlay PNG to `output_artefacts/`. **Open** ▸ *ChamberSim / GRT / QuickLoad* — open the selected target's load file in that program (or launch the program with no file); each item is greyed out until its Home folder and Program/binary are set in Settings |
+| **Tools** | **Import** ▸ *Entries…* — copy one or more complete entry data packs into this logbook · *Rifle…* — copy a rifle data pack into `rifles/` · *Load…* — load a `.csrload`/`.grtload`/`.slload` into the selected target/plate (same picker as the Load card used to offer). **Export** ▸ *Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Load…* — save the selected target's Load card as a reusable `.slload` · *Overlay* — write the selected target's overlay PNG to `output_artefacts/`. **Open** ▸ *ChamberSim / GRT / QuickLoad* — open the selected target's referenced `.csrload`/`.grtload` file in that program automatically (or launch the program with no file); each item is greyed out until its Home folder and Program/binary are set in Settings |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
 | **Help** | *About ShootersLog Logbook* · *Open Logbook Folder* |
 

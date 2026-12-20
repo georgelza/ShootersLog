@@ -3599,11 +3599,17 @@ async function exportLoad(target = null) {
   } catch (err) { await showMessage('Save load', 'Could not save the load:\n' + (err.message || err)); }
 }
 
-// openLoadSourceFile opens the load browser at the folder holding the target's stored load file
-// and highlights that file.
+// openLoadSourceFile shows the target's stored load file in the platform's file manager — Finder
+// (selecting the file) on macOS, File Explorer (selecting it) on Windows — or, in the browser
+// development server, opens the in-page load browser at the file.
 async function openLoadSourceFile(t) {
   const rel = t?.load?.path;
   if (!rel || !state.dir) return;
+  const native = napi();
+  if (native && typeof native.RevealLoad === 'function') {
+    try { await native.RevealLoad(state.dir, rel); return; }
+    catch (err) { setHint('could not show the load file: ' + (err?.message || err)); return; }
+  }
   try {
     const res = await api('/api/load/path/' + encodeURIComponent(state.dir) + '?path=' + encodeURIComponent(rel));
     const full = res.path || rel;
@@ -3767,9 +3773,19 @@ async function chooseLoad(f) {
         t.gun = { name: info.gunName || info.rifle?.name || '' };
       }
     }
-    if (info.rifle) {
+    if (info.source === 'slload') {
+      const activeRifle = (loadRifleAction === 'switch' && matchedRifle) ? matchedRifle
+        : (t.gun?.id ? rifleBy(t.gun.id) : null);
+      const rInfo = activeRifle || info.rifle || null;
+      if (rInfo) {
+        const bl = rInfo.barrelLength_mm;
+        const tw = rInfo.twistRate_mm != null ? rInfo.twistRate_mm : rInfo.twistLength_mm;
+        if (bl != null) t.load.barrelLength_mm = bl; else delete t.load.barrelLength_mm;
+        if (tw != null) t.load.twistLength_mm = tw; else delete t.load.twistLength_mm;
+      }
+    } else if (info.rifle) {
       if (t.load.barrelLength_mm == null && info.rifle.barrelLength_mm != null) t.load.barrelLength_mm = info.rifle.barrelLength_mm;
-      if (t.load.twistLength_mm == null && info.rifle.twistRate_mm != null) t.load.twistLength_mm = info.rifle.twistRate_mm;
+      if (t.load.twistLength_mm == null && info.rifle.twistLength_mm != null) t.load.twistLength_mm = info.rifle.twistLength_mm;
     }
     if (info.bulletDiameter_mm) t.bulletDiameter_mm = info.bulletDiameter_mm;
     else if (loadRifleAction === 'switch' && matchedRifle && Number(matchedRifle.bulletDiameter_mm) > 0) {
@@ -4588,10 +4604,41 @@ function renderLoad() {
   // Editing any load field means the load is no longer the file it was read from: the source becomes
   // `manual` and stays visible, so the record never claims a provenance it has lost.
   let sourceLabel = null;
+  const sourceDisplay = () => {
+    const path = String(L.path || '');
+    const extMatch = /\.(csrload|grtload|slload)$/i.exec(path);
+    const src = String(L.source || 'manual').toLowerCase();
+    if (extMatch && src !== 'manual' && src !== 'other') {
+      return { text: '.' + extMatch[1].toLowerCase(), link: true };
+    }
+    return { text: L.source || 'manual', link: false };
+  };
+  const paintSourceLabel = () => {
+    if (!sourceLabel) return;
+    const disp = sourceDisplay();
+    const tag = disp.link ? 'a' : 'span';
+    if (sourceLabel.tagName.toLowerCase() !== tag) {
+      const next = document.createElement(tag);
+      sourceLabel.replaceWith(next);
+      sourceLabel = next;
+    }
+    sourceLabel.className = disp.link ? 'load-source-link' : 'load-source-text';
+    sourceLabel.textContent = disp.text;
+    if (disp.link) {
+      sourceLabel.href = '#';
+      sourceLabel.title = `${L.path} — open the load file browser at this file`;
+      sourceLabel.onclick = (ev) => { ev.preventDefault(); openLoadSourceFile(t); };
+    } else {
+      sourceLabel.removeAttribute('href');
+      sourceLabel.title = '';
+      sourceLabel.onclick = null;
+    }
+  };
   const touch = () => {
-    if (L.source !== 'manual') {
+    if (L.source !== 'manual' || L.path) {
       L.source = 'manual';
-      if (sourceLabel) sourceLabel.textContent = 'manual';
+      delete L.path; // an edited load is no longer the file it came from: manual, no link
+      paintSourceLabel();
     }
   };
 
@@ -5204,21 +5251,14 @@ function renderLoad() {
     dl.append(dt, dd);
   }
 
-  // load source: a link to the file in the load browser when a file was specified, otherwise plain
-  // text; editing any load field turns it to manual (touch) as before
+  // load source: original file types show as a .csrload/.grtload/.slload link that opens the load
+  // file browser at the stored file; anything edited is manual with no link
   {
     const dt = document.createElement('dt'); dt.textContent = 'load source';
     const dd = document.createElement('dd');
-    const label = document.createElement(L.path ? 'a' : 'span');
-    label.className = L.path ? 'load-source-link' : 'load-source-text';
-    label.textContent = L.source || 'manual';
-    if (L.path) {
-      label.href = '#';
-      label.title = `${L.path} — open the load file browser at this file`;
-      label.onclick = (ev) => { ev.preventDefault(); openLoadSourceFile(t); };
-    }
-    sourceLabel = label;
-    dd.appendChild(label);
+    sourceLabel = document.createElement('span');
+    dd.appendChild(sourceLabel);
+    paintSourceLabel();
     dl.append(dt, dd);
   }
 

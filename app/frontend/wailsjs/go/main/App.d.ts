@@ -21,6 +21,8 @@ export function Print():Promise<void>;
 
 export function ReloadConfiguration():Promise<void>;
 
+export function RevealLoad(arg1:string,arg2:string):Promise<void>;
+
 export function RevealRoot():Promise<void>;
 
 export function Root():Promise<string>;

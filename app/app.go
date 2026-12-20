@@ -37,6 +37,7 @@
 //       func (App) SaveRifleReport()
 //       func (App) About()
 //       func (App) RevealRoot()
+//       func (App) RevealLoad()
 //       func pickFilter()
 //       func (App) PickFile()
 //       func (App) PickFiles()
@@ -596,6 +597,50 @@ func (a *App) RevealRoot() error {
 		cmd = exec.Command("xdg-open", a.root)
 	}
 	return cmd.Start()
+}
+
+// RevealLoad shows a target's stored load file in the platform's file manager: Finder on macOS
+// (selecting the file with `open -R`), File Explorer on Windows (`explorer /select,`) or the
+// containing folder with xdg-open on Linux. The user can then use the file manager's Open With.
+func (a *App) RevealLoad(dir, rel string) error {
+	rel = strings.TrimSpace(rel)
+	if rel == "" {
+		return fmt.Errorf("this load has no file")
+	}
+	path := rel
+	if !filepath.IsAbs(path) && a.store != nil {
+		path = a.store.Abs(dir, rel)
+		if _, err := os.Stat(path); err != nil {
+			// older records may have stored the path relative to the logbook root
+			alt := filepath.Join(a.root, filepath.FromSlash(rel))
+			if _, err2 := os.Stat(alt); err2 == nil {
+				path = alt
+			}
+		}
+	}
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("load file not found: %s", path)
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", "-R", path)
+	case "windows":
+		// explorer returns a non-zero exit code even when it succeeds; do not treat that as failure
+		cmd = exec.Command("explorer", "/select,"+path)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		logging.Infof("revealed load file: %s", path)
+		return nil
+	default:
+		cmd = exec.Command("xdg-open", filepath.Dir(path))
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	logging.Infof("revealed load file: %s", path)
+	return nil
 }
 
 // PickFile is the platform's Open panel for a photograph or a chronograph file: the path is what

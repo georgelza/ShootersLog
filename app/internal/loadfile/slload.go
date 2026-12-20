@@ -71,17 +71,54 @@ func BuildSLLoad(target model.Target, rifle *model.Rifle, savedAt time.Time) mod
 			doc.BulletDiameterMm = &d
 		}
 	}
+	if doc.Rifle == nil && target.Load != nil {
+		// no linked rifle profile: keep the rifle-side values the Load card carries (gun name,
+		// calibre, barrel length/twist) in the rifle snapshot rather than under load data
+		if strings.TrimSpace(target.Gun.Name) != "" || strings.TrimSpace(doc.Caliber) != "" ||
+			target.Load.BarrelLengthMm != nil || target.Load.TwistLengthMm != nil {
+			doc.Rifle = &model.LoadRifle{
+				ID: target.Gun.ID, Name: target.Gun.Name, Caliber: doc.Caliber,
+				BulletDiameterMm: doc.BulletDiameterMm,
+				BarrelLengthMm:   target.Load.BarrelLengthMm,
+				TwistLengthMm:    target.Load.TwistLengthMm,
+			}
+		}
+	}
+	if doc.Rifle != nil && target.Load != nil {
+		if doc.Rifle.BarrelLengthMm == nil {
+			doc.Rifle.BarrelLengthMm = target.Load.BarrelLengthMm
+		}
+		if doc.Rifle.TwistLengthMm == nil {
+			doc.Rifle.TwistLengthMm = target.Load.TwistLengthMm
+		}
+	}
 	if target.Load != nil {
+		external := isExternalLoadSource(target.Load.Source)
 		l := *target.Load
 		l.Source = "slload"
 		l.Path = ""
-		if strings.TrimSpace(l.Title) == "" {
-			l.Title = SuggestTitle(doc.Caliber, &l)
+		// Barrel length and twist are not ShootersLog load values. A manually created (or
+		// ShootersLog-defined) load keeps them only in the rifle snapshot; a payload that came from
+		// .csrload/.grtload/QuickLoad is left as received, including those fields under load.
+		if !external {
+			l.BarrelLengthMm = nil
+			l.TwistLengthMm = nil
 		}
+		// The title always describes the load as it is now, not the file it may once have been
+		// copied from (an old .csrload title otherwise survives edits to bullet/powder/calibre).
+		l.Title = SuggestTitle(doc.Caliber, &l)
 		doc.Title = l.Title
 		doc.Load = l
 	}
 	return doc
+}
+
+func isExternalLoadSource(source string) bool {
+	switch strings.ToLower(strings.TrimSpace(source)) {
+	case "chambersim", "grt", "quickload":
+		return true
+	}
+	return false
 }
 
 // WriteSLLoad writes the .slload document as indented JSON, atomically (temporary file then rename).
@@ -124,6 +161,19 @@ func readSLLoad(b []byte, path string) (*Info, error) {
 	l := doc.Load
 	l.Source = "slload"
 	l.Path = path
+	// Older .slload files may put barrel length/twist under load or twistRate_mm under the rifle.
+	// Keep any payload fields as received; fill the rifle snapshot too so display/loading has them.
+	if l.BarrelLengthMm != nil || l.TwistLengthMm != nil {
+		if doc.Rifle == nil {
+			doc.Rifle = &model.LoadRifle{Name: doc.Gun.Name, Caliber: doc.Caliber, BulletDiameterMm: doc.BulletDiameterMm}
+		}
+		if doc.Rifle.BarrelLengthMm == nil {
+			doc.Rifle.BarrelLengthMm = l.BarrelLengthMm
+		}
+		if doc.Rifle.TwistLengthMm == nil {
+			doc.Rifle.TwistLengthMm = l.TwistLengthMm
+		}
+	}
 	info := &Info{
 		Source:              "slload",
 		Path:                path,
@@ -146,8 +196,8 @@ func readSLLoad(b []byte, path string) (*Info, error) {
 		NeckWallThicknessMm: l.NeckWallThicknessMm,
 		CaseVolumeMl:        l.CaseVolumeMl,
 		CaseLengthMm:        l.CaseLengthMm,
-		BarrelLengthMm:      l.BarrelLengthMm,
-		TwistLengthMm:       l.TwistLengthMm,
+		BarrelLengthMm:      infoBarrelLength(doc.Rifle, &l),
+		TwistLengthMm:       infoTwistLength(doc.Rifle, &l),
 		SeatingDepthMm:      l.SeatingDepthMm,
 		BulletLengthMm:      l.BulletLengthMm,
 		G1BC:                l.G1BC,
@@ -189,6 +239,28 @@ func readSLLoad(b []byte, path string) (*Info, error) {
 	return info, nil
 }
 
+// infoBarrelLength / infoTwistLength read the rifle snapshot's barrel and twist for the Info
+// preview fields (they are rifle properties, not load fields).
+func infoBarrelLength(r *model.LoadRifle, l *model.LoadRef) *float64 {
+	if r != nil && r.BarrelLengthMm != nil {
+		return r.BarrelLengthMm
+	}
+	if l != nil {
+		return l.BarrelLengthMm
+	}
+	return nil
+}
+
+func infoTwistLength(r *model.LoadRifle, l *model.LoadRef) *float64 {
+	if r != nil && r.TwistLengthMm != nil {
+		return r.TwistLengthMm
+	}
+	if l != nil {
+		return l.TwistLengthMm
+	}
+	return nil
+}
+
 // rifleSnapshot copies the shooting-relevant fields of a rifle into the .slload snapshot.
 func rifleSnapshot(r *model.Rifle) *model.LoadRifle {
 	if r == nil {
@@ -207,7 +279,7 @@ func rifleSnapshot(r *model.Rifle) *model.LoadRifle {
 		BarrelLengthMm:       r.BarrelLengthMm,
 		BarrelGrooves:        r.BarrelGrooves,
 		BarrelTwistDirection: r.BarrelTwistDirection,
-		TwistRateMm:          r.TwistRateMm,
+		TwistLengthMm:        r.TwistRateMm,
 		BarrelContour:        r.BarrelContour,
 		ChassisMake:          r.ChassisMake,
 		ChassisModel:         r.ChassisModel,
@@ -261,10 +333,18 @@ func SuggestTitle(caliber string, l *model.LoadRef) string {
 	return strings.Join(parts, " · ")
 }
 
-// SuggestName returns a safe default file name ending in .slload for a load definition.
+// SuggestName returns the default export file name: <caliber>_<bullet weight>.slload, with
+// spaces/filename-unsafe characters replaced by underscores.
 func SuggestName(doc model.ShootersLogLoad) string {
-	base := SuggestTitle(doc.Caliber, &doc.Load)
-	if strings.TrimSpace(base) == "" {
+	var parts []string
+	if c := strings.TrimSpace(doc.Caliber); c != "" {
+		parts = append(parts, c)
+	}
+	if doc.Load.MassGr != nil && *doc.Load.MassGr > 0 {
+		parts = append(parts, shortNum(*doc.Load.MassGr, 1))
+	}
+	base := strings.Join(parts, "_")
+	if base == "" {
 		base = strings.TrimSpace(doc.Title)
 	}
 	if base == "" {

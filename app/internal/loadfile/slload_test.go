@@ -34,10 +34,13 @@ import (
 
 func f64(v float64) *float64 { return &v }
 
+// A .slload file never carries barrel length or twist in its load section: both belong to the
+// rifle snapshot (barrelLength_mm, twistLength_mm).
 func TestSLLoadRoundTrip(t *testing.T) {
 	load := &model.LoadRef{
-		Source:     "manual",
-		Title:      "",
+		Source: "manual",
+		// a stale title from an earlier load file must not survive the export
+		Title:      "300 PRC Hornady, A-Tip Match 3092, 0.308, 250.00 grain Vihtavuori N568",
 		BulletMake: "Hornady", BulletModel: "ELD-M", BulletLot: "BL-1",
 		G1BC: f64(0.78), G7BC: f64(0.39), BulletLengthMm: f64(36.5),
 		BulletTailMm: f64(2.2), BulletTailDiaAMm: f64(6.7), BulletTailDiaBMm: f64(6.1),
@@ -73,17 +76,29 @@ func TestSLLoadRoundTrip(t *testing.T) {
 	if doc.Gun.ID != "r1" || doc.Gun.Name != "Tika" {
 		t.Errorf("gun = %+v", doc.Gun)
 	}
-	if doc.Rifle == nil || doc.Rifle.Name != "Tika" || doc.Rifle.BarrelLengthMm == nil || *doc.Rifle.BarrelLengthMm != 610 {
+	if doc.Rifle == nil || doc.Rifle.Name != "Tika" || doc.Rifle.BarrelLengthMm == nil || *doc.Rifle.BarrelLengthMm != 610 ||
+		doc.Rifle.TwistLengthMm == nil || *doc.Rifle.TwistLengthMm != 203.2 {
 		t.Errorf("rifle snapshot = %+v", doc.Rifle)
 	}
-	if doc.Title == "" || !strings.Contains(doc.Title, "6.5 Creedmoor") || !strings.Contains(doc.Title, "N555") {
+	if doc.Load.BarrelLengthMm != nil || doc.Load.TwistLengthMm != nil {
+		t.Errorf("load section must not carry rifle barrel/twist: %+v", doc.Load)
+	}
+	if doc.Title == "" || !strings.Contains(doc.Title, "6.5 Creedmoor") || !strings.Contains(doc.Title, "N555") ||
+		strings.Contains(doc.Title, "300 PRC") {
 		t.Errorf("title = %q", doc.Title)
+	}
+	if doc.Load.Title != doc.Title {
+		t.Errorf("load title = %q, doc title = %q", doc.Load.Title, doc.Title)
 	}
 	if doc.Load.Source != "slload" || doc.Load.Path != "" {
 		t.Errorf("exported load source/path = %q / %q", doc.Load.Source, doc.Load.Path)
 	}
 
-	path := filepath.Join(t.TempDir(), SuggestName(doc))
+	name := SuggestName(doc)
+	if name != "6.5_Creedmoor_147.slload" {
+		t.Errorf("suggested name = %q, want 6.5_Creedmoor_147.slload", name)
+	}
+	path := filepath.Join(t.TempDir(), name)
 	if !strings.HasSuffix(path, ".slload") {
 		t.Errorf("suggested name = %q", path)
 	}
@@ -133,10 +148,12 @@ func TestSLLoadRoundTrip(t *testing.T) {
 		t.Errorf("brass fields = %+v", L)
 	}
 	if L.PrimerMake != "CCI" || L.PrimerModel != "BR-4" || L.PrimerLot != "PR-4" ||
-		L.BarrelLengthMm == nil || *L.BarrelLengthMm != 660 || L.TwistLengthMm == nil || *L.TwistLengthMm != 203.2 ||
 		L.SeatingDepthMm == nil || *L.SeatingDepthMm != 16.5 || L.MassGr == nil || *L.MassGr != 147 ||
 		L.Model != "ELD-M" || L.Note != "range load" {
 		t.Errorf("remaining load fields = %+v", L)
+	}
+	if info.BarrelLengthMm == nil || *info.BarrelLengthMm != 610 || info.TwistLengthMm == nil || *info.TwistLengthMm != 203.2 {
+		t.Errorf("info rifle barrel/twist = %v / %v", info.BarrelLengthMm, info.TwistLengthMm)
 	}
 	if L.PowderFillPct == nil || *L.PowderFillPct != 88.5 {
 		t.Errorf("powder fill = %v", L.PowderFillPct)
@@ -152,5 +169,56 @@ func TestSLLoadRoundTrip(t *testing.T) {
 	_ = os.WriteFile(newer, []byte(`{"format":"shooterslog.slload","version":99,"load":{}}`), 0o644)
 	if _, err := Read(newer); err == nil || !strings.Contains(err.Error(), "newer") {
 		t.Errorf("newer version should be refused: %v", err)
+	}
+}
+
+// A load that came from an external load file (.csrload/.grtload/QuickLoad) keeps its payload as
+// received, including barrel length/twist under load; the rifle snapshot also carries them.
+func TestSLLoadExternalPayloadKept(t *testing.T) {
+	target := model.Target{
+		ID: "T1", Label: "Target 1", Caliber: "300 PRC", BulletMm: 7.82,
+		Gun: model.Gun{Name: "Emirates"},
+		Load: &model.LoadRef{
+			Source: "chambersim", BulletMake: "Hornady", BulletModel: "A-Tip", MassGr: f64(250),
+			ChargeGr: f64(72.5), BarrelLengthMm: f64(660), TwistLengthMm: f64(203.2),
+		},
+	}
+	doc := BuildSLLoad(target, nil, time.Now())
+	if doc.Load.BarrelLengthMm == nil || *doc.Load.BarrelLengthMm != 660 ||
+		doc.Load.TwistLengthMm == nil || *doc.Load.TwistLengthMm != 203.2 {
+		t.Errorf("external payload should keep barrel/twist under load: %+v", doc.Load)
+	}
+	if doc.Rifle == nil || doc.Rifle.BarrelLengthMm == nil || *doc.Rifle.BarrelLengthMm != 660 ||
+		doc.Rifle.TwistLengthMm == nil || *doc.Rifle.TwistLengthMm != 203.2 {
+		t.Errorf("rifle snapshot should carry barrel/twist: %+v", doc.Rifle)
+	}
+	if doc.Load.Source != "slload" {
+		t.Errorf("exported source = %q", doc.Load.Source)
+	}
+	path := filepath.Join(t.TempDir(), SuggestName(doc))
+	if err := WriteSLLoad(path, doc); err != nil {
+		t.Fatal(err)
+	}
+	info, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Load == nil || info.Load.BarrelLengthMm == nil || *info.Load.BarrelLengthMm != 660 ||
+		info.Load.TwistLengthMm == nil || *info.Load.TwistLengthMm != 203.2 {
+		t.Errorf("read should keep the external payload fields as received: %+v", info.Load)
+	}
+	if info.Rifle == nil || info.Rifle.TwistLengthMm == nil || *info.Rifle.TwistLengthMm != 203.2 {
+		t.Errorf("rifle snapshot twist = %+v", info.Rifle)
+	}
+
+	// legacy twistRate_mm in an old .slload is read as twistLength_mm
+	legacy := filepath.Join(t.TempDir(), "legacy.slload")
+	_ = os.WriteFile(legacy, []byte(`{"format":"shooterslog.slload","version":1,"caliber":"6.5 Creedmoor","rifle":{"name":"Tika","twistRate_mm":203.2},"load":{"source":"chambersim","bulletModel":"ELD-M","projectileMass_gr":147}}`), 0o644)
+	li, err := Read(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if li.Rifle == nil || li.Rifle.TwistLengthMm == nil || *li.Rifle.TwistLengthMm != 203.2 {
+		t.Errorf("legacy twistRate_mm not migrated: %+v", li.Rifle)
 	}
 }

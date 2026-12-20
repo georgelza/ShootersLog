@@ -145,8 +145,15 @@ make deploy           # build all three platforms and package into deploy/
   1) into `<root>/loads/` or a chosen place; it carries the complete `LoadRef`, cartridge fields and
   an optional shooting-relevant rifle snapshot. `Tools ▸ Import ▸ Load…` accepts `.slload` alongside
   `.csrload`/`.grtload`; `.slload` is always accepted by the picker. The Load card has no file
-  buttons: `load source` is plain text or a link that opens the load browser at the stored file,
-  and `Tools ▸ Open ▸ ChamberSim/GRT/QuickLoad` are greyed until Home and Binary are configured.
+  buttons: only `.csrload`/`.grtload`/`.slload` show as a link while unchanged; it reveals the
+  stored file in Finder (`open -R`) / File Explorer (`/select,`) / `xdg-open` folder on Linux
+  (in-page browser fallback only in devserver). Editing clears the path and shows plain `manual`
+  with no link. `Tools ▸ Open ▸ ChamberSim/GRT/QuickLoad` are greyed until Home and Binary are
+  configured and open a referenced `.csrload`/`.grtload` automatically. Export titles are
+  regenerated (never stale), the default name is `<caliber>_<bullet weight>.slload`. Manual /
+  ShootersLog-created loads keep barrel length/twist only in the `.slload` `rifle` snapshot
+  (`barrelLength_mm`, `twistLength_mm`); an external `.csrload`/`.grtload`/QuickLoad payload is
+  left as received (those fields stay under `load` too).
 - **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
   `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
   (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

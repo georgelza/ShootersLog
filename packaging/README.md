@@ -1,4 +1,4 @@
-# Shooterslog — preparing, building and deploying
+# ShootersLog — preparing, building and deploying
 
 This guide covers the whole path from a fresh machine to a running, self-contained logbook:
 prepare the host, build the platform binaries, package them, and deploy a package into a logbook

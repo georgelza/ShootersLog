@@ -15,6 +15,8 @@ export function PickFiles(arg1:string):Promise<Array<string>>;
 
 export function PickFolders():Promise<Array<string>>;
 
+export function PickPath(arg1:string,arg2:string):Promise<string>;
+
 export function Print():Promise<void>;
 
 export function ReloadConfiguration():Promise<void>;

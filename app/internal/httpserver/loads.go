@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -112,55 +112,32 @@ func hasJSONFiles(dir string) bool {
 	return false
 }
 
-// chamberSimDataDir locates one of ChamberSim's data folders (propellants, projectiles). The
-// configured ChamberSim command (apps.chambersim) points at the app or binary; walking up its
-// ancestors finds the data folder in the project layout. A folder beside the logbook
-// (../data/<name>) is the fallback.
+// chamberSimDataDir locates one of ChamberSim's data folders (propellants, projectiles, calibers).
+// An explicit dataSources.chambersim folder is searched first (it may be the data/ root or one
+// library folder); otherwise the ChamberSim base (Home, else the binary's folder) is crawled for a
+// folder named after the library holding JSON or XML files. Ancestors are searched too so a build
+// folder finds the repository's data/. A folder beside the logbook (../data/<name>) is the fallback.
 func (s *Server) chamberSimDataDir(name string) string {
-	var starts []string
-	if s.Config != nil {
-		for _, tok := range splitCommand(s.Config.Apps.ChamberSim) {
-			if tok == "" || strings.HasPrefix(tok, "-") {
-				continue
-			}
-			switch tok {
-			case "open", "start", "rundll32", "explorer", "xdg-open":
-				continue
-			}
-			if strings.Contains(tok, "{load}") {
-				continue
-			}
-			p := expandPath(tok, s.Store.Root)
-			if _, err := os.Stat(p); err == nil {
-				starts = append(starts, p)
-			}
+	if s.Config == nil {
+		return ""
+	}
+	root := s.Store.Root
+	if explicit := strings.TrimSpace(s.Config.DataSources.ChamberSim); explicit != "" {
+		p := expandPath(explicit, root)
+		if d := s.dataDir(p, name); d != "" {
+			return d
+		}
+		return ""
+	}
+	if base := s.programDataBase(s.Config.Apps.ChamberSim); base != "" {
+		if d := s.dataDir(base, name); d != "" {
+			return d
 		}
 	}
-	starts = append(starts, filepath.Join(s.Store.Root, "..", "data", name))
-	for _, start := range starts {
-		dir := start
-		if info, err := os.Stat(dir); err == nil && !info.IsDir() {
-			dir = filepath.Dir(dir)
-		}
-		if hasJSONFiles(dir) {
-			return dir
-		}
-		for i := 0; i < 8; i++ {
-			for _, sub := range []string{
-				filepath.Join(dir, "data", name),
-				filepath.Join(dir, name),
-				filepath.Join(dir, "Contents", "Resources", "data", name),
-				filepath.Join(dir, "resources", "data", name),
-			} {
-				if hasJSONFiles(sub) {
-					return sub
-				}
-			}
-			parent := filepath.Dir(dir)
-			if parent == dir {
-				break
-			}
-			dir = parent
+	for _, n := range dataDirNames(name) {
+		d := filepath.Join(root, "..", "data", n)
+		if dataAccept(name)(d) {
+			return d
 		}
 	}
 	return ""

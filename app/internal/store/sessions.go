@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //

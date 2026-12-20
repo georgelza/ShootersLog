@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -55,12 +55,12 @@ static WKWebView *mainWebView(void)
 
 // NSPrintOperation asks its delegate this selector when the sheet or save job finishes. The
 // operation and delegate are kept alive until then, one job at a time.
-@interface ShooterslogPrintDelegate : NSObject
+@interface ShootersLogPrintDelegate : NSObject
 @property (nonatomic, copy) void (^completion)(BOOL success);
 - (void)printOperationDidRun:(NSPrintOperation *)operation success:(BOOL)success contextInfo:(void *)contextInfo;
 @end
 
-@implementation ShooterslogPrintDelegate
+@implementation ShootersLogPrintDelegate
 - (void)printOperationDidRun:(NSPrintOperation *)operation success:(BOOL)success contextInfo:(void *)contextInfo
 {
     void (^done)(BOOL) = self.completion;
@@ -69,7 +69,7 @@ static WKWebView *mainWebView(void)
 }
 @end
 
-static ShooterslogPrintDelegate *activePrintDelegate = nil;
+static ShootersLogPrintDelegate *activePrintDelegate = nil;
 
 // makePrintInfo copies the shared info so a save job's settings do not leak into the next print
 // dialog. widthPt/heightPt are the portrait paper in PostScript points; orientation turns it.
@@ -105,7 +105,7 @@ static BOOL startPrint(WKWebView *webView, NSPrintInfo *info, BOOL showPanels, v
     operation.showsPrintPanel = showPanels;
     operation.showsProgressPanel = showPanels;
     operation.view.frame = webView.bounds;
-    ShooterslogPrintDelegate *delegate = [ShooterslogPrintDelegate new];
+    ShootersLogPrintDelegate *delegate = [ShootersLogPrintDelegate new];
     delegate.completion = ^(BOOL success) {
       activePrintDelegate = nil;
       if (completion) completion(success);

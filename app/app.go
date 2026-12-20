@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -15,6 +15,7 @@
 //   Functions/Types:
 //       type App struct
 //       func (App) startup()
+//       func (App) domReady()
 //       func (App) documentOpened()
 //       func (App) Version()
 //       func (App) Root()
@@ -37,6 +38,8 @@
 //       func pickFilter()
 //       func (App) PickFile()
 //       func (App) PickFiles()
+//       func (App) dialogStart()
+//       func (App) PickPath()
 //
 //   License:
 //       See <project root>/License.md
@@ -72,6 +75,12 @@ type App struct {
 	config  *config.Config
 	server  *httpserver.Server
 	version string
+}
+
+// domReady runs once the page is loaded: on macOS this is late enough to undo AppKit's automatic
+// Settings… rewrite of the application menu item.
+func (a *App) domReady(ctx context.Context) {
+	fixPreferencesMenuItem()
 }
 
 // startup is called when the window exists; the dialogs need a context.
@@ -518,7 +527,7 @@ func (a *App) SaveRifleReport(html, name, format string, choosePath bool) (strin
 // About returns the About text (the window's Help ▸ About dialog is rendered by the page so its
 // contact and repository links are clickable; this stays for callers of the binding).
 func (a *App) About() string {
-	return fmt.Sprintf("Shooterslog %s\n\n"+
+	return fmt.Sprintf("ShootersLog %s\n\n"+
 		"A Desktop Application to manage all shooting activity (a Logbook on steroids if you want), "+
 		"recording the shooter, rifle build, exact load specifications and the downrange results by "+
 		"incorporating Chronograph records & impact on paper analysis.\n\n"+
@@ -578,4 +587,65 @@ func (a *App) PickFiles(kind string) ([]string, error) {
 		DefaultDirectory: a.root,
 		Filters:          []wailsruntime.FileFilter{pickFilter(kind)},
 	})
+}
+
+// dialogStart resolves a Preferences path (absolute, ~, or relative to the logbook root) to an
+// existing folder for a panel to open in; a file path opens in its containing folder.
+func (a *App) dialogStart(start string) string {
+	start = strings.TrimSpace(start)
+	if start == "" {
+		return a.root
+	}
+	if strings.HasPrefix(start, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			start = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(start, "~"), string(os.PathSeparator)))
+		}
+	}
+	if !filepath.IsAbs(start) {
+		start = filepath.Join(a.root, start)
+	}
+	if info, err := os.Stat(start); err == nil {
+		if info.IsDir() {
+			return start
+		}
+		return filepath.Dir(start)
+	}
+	return a.root
+}
+
+// PickPath opens the platform's panel for a Preferences path: "folder" chooses a folder,
+// "program" chooses any file (an executable, shell script or macOS .app bundle), and "sqlite"
+// chooses a database file. The chosen absolute path is returned and stored unchanged.
+func (a *App) PickPath(kind, start string) (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("no window")
+	}
+	dir := a.dialogStart(start)
+	switch kind {
+	case "folder":
+		return wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
+			Title:            "Choose a folder",
+			DefaultDirectory: dir,
+		})
+	case "program":
+		return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+			Title:                      "Choose a program or script",
+			DefaultDirectory:           dir,
+			TreatPackagesAsDirectories: false,
+		})
+	case "sqlite":
+		return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+			Title:            "Choose GRT SQLite database",
+			DefaultDirectory: dir,
+			Filters: []wailsruntime.FileFilter{{
+				DisplayName: "SQLite databases",
+				Pattern:     "*.db;*.sqlite;*.sqlite3",
+			}},
+		})
+	default:
+		return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+			Title:            "Choose a file",
+			DefaultDirectory: dir,
+		})
+	}
 }

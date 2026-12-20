@@ -1,4 +1,4 @@
-# Shooterslog Logbook: instructions for agents
+# ShootersLog Logbook: instructions for agents
 
 Go 1.26 / Wails v2 desktop application for recording shooting activities: entries, target pages and
 targets, chronograph imports, the rifle library, load data, overlay cards, printable reports and
@@ -17,7 +17,7 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   `go run ./cmd/devserver` or `make dev`) working alongside the Wails window; production binaries
   (the Wails app and `cmd/shooterslog`) contain no browser opener or HTTP listener.
 - **Wails v2 (pinned v2.17.2).** The window shell is `app/main.go`, `app/app.go`, `app/menu.go` and
-  `app/print_*.go`; `wails.json` names the product `Shooterslog`. Build with the Makefile targets,
+  `app/print_*.go`; `wails.json` names the product `ShootersLog`. Build with the Makefile targets,
   never hand-run a different Wails version. Native menu items live in `app/menu.go` and emit actions
   on the `menu` event handled by `bindWindow()` in `app.js`.
 - **Files are the contract.** `config.json` holds settings only (edited through Preferences), each
@@ -30,7 +30,7 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   `/rifles/`, `/app/build/` and `/deploy/`; do not commit entries, photos, databases, original
   GRT/ChamberSim databases, or sample load-data CSVs. Load files chosen in the UI are copied into the
   entry's `loads/` folder; never write into the original load folder. Only read ChamberSim data
-  (e.g. `data/propellants/*.json`) from where the user points `apps.chambersim`; do not bundle its
+  (e.g. `data/propellants/*.json`) from the folders set in Preferences (`apps`/`dataSources`); do not bundle its
   database.
 - **New behaviour gets a test.** Add Go tests beside the package (`*_test.go`) and run
   `cd app && go test ./...` before committing. Check the page script with
@@ -106,7 +106,9 @@ make deploy           # build all three platforms and package into deploy/
 
 - **Units and settings.** `config.json` keys include `units` (length, velocity, energy, angular, atz,
   diameter, mass, charge, coal, headspace, volume, temperature, pressure, wind, direction),
-  `loads.roots/extensions/maxDepth`, `apps.chambersim/grt/quickload`, `report.pageSize/orientation`,
+  `loads.roots/extensions/maxDepth`, `apps.<program>.home/.binary` (ChamberSim, GRT, QuickLoad),
+  `dataSources` (active source per projectiles/calibers/propellants plus explicit ChamberSim data,
+  GRT projectiles XML and GRT SQLite paths), `report.pageSize/orientation`,
   `overlay.group/chrono` (default overlay rows), `referenceLength_mm/Unit`, `zoomStep`, `wheelZoom`,
   `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat` and `listen`. Per-target unit
   deviations live in `target.units`; per-target overlay overrides live in `target.overlay` and
@@ -120,9 +122,15 @@ make deploy           # build all three platforms and package into deploy/
   follow the same selection. The two heading ticks control `target.overlayShow`.
 - **Rotation.** `POST /api/place-rotate/<entry>` rotates the stored page photo 90° left and turns the
   reference points, aim, hole offsets and placement fractions with it.
-- **Propellant library.** `/api/propellants` walks up from `apps.chambersim` (and checks
-  `../data/propellants`) for `data/propellants/*.json`; selected records are snapshotted into
-  `load.powder`, so old entries stay stable when the library changes.
+- **Load-data libraries.** `/api/projectiles`, `/api/calibers` and `/api/propellants` read only the
+  active source chosen in `dataSources` (`auto`, `chambersim`, `grt`, `none`): ChamberSim's JSON
+  folders located from its base/explicit folder, or GRT's SQLite database (live when GRT runs, else
+  `GordonsReloadingTool.plain.db` or an explicit plain DB; encrypted `GordonsReloadingTool.db`
+  headers are skipped) and `projectiles/`/`calibers/`/`propellants/` folders holding JSON or XML.
+  Discovery crawls the program's Home base (and ancestors) for those folders and GRT databases;
+  `apps.<program>.binary` may be a full path outside Home (scripts/`.app` allowed). No readable
+  library means the page shows manual fields. Selected records are snapshotted into
+  `load.powder`/bullet fields, so old entries stay stable when the library changes.
 - **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
   `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
   (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

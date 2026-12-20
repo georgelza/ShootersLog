@@ -1,4 +1,4 @@
-# Shooterslog — deployment packages
+# ShootersLog — deployment packages
 
 Each package contains the built application for one platform, the documentation (`README.md`,
 `logbook.md`, `License.md`) and a clean default `config.json`.

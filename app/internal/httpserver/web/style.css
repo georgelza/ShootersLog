@@ -358,6 +358,11 @@ body.row-reordering, body.row-reordering * { cursor: grabbing !important; user-s
 .prefs-measure input { flex: 1 1 auto; width: auto; min-width: 0; }
 .prefs-measure select { flex: 0 0 auto; width: auto; min-width: 68px; }
 
+/* Preferences path fields with a native Browse… button */
+.prefs-path { display: flex; gap: 6px; align-items: center; }
+.prefs-path input { flex: 1 1 auto; width: auto; min-width: 0; }
+.prefs-browse { flex: 0 0 auto; white-space: nowrap; }
+
 /* preferences: one size for every tab (the largest, Units, sets it), the logo top right */
 #prefs { width: min(800px, 94vw); height: min(792px, 92vh); max-height: 92vh; }
 #prefs[open] { display: flex; flex-direction: column; }
@@ -604,7 +609,7 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 }
 .card h3 .info-btn { margin-left: 1px; }
 
-/* About Shooterslog */
+/* About ShootersLog */
 #about-dialog { width: min(560px, 92vw); }
 .about-version { margin: 0 0 10px; color: var(--placeholder); font-size: 12px; }
 .about-desc { margin: 0 0 12px; line-height: 1.45; }

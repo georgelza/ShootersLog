@@ -14,11 +14,11 @@ const state = {
   mappingDs: {},       // target id -> session whose shots the Mappings list shows (not persisted)
   awaitingPhoto: null, // page id waiting for its photo
   awaitingVisual: null, // steel target id waiting for its visualization picture
-  propellants: [],     // ChamberSim's propellant library (data/propellants/*.json), read from disk
+  propellants: [],     // active propellant library (ChamberSim JSON or GRT SQLite), read from disk
   propellantSource: '',
-  projectiles: [],     // ChamberSim's projectile library (data/projectiles/*.json), read from disk
+  projectiles: [],     // active projectile library (ChamberSim JSON, GRT XML or GRT SQLite), read from disk
   projectileSource: '',
-  calibers: [],        // ChamberSim's caliber library (data/calibers/*.json), for bore/groove names
+  calibers: [],        // active caliber library (ChamberSim JSON, GRT XML or GRT SQLite), for bore/groove names
   caliberSource: '',
   rifles: [],          // the rifle library (rifles.json next to config.json/index.json)
   rifleId: null,       // the rifle selected in the Rifles dialog
@@ -591,7 +591,7 @@ if (typeof window !== 'undefined') {
   else document.addEventListener('DOMContentLoaded', () => setTimeout(bindWindow, 200));
 }
 
-// About Shooterslog: the Help ▸ About Shooterslog menu item opens this dialog so the repo and
+// About ShootersLog: the Help ▸ About ShootersLog menu item opens this dialog so the repo and
 // contact links are clickable.
 function openExternal(url) {
   const api = napi();
@@ -967,6 +967,47 @@ function prefsText(box, label, value, set, placeholder = '') {
   return prefsRow(box, label, input);
 }
 
+// prefsPath is a text field with a Browse… button. In the window it opens the platform's folder or
+// file panel (the chosen absolute path is kept as-is); in a browser or for relative/~ paths the
+// field still accepts typed text.
+function prefsPath(box, label, value, set, kind, placeholder = '') {
+  const wrap = document.createElement('div');
+  wrap.className = 'prefs-path';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = value ?? '';
+  input.placeholder = placeholder;
+  input.onchange = () => set(input.value);
+  const commit = (v) => { input.value = v; set(v); };
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'prefs-browse';
+  btn.textContent = 'Browse…';
+  btn.title = kind === 'folder' ? 'Choose a folder'
+    : kind === 'program' ? 'Choose a program, script or .app bundle'
+    : kind === 'sqlite' ? 'Choose a SQLite database file' : 'Choose a file';
+  btn.onclick = async () => {
+    const native = napi();
+    if (native && typeof native.PickPath === 'function') {
+      try {
+        const chosen = await native.PickPath(kind, input.value);
+        if (chosen) commit(chosen);
+      } catch (err) { setHint('could not choose a path: ' + (err?.message || err)); }
+      return;
+    }
+    if (kind === 'folder' && native && typeof native.PickFolders === 'function') {
+      try {
+        const paths = await native.PickFolders();
+        if (paths && paths.length) commit(paths[0]);
+      } catch (err) { setHint('could not choose a folder: ' + (err?.message || err)); }
+      return;
+    }
+    setHint('browsing is only available in the desktop window — type the path');
+  };
+  wrap.append(input, btn);
+  return prefsRow(box, label, wrap);
+}
+
 function prefsNumber(box, label, value, set, step = 'any') {
   const input = document.createElement('input');
   input.type = 'number';
@@ -1117,9 +1158,52 @@ function openPreferences(page = 'logbook') {
   }, '1');
 
   const programs = prefsPane(box, 'programs');
-  prefsText(programs, 'ChamberSim', cfg.apps?.chambersim, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.chambersim = v; });
-  prefsText(programs, 'GRT', cfg.apps?.grt, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.grt = v; });
-  prefsText(programs, 'QuickLoad', cfg.apps?.quickload, (v) => { cfg.apps = cfg.apps || {}; cfg.apps.quickload = v; });
+  const apps = cfg.apps || (cfg.apps = {});
+  const programCfg = (key) => {
+    let p = apps[key];
+    if (!p || typeof p !== 'object') p = apps[key] = { home: '', binary: '' };
+    if (p.home == null) p.home = '';
+    if (p.binary == null) p.binary = '';
+    return p;
+  };
+  const programRows = (key, title, hint, binHint) => {
+    prefsHeading(programs, title, hint);
+    const p = programCfg(key);
+    prefsPath(programs, 'Home folder', p.home, (v) => { p.home = v; }, 'folder',
+      'base folder searched for data files; the program may live elsewhere');
+    prefsPath(programs, 'Program / binary', p.binary, (v) => { p.binary = v; }, 'program', binHint);
+  };
+  programRows('chambersim', 'ChamberSim',
+    'The base folder under which ChamberSim\'s data files live (auto-crawled for projectiles, calibers and propellants — JSON or XML) and its program: a macOS .app bundle, executable or shell script. The program may be outside the base folder; browse to its full path here and keep the base folder as Home. Used for Open in ChamberSim.',
+    'ChamberSimReloaded.app, chambersim-reloaded or a script');
+  programRows('grt', 'GRT',
+    'The base folder under which GRT\'s data files live (auto-crawled for projectiles/calibers XML or JSON and the SQLite database) and its program, which may be a .exe, binary or script outside that folder. Used for Open in GRT.',
+    'GordonsReloadingTool.exe, GordonsReloadingTool or a script');
+  programRows('quickload', 'QuickLoad',
+    'The base folder for QuickLoad\'s data files and its program (an .exe, binary or script, possibly outside the base folder).',
+    'QuickLoad.exe or a script');
+
+  const ds = cfg.dataSources || (cfg.dataSources = {});
+  if (!ds.projectiles) ds.projectiles = 'auto';
+  if (!ds.calibers) ds.calibers = 'auto';
+  if (!ds.propellants) ds.propellants = 'auto';
+  const sourceOptions = [
+    ['auto', 'Auto (ChamberSim, then GRT)'],
+    ['chambersim', 'ChamberSim'],
+    ['grt', 'GRT'],
+    ['none', 'Manual only'],
+  ];
+  prefsHeading(programs, 'Load data sources',
+    'Choose the active source for each library; only that source is read, so the same bullet does not appear twice. Auto uses ChamberSim when data is readable, otherwise GRT. Blank paths are found by crawling each program\'s Home folder (and nearby ancestors): projectiles/calibers/propellants folders holding JSON or XML, and GRT SQLite databases wherever they sit under the base. For GRT, the live GordonsReloadingTool.db is tried when GRT is running, then GordonsReloadingTool.plain.db, then the projectiles/calibers folders. If nothing is readable the Load card fields stay manual entry boxes.');
+  prefsChoice(programs, 'Projectiles source', ds.projectiles, sourceOptions, (v) => { ds.projectiles = v; });
+  prefsChoice(programs, 'Calibers source', ds.calibers, sourceOptions, (v) => { ds.calibers = v; });
+  prefsChoice(programs, 'Propellants source', ds.propellants, sourceOptions, (v) => { ds.propellants = v; });
+  prefsPath(programs, 'ChamberSim data folder', ds.chambersim, (v) => { ds.chambersim = v; }, 'folder',
+    'blank = crawl the ChamberSim base for projectiles/calibers/propellants (JSON or XML)');
+  prefsPath(programs, 'GRT projectiles folder', ds.grtProjectiles, (v) => { ds.grtProjectiles = v; }, 'folder',
+    'blank = crawl the GRT base for projectiles (XML or JSON)');
+  prefsPath(programs, 'GRT plain SQLite database', ds.grtSQLite, (v) => { ds.grtSQLite = v; }, 'sqlite',
+    'blank = live DB while GRT runs, else GordonsReloadingTool.plain.db under the GRT base');
 
   const behaviour = prefsPane(box, 'behaviour');
   prefsMeasure(behaviour, 'Reference length', cfg.referenceLength_mm, cfg.referenceLengthUnit === 'in' ? 'in' : 'mm',
@@ -1770,21 +1854,67 @@ async function renderChronoFiles() {
   fitSidebar();
 }
 
+async function finishChronoImports(imported, errors) {
+  if (syncSteelTargets()) await save(true);
+  renderLists(); renderResults(); draw();
+  if (imported) {
+    setHint(`imported ${imported} chronograph file${imported === 1 ? '' : 's'}${errors.length ? ` — ${errors.length} failed` : ''}`);
+  }
+  if (errors.length) {
+    await showMessage('Some chronograph files could not be imported', errors.join('\n'));
+  }
+}
+
+async function importChronoPaths(paths) {
+  let imported = 0;
+  const errors = [];
+  for (const path of paths) {
+    const name = String(path).split(/[\\/]/).pop();
+    try {
+      const res = await postPath('/api/chrono-path/' + encodeURIComponent(state.dir), { path });
+      state.doc = res.document; state.derived = res.derived || {};
+      imported++;
+    } catch (err) {
+      errors.push(`${name}: ${err.message}`);
+    }
+  }
+  await finishChronoImports(imported, errors);
+}
+
+async function importChronoBrowserFiles(fileList) {
+  let imported = 0;
+  const errors = [];
+  for (const f of [...(fileList || [])]) {
+    try {
+      const fd = new FormData(); fd.append('file', f);
+      const res = await api('/api/chrono/' + encodeURIComponent(state.dir), { method: 'POST', body: fd });
+      state.doc = res.document; state.derived = res.derived || {};
+      imported++;
+    } catch (err) {
+      errors.push(`${f.name}: ${err.message}`);
+    }
+  }
+  await finishChronoImports(imported, errors);
+}
+
 el('btn-add-chrono').onclick = async () => {
   if (!state.dir) {
-    await showMessage('No entry yet', 'Add or open an entry first, then import a chronograph file.');
+    await showMessage('No entry yet', 'Add or open an entry first, then import chronograph files.');
     return;
   }
   const native = napi();
   if (!native) { el('chrono-file').click(); return; }
   try {
-    const path = await native.PickFile('chrono');
-    if (!path) return;
-    const res = await postPath('/api/chrono-path/' + enc(state.dir), { path });
-    state.doc = res.document; state.derived = res.derived || {};
-    if (syncSteelTargets()) await save(true);
-    renderLists(); renderResults(); draw();
-    setHint('imported ' + path.split(/[\\/]/).pop());
+    // the platform's multiple-file panel lets the user navigate to a folder and pick several
+    // chronograph files at once (e.g. the CSV, XLSX and FIT encodings of one session)
+    let paths = [];
+    if (typeof native.PickFiles === 'function') paths = await native.PickFiles('chrono') || [];
+    else {
+      const path = await native.PickFile('chrono');
+      if (path) paths = [path];
+    }
+    if (!Array.isArray(paths) || !paths.length) return;
+    await importChronoPaths(paths);
   } catch (err) { setHint('could not import the chronograph file: ' + err.message); }
 };
 
@@ -3317,13 +3447,10 @@ el('btn-add-target').onclick = async () => {
 
 
 el('chrono-file').onchange = async (ev) => {
-  const f = ev.target.files[0];
-  if (!f || !state.dir) return;
-  const fd = new FormData(); fd.append('file', f);
-  const res = await api('/api/chrono/' + encodeURIComponent(state.dir), { method: 'POST', body: fd });
-  state.doc = res.document; state.derived = res.derived || {};
-  if (syncSteelTargets()) await save(true);
-  renderLists(); renderResults(); draw(); setHint('imported ' + f.name);
+  const files = [...(ev.target.files || [])];
+  ev.target.value = '';
+  if (!files.length || !state.dir) return;
+  await importChronoBrowserFiles(files);
 };
 
 // The header's photo button is a plain library: the picture is copied into photos/ and nothing else
@@ -4206,7 +4333,7 @@ function refreshPowderFill(t = currentTarget()) {
   if (f.missing === 'pcd') {
     textEl.textContent = '— (pick a powder with bulk density)';
     cell.classList.remove('compressed');
-    cell.title = 'Select a powder from the ChamberSim library or load a ChamberSim file that carries pcd (bulk density).';
+    cell.title = 'Select a powder from the propellant library or load a file that carries pcd (bulk density).';
     return;
   }
   if (f.missing === 'inputs') {
@@ -4218,7 +4345,7 @@ function refreshPowderFill(t = currentTarget()) {
   if (f.missingGeometry) {
     textEl.textContent = `— (needs ${f.needs.join(', ')})`;
     cell.classList.remove('compressed');
-    cell.title = `Powder fill needs ${f.needs.join(', ')}. Enter them in the Load card, or load a ChamberSim load file; another target with the same caliber/bullet can also supply them.`;
+    cell.title = `Powder fill needs ${f.needs.join(', ')}. Enter them in the Load card, or load a load file; another target with the same caliber/bullet can also supply them.`;
     return;
   }
   if (f.pct == null) {
@@ -4243,7 +4370,7 @@ function refreshPowderFill(t = currentTarget()) {
       title += `; ogive reading ${f.ogive.toFixed(2)} mm not used without bullet length + COAL + case length`;
     }
   } else {
-    title += ', no bullet geometry — bullet volume not subtracted; enter brass case length (with bullet length and COAL) or load a ChamberSim load file to include it)';
+    title += ', no bullet geometry — bullet volume not subtracted; enter brass case length (with bullet length and COAL) or load a load file to include it)';
   }
   if (f.caseLenFrom) title += ` · case length borrowed from ${f.caseLenFrom}`;
   if (f.bulletLenFrom) title += ` · bullet length borrowed from ${f.bulletLenFrom}`;
@@ -4493,14 +4620,14 @@ function renderLoad() {
     const dd = document.createElement('dd'); dd.className = 'gun-row'; dd.textContent = t.gun.name;
     dl.append(dt, dd);
   }
-  // Caliber is a dropdown from ChamberSim's caliber library when an app link is configured;
-  // choosing one fills the bullet diameter (6.5 Creedmoor -> 6.71 mm) and re-filters the bullet
-  // options. Without a link it stays a manual text field.
-  if (hasLoadSourceLink() && (state.calibers || []).length) {
+  // Caliber is a dropdown from the active caliber library (ChamberSim, GRT or none) when the
+  // library has records; choosing one fills the bullet diameter (6.5 Creedmoor -> 6.71 mm) and
+  // re-filters the bullet options. Without a readable library it stays a manual text field.
+  if ((state.calibers || []).length) {
     const dt = document.createElement('dt'); dt.textContent = 'caliber';
     const dd = document.createElement('dd');
     const calSel = document.createElement('select'); calSel.className = 'caliber-select';
-    calSel.title = `ChamberSim caliber library: ${state.caliberSource || 'data/calibers'}`;
+    calSel.title = `caliber library: ${state.caliberSource || 'loaded'}`;
     const ph = document.createElement('option'); ph.value = ''; ph.textContent = '— choose caliber —';
     calSel.appendChild(ph);
     const cur = String(t.caliber || '').trim();
@@ -4533,10 +4660,9 @@ function renderLoad() {
     // no linked load-data application: caliber is a plain manual field and nothing follows it
     text('caliber', () => t.caliber, (v) => { t.caliber = v; });
   }
-  // bullet make/model/mass: dropdowns from ChamberSim's data/projectiles library when an app link
-  // is configured in config.json and the library is locatable; without one (or without the
-  // library) they are plain manual entries.
-  if (!hasLoadSourceLink() || !bulletLibrary().length) {
+  // bullet make/model/mass: dropdowns from the active projectile library when it has records
+  // (ChamberSim JSON, GRT projectiles XML or GRT SQLite); otherwise plain manual entries.
+  if (!bulletLibrary().length) {
     text('bullet make', () => L.bulletMake, (v) => { L.bulletMake = v; }, touch);
     num('bullet diameter', 'diameter',
       () => Number(t.bulletDiameter_mm) > 0 ? t.bulletDiameter_mm : null,
@@ -4552,7 +4678,7 @@ function renderLoad() {
     const bMass = L.projectileMass_gr != null && Number.isFinite(Number(L.projectileMass_gr)) && Number(L.projectileMass_gr) > 0
       ? Number(L.projectileMass_gr) : 0;
     const diameters = bulletDiameterCandidates(t);
-    const bulletTitle = `ChamberSim projectile library: ${state.projectileSource || 'data/projectiles'}`;
+    const bulletTitle = `projectile library: ${state.projectileSource || 'loaded'}`;
     const mu = unitForTarget(t, 'mass');
     const massLabel = (gr) => `${trim(gr * mu.factor + (mu.offset || 0), mu.decimals)} ${mu.id}`;
     const addRow = (label, ...controls) => {
@@ -4686,7 +4812,7 @@ function renderLoad() {
       if (rec) {
         applyBulletRecord(rec);
         touch(); await save(true); renderLoad();
-        setHint(`${rec.mname || bMake} ${rec.pname || next} imported from the ChamberSim projectile library`);
+        setHint(`${rec.mname || bMake} ${rec.pname || next} imported from the projectile library`);
       } else {
         // several record weights share this name (or it is an off-library name): let the mass
         // picker choose the weight before the record is applied
@@ -4745,7 +4871,7 @@ function renderLoad() {
       const rec = bulletLibraryRecord(bMake, bModel, mass, diameters);
       if (rec) applyBulletRecord(rec); else L.projectileMass_gr = mass;
       touch(); await save(true); renderLoad();
-      if (rec) setHint(`${rec.mname || bMake} ${rec.pname || bModel}: ${massLabel(Number(rec.gmass))} imported from the ChamberSim projectile library`);
+      if (rec) setHint(`${rec.mname || bMake} ${rec.pname || bModel}: ${massLabel(Number(rec.gmass))} imported from the projectile library`);
     };
     const unitSel = document.createElement('select');
     unitSel.title = 'Show and enter bullet mass in grains (gr) or grams (g) for this target';
@@ -4798,11 +4924,11 @@ function renderLoad() {
   }
   num('bullet length', 'length', () => L.bulletLength_mm, (v) => { L.bulletLength_mm = v ?? undefined; }, touch, 'bulletLength');
   text('bullet lot', () => L.bulletLot, (v) => { L.bulletLot = v; }, touch);
-  // powder make/model: dropdowns from ChamberSim's data/propellants library when an app link is
-  // configured in config.json and the library is locatable (selected record is snapshotted into
-  // load.powder); otherwise the original text fields. A current value not in the library stays
-  // selectable, and Custom… still allows free text.
-  if (!hasLoadSourceLink() || !powderLibrary().length) {
+  // powder make/model: dropdowns from the active propellant library when it has records
+  // (ChamberSim JSON or GRT SQLite), snapshotting the chosen record into load.powder; otherwise
+  // the original text fields. A current value not in the library stays selectable, and Custom…
+  // still allows free text.
+  if (!powderLibrary().length) {
     text('powder make', () => powderParts(L).make, (v) => {
       const cur = powderParts(L);
       L.powderMake = v; L.powderModel = cur.model; delete L.propellant; delete L.powder;
@@ -4816,7 +4942,7 @@ function renderLoad() {
   } else {
     const parts = powderParts(L);
     const makeSel = document.createElement('select'); makeSel.className = 'powder-select';
-    makeSel.title = `ChamberSim propellant library: ${state.propellantSource || 'data/propellants'}`;
+    makeSel.title = `propellant library: ${state.propellantSource || 'loaded'}`;
     const mkPlaceholder = document.createElement('option'); mkPlaceholder.value = ''; mkPlaceholder.textContent = '— choose make —';
     makeSel.appendChild(mkPlaceholder);
     const makes = powderLibraryMakes();
@@ -4842,7 +4968,7 @@ function renderLoad() {
     };
 
     const modelSel = document.createElement('select'); modelSel.className = 'powder-select';
-    modelSel.title = `ChamberSim propellant library: ${state.propellantSource || 'data/propellants'}`;
+    modelSel.title = `propellant library: ${state.propellantSource || 'loaded'}`;
     const mdPlaceholder = document.createElement('option'); mdPlaceholder.value = '';
     mdPlaceholder.textContent = parts.make ? '— choose model —' : '— choose make first —';
     modelSel.appendChild(mdPlaceholder);
@@ -4869,9 +4995,9 @@ function renderLoad() {
       L.powderMake = rec && rec.mname ? rec.mname : parts.make;
       L.powderModel = rec && rec.pname ? rec.pname : modelSel.value;
       delete L.propellant;
-      if (rec) L.powder = { ...rec, source: 'ChamberSim library' }; else delete L.powder;
+      if (rec) L.powder = { ...rec, source: rec.source || 'propellant library' }; else delete L.powder;
       touch(); await save(true); renderLoad();
-      if (rec) setHint(`${L.powderModel}: powder data imported from ChamberSim${rec.pcd ? ` · bulk density ${rec.pcd} kg/m³` : ''}`);
+      if (rec) setHint(`${L.powderModel}: powder data imported from the propellant library${rec.pcd ? ` · bulk density ${rec.pcd} kg/m³` : ''}`);
     };
 
     const addRow = (label, control) => {
@@ -4936,14 +5062,17 @@ function renderLoad() {
   const pick = document.createElement('button');
   pick.textContent = 'Load…';
   pick.onclick = () => openLoadPicker(t);
+  const openRole = (L.source === 'grt' || /\.grtload$/i.test(L.path || '')) ? 'grt'
+    : (L.source === 'quickload' || /\.(qxx|ql|qload)$/i.test(L.path || '')) ? 'quickload' : 'chambersim';
+  const openName = openRole === 'grt' ? 'GRT' : openRole === 'quickload' ? 'QuickLoad' : 'ChamberSim';
   const open = document.createElement('button');
-  open.textContent = 'Open in ChamberSim';
-  open.title = L.path ? L.path : 'launches ChamberSim; pick a load file to pass one';
+  open.textContent = `Open in ${openName}`;
+  open.title = L.path ? L.path : `launches ${openName}; pick a load file to pass one`;
   open.onclick = async () => {
     try {
       const res = await api('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: L.path || '', dir: state.dir || '' }) });
-      setHint(res.note || ('ChamberSim opened' + (L.path ? ' — the load stays ' + L.path : '')));
+        body: JSON.stringify({ path: L.path || '', dir: state.dir || '', source: L.source || '' }) });
+      setHint(res.note || (`${openName} opened` + (L.path ? ' — the load stays ' + L.path : '')));
     } catch (e) { setHint('could not open: ' + e.message); }
   };
   dd.append(pick, open);
@@ -5392,8 +5521,8 @@ async function loadRifles() {
   if (!Array.isArray(state.rifles)) state.rifles = [];
 }
 
-// loadPropellants reads ChamberSim's data/propellants library (located from apps.chambersim on
-// disk; the ChamberSim app does not need to run). No library just leaves the powder fields as text.
+// loadPropellants reads the active propellant library (ChamberSim JSON or GRT SQLite). No
+// readable library just leaves the powder fields as manual text.
 async function loadPropellants() {
   try {
     const res = await api('/api/propellants');
@@ -5402,8 +5531,8 @@ async function loadPropellants() {
   } catch { state.propellants = []; state.propellantSource = ''; }
 }
 
-// loadProjectiles reads ChamberSim's data/projectiles library (located from apps.chambersim on
-// disk). No library just leaves the bullet fields as manual entries.
+// loadProjectiles reads the active projectile library (ChamberSim JSON, GRT projectiles XML or
+// GRT SQLite). No readable library just leaves the bullet fields as manual entries.
 async function loadProjectiles() {
   try {
     const res = await api('/api/projectiles');
@@ -5412,8 +5541,9 @@ async function loadProjectiles() {
   } catch { state.projectiles = []; state.projectileSource = ''; }
 }
 
-// loadCalibers reads ChamberSim's data/calibers library so a cartridge name (6.5 Creedmoor) can
-// be related to its bullet groove diameter (6.71 mm) when its bore diameter (6.5 mm) is typed.
+// loadCalibers reads the active caliber library (ChamberSim JSON, GRT XML or GRT SQLite) so a
+// cartridge name (6.5 Creedmoor) can be related to its bullet groove diameter (6.71 mm) when its
+// bore diameter (6.5 mm) is typed.
 async function loadCalibers() {
   try {
     const res = await api('/api/calibers');
@@ -5424,13 +5554,6 @@ async function loadCalibers() {
 
 async function loadLoadLibraries() {
   await Promise.all([loadPropellants(), loadProjectiles(), loadCalibers()]);
-}
-
-// External load-data dropdowns are only offered when an application link is configured
-// (ChamberSim, GRT or QuickLoad in Preferences). Without one, the fields stay manual entries.
-function hasLoadSourceLink() {
-  const apps = state.cfg?.apps || {};
-  return [apps.chambersim, apps.grt, apps.quickload].some((v) => String(v || '').trim() !== '');
 }
 
 const powderLibrary = () => state.propellants || [];
@@ -5450,7 +5573,7 @@ const bulletLibrary = () => state.projectiles || [];
 // that through ChamberSim's caliber library so the same bullet family still matches.
 const BULLET_DIAMETER_TOL = 0.013;
 const normalizeCaliberName = (s) => String(s || '').toLowerCase().replace(/[\s.\-_/]+/g, '');
-// abbreviations/typos the ChamberSim caliber names do not carry as altname
+// abbreviations/typos the ChamberSim/GRT caliber names do not carry as altname
 const CALIBER_ALIASES = {
   '65cm': '65creedmoor', '65creedmore': '65creedmoor', '65creedmoore': '65creedmoor',
   '6cm': '6mmcreedmoor', '6mmcm': '6mmcreedmoor',
@@ -5523,7 +5646,7 @@ async function cartridgeSwitchAction(t, oldName, newName, kind) {
     text = `This target's load is for ${oldLabel}; the ${which} is ${newLabel}.${shareNote}`;
   } else {
     title = 'Caliber not recognised';
-    text = `This target's caliber "${oldLabel}" is custom or not in ChamberSim's caliber library; the ${which} is ${newLabel}. Keeping the load fields is the safe default.`;
+    text = `This target's caliber "${oldLabel}" is custom or not in the caliber library; the ${which} is ${newLabel}. Keeping the load fields is the safe default.`;
   }
   return askCartridgeAction(title, text);
 }
@@ -5729,7 +5852,7 @@ Right click to select/deselect which fields to include in the overlay box`,
 const LOAD_HINTS = {
   powderFill: `Powder fill estimates how full the brass case is:
 
-• Required: powder bulk density (pcd — from the ChamberSim propellant library or a .csrload), powder charge, and brass case volume (the case capacity to the mouth).
+• Required: powder bulk density (pcd — from the propellant library or a load file), powder charge, and brass case volume (the case capacity to the mouth).
 • For the space left under the seated bullet: brass case length, bullet length and COAL are needed to work out the seating depth (or a .csrload's gdepth can supply the seating depth directly).
 • Optional: bullet tail dimensions refine the boat-tail/hollow-base volume, and the ogive (CBTO) reading refines any nose section that reaches into the case.
 
@@ -6013,9 +6136,9 @@ function renderRifleForm() {
   text(rifle, 'name', 'name', 'e.g. Emirates 300 PRC');
   text(rifle, 'make', 'make');
   text(rifle, 'model', 'model');
-  if (hasLoadSourceLink() && (state.calibers || []).length) {
-    // caliber is a dropdown from ChamberSim's caliber library when an app link is configured;
-    // picking one also fills the rifle's bullet diameter when the library knows it
+  if ((state.calibers || []).length) {
+    // caliber is a dropdown from the active caliber library when it has records; picking one
+    // also fills the rifle's bullet diameter when the library knows it
     const l = document.createElement('label'); l.className = 'unit-row';
     const s = document.createElement('span'); s.textContent = 'caliber';
     const calSel = document.createElement('select');
@@ -6366,7 +6489,7 @@ function rifleReportHTML(r, photoSrc) {
   const usageHtml = rows.length
     ? rows.map((u) => `<tr><td class="l">${escHtml(fmtDate(u.date))}</td><td class="l">${escHtml(u.location || '')}</td><td>${u.shots || 0}</td></tr>`).join('')
     : '<tr><td class="l" colspan="3">no entries counted yet</td></tr>';
-  return `<h1>Shooterslog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
+  return `<h1>ShootersLog - Logbook</h1><div class="rdoc-sub">Rifle report — ${escHtml(r.name || 'unnamed rifle')}</div>`
     + `<div class="rdoc-summary"><b>Total shots: ${total}</b> · <b>Entries: ${rows.length}</b></div>`
     + photo
     + `<h2>Rifle</h2><table>${infoHtml}</table>`

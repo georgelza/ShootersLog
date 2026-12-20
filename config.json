@@ -31,9 +31,26 @@
     "maxDepth": 4
   },
   "apps": {
-    "chambersim": "open ../ChamberSim-Reloaded/build/debug/ChamberSimReloaded.app",
-    "grt": "",
-    "quickload": ""
+    "chambersim": {
+      "home": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded",
+      "binary": ""
+    },
+    "grt": {
+      "home": "",
+      "binary": ""
+    },
+    "quickload": {
+      "home": "",
+      "binary": ""
+    }
+  },
+  "dataSources": {
+    "chambersim": "",
+    "grtProjectiles": "",
+    "grtSQLite": "",
+    "projectiles": "chambersim",
+    "calibers": "chambersim",
+    "propellants": "chambersim"
   },
   "report": {
     "pageSize": "A4",

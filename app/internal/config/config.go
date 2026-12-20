@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -43,6 +43,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 const (
@@ -70,6 +71,41 @@ type Quantity struct {
 	Chosen  string `json:"chosen"`
 }
 
+// Program is an external reloading application: the folder it is installed in and the binary (or
+// macOS .app bundle) inside it. Older config.json files held one command-line string; UnmarshalJSON
+// accepts that form too and Load migrates it into Home and Binary.
+type Program struct {
+	Home   string `json:"home"`
+	Binary string `json:"binary"`
+	legacy string `json:"-"`
+}
+
+// UnmarshalJSON accepts both the two-field object and the old single command string.
+func (p *Program) UnmarshalJSON(b []byte) error {
+	trim := bytes.TrimSpace(b)
+	if len(trim) == 0 || bytes.Equal(trim, []byte("null")) {
+		*p = Program{}
+		return nil
+	}
+	if trim[0] == '"' {
+		var s string
+		if err := json.Unmarshal(trim, &s); err != nil {
+			return err
+		}
+		*p = Program{legacy: s}
+		return nil
+	}
+	var obj struct {
+		Home   string `json:"home"`
+		Binary string `json:"binary"`
+	}
+	if err := json.Unmarshal(trim, &obj); err != nil {
+		return err
+	}
+	*p = Program{Home: obj.Home, Binary: obj.Binary}
+	return nil
+}
+
 // Config is config.json.
 type Config struct {
 	Root    string `json:"root"`
@@ -88,10 +124,23 @@ type Config struct {
 	} `json:"loads"`
 
 	Apps struct {
-		ChamberSim string `json:"chambersim"`
-		GRT        string `json:"grt"`
-		QuickLoad  string `json:"quickload"`
+		ChamberSim Program `json:"chambersim"`
+		GRT        Program `json:"grt"`
+		QuickLoad  Program `json:"quickload"`
 	} `json:"apps"`
+
+	// DataSources chooses where the load-data libraries come from. ChamberSim, GRTProjectiles and
+	// GRTSQLite are optional explicit folders/files; when blank they are found from the program's
+	// Home folder. Projectiles, Calibers and Propellants choose the active source for each library:
+	// "auto" (first readable, ChamberSim then GRT), "chambersim", "grt" or "none" (manual fields).
+	DataSources struct {
+		ChamberSim     string `json:"chambersim"`
+		GRTProjectiles string `json:"grtProjectiles"`
+		GRTSQLite      string `json:"grtSQLite"`
+		Projectiles    string `json:"projectiles"`
+		Calibers       string `json:"calibers"`
+		Propellants    string `json:"propellants"`
+	} `json:"dataSources"`
 
 	// Report is the paper the report prints on: "A4", "A3", "A5", "Letter", "Legal" or "Tabloid",
 	// and "portrait" or "landscape".
@@ -228,6 +277,9 @@ func Default() *Config {
 	c.Overlay.Chrono = append([]string(nil), defaultOverlayChrono...)
 	c.Loads.Extensions = []string{".csrload", ".grtload"}
 	c.Loads.MaxDepth = 4
+	c.DataSources.Projectiles = "auto"
+	c.DataSources.Calibers = "auto"
+	c.DataSources.Propellants = "auto"
 	return c
 }
 
@@ -288,11 +340,204 @@ func Load(root string) (*Config, error) {
 	if c.TimeFormat != "12h" {
 		c.TimeFormat = "24h"
 	}
+	c.migrateApps(root)
+	c.normalizeDataSources()
 	return c, nil
+}
+
+// normalizeDataSources keeps the active-source choices valid and trims the explicit paths.
+func (c *Config) normalizeDataSources() {
+	c.DataSources.ChamberSim = strings.TrimSpace(c.DataSources.ChamberSim)
+	c.DataSources.GRTProjectiles = strings.TrimSpace(c.DataSources.GRTProjectiles)
+	c.DataSources.GRTSQLite = strings.TrimSpace(c.DataSources.GRTSQLite)
+	norm := func(s string) string {
+		switch strings.ToLower(strings.TrimSpace(s)) {
+		case "chambersim":
+			return "chambersim"
+		case "grt":
+			return "grt"
+		case "none", "manual":
+			return "none"
+		default:
+			return "auto"
+		}
+	}
+	c.DataSources.Projectiles = norm(c.DataSources.Projectiles)
+	c.DataSources.Calibers = norm(c.DataSources.Calibers)
+	c.DataSources.Propellants = norm(c.DataSources.Propellants)
+}
+
+// migrateApps converts the old one-string program values into home folder + binary name.
+func (c *Config) migrateApps(root string) {
+	migrateProgram(&c.Apps.ChamberSim, root)
+	migrateProgram(&c.Apps.GRT, root)
+	migrateProgram(&c.Apps.QuickLoad, root)
+}
+
+// splitLegacyCommand splits a command line on spaces, honouring quotes.
+func splitLegacyCommand(s string) []string {
+	var out []string
+	var cur strings.Builder
+	quote := rune(0)
+	for _, r := range s {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			quote = r
+		case r == ' ' || r == '\t':
+			if cur.Len() > 0 {
+				out = append(out, cur.String())
+				cur.Reset()
+			}
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
+// legacyProgramTarget picks the program path out of an old command line such as
+// "open ../build/debug/App.app" or "C:\Tools\App.exe {load}".
+func legacyProgramTarget(s string) string {
+	tokens := splitLegacyCommand(strings.TrimSpace(s))
+	if len(tokens) == 0 {
+		return ""
+	}
+	first := strings.ToLower(filepath.Base(tokens[0]))
+	start := 0
+	switch first {
+	case "open", "start", "xdg-open", "explorer":
+		start = 1
+	case "rundll32":
+		start = 1
+	}
+	var fallback string
+	for i := start; i < len(tokens); i++ {
+		t := tokens[i]
+		if t == "" || strings.HasPrefix(t, "-") || strings.EqualFold(t, "--args") {
+			continue
+		}
+		if strings.Contains(t, "{load}") {
+			continue
+		}
+		low := strings.ToLower(t)
+		if strings.HasSuffix(low, ".app") || strings.HasSuffix(low, ".exe") ||
+			strings.HasSuffix(low, ".appimage") || strings.HasSuffix(low, ".bat") ||
+			strings.HasSuffix(low, ".cmd") {
+			return t
+		}
+		if fallback == "" {
+			fallback = t
+		}
+		// `open -a App` names the app right after -a; take it even without .app.
+		if first == "open" && i > 0 && tokens[i-1] == "-a" {
+			return t
+		}
+	}
+	return fallback
+}
+
+// expandLegacyPath resolves ~ and a path relative to the logbook root for migration stat checks.
+func expandLegacyPath(p, root string) string {
+	if strings.HasPrefix(p, "~") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p, "~"), string(os.PathSeparator)))
+		}
+	}
+	if filepath.IsAbs(p) {
+		return p
+	}
+	if root == "" {
+		return p
+	}
+	return filepath.Join(root, p)
+}
+
+// migrateProgram turns Program.legacy into Home and Binary. The old value could be a full command
+// (`open ../build/debug/ChamberSimReloaded.app`), a program path, or a folder such as `../grt_win`.
+func migrateProgram(p *Program, root string) {
+	if p.legacy == "" {
+		return
+	}
+	raw := strings.TrimSpace(p.legacy)
+	p.legacy = ""
+	if raw == "" {
+		return
+	}
+	target := legacyProgramTarget(raw)
+	if target == "" {
+		return
+	}
+	abs := expandLegacyPath(target, root)
+	if info, err := os.Stat(abs); err == nil {
+		if info.IsDir() {
+			// a macOS .app is a directory bundle, not a folder holding the program
+			if strings.HasSuffix(strings.ToLower(target), ".app") {
+				dir := filepath.Dir(target)
+				if dir == "." {
+					dir = ""
+				}
+				p.Home = dir
+				p.Binary = filepath.Base(target)
+				return
+			}
+			p.Home = target
+			return
+		}
+		dir := filepath.Dir(target)
+		if dir == "." {
+			dir = ""
+		}
+		p.Home = dir
+		p.Binary = filepath.Base(target)
+		return
+	}
+	// Not present right now: use the shape of the string to guess.
+	low := strings.ToLower(target)
+	hasSep := strings.ContainsAny(target, `/\`)
+	if hasSep && (strings.HasSuffix(low, ".app") || strings.HasSuffix(low, ".exe") || strings.HasSuffix(low, ".appimage")) {
+		dir := filepath.Dir(target)
+		if dir == "." {
+			dir = ""
+		}
+		p.Home = dir
+		p.Binary = filepath.Base(target)
+		return
+	}
+	if hasSep && filepath.Ext(target) == "" {
+		// a folder such as ../grt_win, or a binary without an extension; a folder is the likely
+		// legacy value for GRT and ChamberSim, and Binary can be filled in beside it later.
+		p.Home = target
+		return
+	}
+	if hasSep {
+		dir := filepath.Dir(target)
+		if dir == "." {
+			dir = ""
+		}
+		p.Home = dir
+		p.Binary = filepath.Base(target)
+		return
+	}
+	p.Binary = target
 }
 
 // Save writes the file atomically, creating it on first run.
 func (c *Config) Save(root string) error {
+	// A legacy program value that arrived through the API (not Load) has nowhere to be written in
+	// the two-field form; migrate it first so a save never silently drops it.
+	migrateProgram(&c.Apps.ChamberSim, root)
+	migrateProgram(&c.Apps.GRT, root)
+	migrateProgram(&c.Apps.QuickLoad, root)
+	c.normalizeDataSources()
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return err
 	}

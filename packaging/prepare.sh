@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prepares the host for building Shooterslog: Go modules, the Wails CLI and the platform's build
+# Prepares the host for building ShootersLog: Go modules, the Wails CLI and the platform's build
 # prerequisites (Xcode Command Line Tools on macOS, GTK3/WebKitGTK on Linux, WebView2 runtime on
 # Windows). Called by `make prepare`; it is safe to run again.
 set -eu

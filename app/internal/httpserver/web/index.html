@@ -18,7 +18,7 @@
   <span id="page-label" class="entry-label page-label" title="Right-click to rename the target">no target</span>
   <span class="spacer"></span>
   <input type="file" id="photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
-  <input type="file" id="chrono-file" accept=".fit,.csv,.xlsx,.CSV,.FIT,.XLSX" hidden>
+  <input type="file" id="chrono-file" accept=".fit,.csv,.xlsx,.CSV,.FIT,.XLSX" multiple hidden>
   <input type="file" id="rifle-photo-file" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.HEIC" multiple hidden>
   <input type="file" id="page-photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
   <input type="file" id="steel-visual-file" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.HEIC" hidden>
@@ -50,7 +50,7 @@
     </details>
 
     <details class="fold" open>
-      <summary><span id="chrono-title">Chronograph Files</span> <button id="btn-add-chrono" class="mini" title="Import a chronograph file">+</button></summary>
+      <summary><span id="chrono-title">Chronograph Files</span> <button id="btn-add-chrono" class="mini" title="Import chronograph files">+</button></summary>
       <ul id="chrono-files" class="list small"></ul>
     </details>
 
@@ -302,7 +302,7 @@
 
 <dialog id="about-dialog">
   <form method="dialog">
-    <h2>About Shooterslog</h2>
+    <h2>About ShootersLog</h2>
     <p class="about-version">Version <span id="about-version"></span></p>
     <p class="about-desc">A Desktop Application to manage all shooting activity (a Logbook on steroids if you want), recording the shooter, rifle build, exact load specifications and the downrange results by incorporating Chronograph records &amp; impact on paper analysis.</p>
     <p class="about-by">By: George Leonard (<a href="mailto:georgelza@gmail.com">georgelza@gmail.com</a>)<br>

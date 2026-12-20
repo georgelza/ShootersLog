@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -159,6 +159,8 @@ type ChronoFile struct {
 type Server struct {
 	Store  *store.Store
 	Config *config.Config
+	// grtRunning is a test hook for GRT's running-process check; nil uses the OS probe.
+	grtRunning func() bool
 }
 
 // Handler returns the mux.
@@ -222,35 +224,32 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, map[string]any{"dir": dir, "document": doc})
 	})
 
-	// the ChamberSim propellant library (data/propellants/*.json) found from apps.chambersim
+	// the active propellant library (ChamberSim data/propellants or GRT database)
 	mux.HandleFunc("/api/propellants", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		dir := s.propellantsDir()
-		writeJSON(w, PropellantLibrary{Source: dir, Propellants: loadPropellantLibrary(dir)})
+		writeJSON(w, s.propellantLibrary())
 	})
 
-	// the ChamberSim projectile library (data/projectiles/*.json) found from apps.chambersim
+	// the active projectile library (ChamberSim data/projectiles, GRT projectiles XML or database)
 	mux.HandleFunc("/api/projectiles", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		dir := s.projectilesDir()
-		writeJSON(w, BulletLibrary{Source: dir, Projectiles: loadBulletLibrary(dir)})
+		writeJSON(w, s.projectileLibrary())
 	})
 
-	// the ChamberSim caliber library (data/calibers/*.json), used to map cartridge names to their
-	// bullet bore/groove diameters when filtering the projectile list
+	// the active caliber library (ChamberSim data/calibers, GRT calibers XML or database), used to
+	// map cartridge names to their bullet bore/groove diameters when filtering the bullet list
 	mux.HandleFunc("/api/calibers", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		dir := s.calibersDir()
-		writeJSON(w, CaliberLibrary{Source: dir, Calibers: loadCaliberLibrary(dir)})
+		writeJSON(w, s.caliberLibrary())
 	})
 
 	mux.HandleFunc("/api/entries", func(w http.ResponseWriter, r *http.Request) {
@@ -1039,26 +1038,22 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, info)
 	})
 
-	// hand a load to ChamberSim (or GRT) using the command in config.json
+	// hand a load to ChamberSim, GRT or QuickLoad using the program set in Preferences
 	mux.HandleFunc("/api/open", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			Path string `json:"path"`
-			Dir  string `json:"dir"`
+			Path   string `json:"path"`
+			Dir    string `json:"dir"`
+			Source string `json:"source"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		cmd := s.Config.Apps.ChamberSim
-		if cmd == "" {
-			http.Error(w, "no ChamberSim command in config.json (apps.chambersim)", http.StatusBadRequest)
 			return
 		}
 		target := req.Path
 		if target != "" && !filepath.IsAbs(target) && req.Dir != "" {
 			target = s.Store.Abs(req.Dir, target) // the load's local copy inside the entry
 		}
-		note, err := runCommand(cmd, target, s.Store.Root)
+		note, err := s.openInProgram(programRoleForLoad(req.Path, req.Source), target)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

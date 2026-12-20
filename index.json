@@ -80,19 +80,6 @@
           ]
         },
         {
-          "id": "P-49d2eb49",
-          "label": "Matroos 1 100 m",
-          "distance_m": 100,
-          "targets": [
-            {
-              "id": "T-d2c7a186",
-              "label": "Plate 1",
-              "caliber": "300 PRC",
-              "holes": 2
-            }
-          ]
-        },
-        {
           "id": "P-5696f8f9",
           "label": "Matroos 2 100 m",
           "distance_m": 100,
@@ -101,19 +88,19 @@
               "id": "T-6fb66cb1",
               "label": "Plate 1",
               "caliber": "300 PRC",
-              "holes": 3
+              "holes": 2
             },
             {
-              "id": "T-19a7cacd",
+              "id": "T-b93de598",
               "label": "Plate 2",
               "caliber": "300 PRC",
-              "holes": 4
+              "holes": 3
             }
           ]
         }
       ],
-      "targets": 10,
-      "holes": 34
+      "targets": 9,
+      "holes": 30
     },
     {
       "dir": "12122026_Matroosberg_G_Leonard",
@@ -163,10 +150,59 @@
               "dataset": "48898c14-1318-4b53-b953-ac87868d8094"
             }
           ]
+        },
+        {
+          "id": "P-d403549e",
+          "label": "Load Dev 1 100 m",
+          "distance_m": 100,
+          "targets": [
+            {
+              "id": "T-b2a1dbcd",
+              "label": "Plate 1",
+              "caliber": "300 PRC",
+              "holes": 2
+            },
+            {
+              "id": "T-bdcec551",
+              "label": "Plate 2",
+              "caliber": "300 PRC",
+              "holes": 2
+            },
+            {
+              "id": "T-a88602e6",
+              "label": "Plate 3",
+              "caliber": "300 PRC",
+              "holes": 2
+            },
+            {
+              "id": "T-abca6070",
+              "label": "Plate 4",
+              "caliber": "300 PRC",
+              "holes": 2
+            },
+            {
+              "id": "T-01a654a1",
+              "label": "Plate 5",
+              "caliber": "300 PRC",
+              "holes": 2
+            },
+            {
+              "id": "T-6405acb7",
+              "label": "Plate 6",
+              "caliber": "300 PRC",
+              "holes": 3
+            },
+            {
+              "id": "T-25baaead",
+              "label": "Plate 7",
+              "caliber": "300 PRC",
+              "holes": 2
+            }
+          ]
         }
       ],
-      "targets": 5,
-      "holes": 15
+      "targets": 12,
+      "holes": 30
     }
   ],
   "rifles": [

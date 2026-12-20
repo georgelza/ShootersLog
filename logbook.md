@@ -1,9 +1,9 @@
-# Shooterslog Logbook
+# ShootersLog Logbook
 
 ChamberSim Reloaded computes what a load should do before it is fired. The logbook records **what it did** once the trigger
 was pulled: the day, the gun, the load, the paper, and the chronograph.
 
-It is built to stand on its own. Shooterslog Logbook is **its own application**, written in Go and shipped as one static binary
+It is built to stand on its own. ShootersLog Logbook is **its own application**, written in Go and shipped as one static binary
 (§14), so a shooter who never opens the solver can still keep the record: photographs, chronograph files, groups, and the
 results of a day. When the
 load *was* developed here, the page points at the `.csrload` that produced it, and the two halves join up — but the pointer is
@@ -1570,7 +1570,7 @@ header picks the catalogue — the same split ChamberSim uses with `.ts` files, 
 | SD emphasis | `statisticsConvention` = `sample` or `population` | which SD leads (§8.3) |
 | group basis | `groupBasis` = `centre` or `edge` | centre matches the reference figures; `edge` for a caliper on paper |
 
-Settings live in one JSON file, not in the registry and not in a hidden store — a logbook a user can inspect:
+Preferences and settings live in one JSON file, not in the registry and not in a hidden store — a logbook a user can inspect:
 
 ```json
 {
@@ -1586,7 +1586,15 @@ Settings live in one JSON file, not in the registry and not in a hidden store �
     "extensions": [".csrload", ".grtload"],
     "maxDepth": 4
   },
-  "apps": { "chambersim": "open ../build/debug/ChamberSimReloaded.app", "grt": "", "quickload": "" },
+  "apps": {
+    "chambersim": { "home": "../build/debug", "binary": "ChamberSimReloaded.app" },
+    "grt": { "home": "../grt_win", "binary": "GordonsReloadingTool.exe" },
+    "quickload": { "home": "", "binary": "" }
+  },
+  "dataSources": {
+    "projectiles": "auto", "calibers": "auto", "propellants": "auto",
+    "chambersim": "", "grtProjectiles": "", "grtSQLite": ""
+  },
   "zoomStep": 1.15,
   "referenceLength_mm": 20,
   "statisticsConvention": "sample",
@@ -1635,28 +1643,50 @@ browses those roots — one row per file, showing the title, the propellant and 
 pointer back **relative to the logbook root** whenever the file lives inside or beside it, so the entry stays portable. An
 empty list is a valid configuration: the picker then offers only "typed by hand" and "none".
 
-**`apps` is where the other programs live, as a command rather than a path.** On macOS a `.app` is a directory, so opening
-ChamberSim is `open ../build/debug/ChamberSimReloaded.app` — the string a user would type in a terminal — and the logbook
-therefore stores a **command line**, not an executable path:
+**`apps` is where the other programs live: a home/base folder and a binary pointer.** Each program
+(`chambersim`, `grt`, `quickload`) is stored as `{"home": "...", "binary": "..."}`; the binary is the
+executable, shell script or macOS `.app` bundle and may be stored as a full absolute path outside
+`home` (the `Browse…` button keeps the entire chosen path in `binary`, while `home` is the base
+folder searched for data files). Older `config.json` files stored a single command string
+(`"open ../build/debug/ChamberSimReloaded.app"`, a path, or a folder like `"../grt_win"`).
+`Config.Load` migrates those into `home` + `binary` in memory and the next save writes the
+two-field form.
 
-| Platform | What `apps.chambersim` holds |
+| Platform | Example `apps.chambersim` |
 |---|---|
-| macOS | `open /Applications/ChamberSimReloaded.app` |
-| Windows | `C:\Program Files\ChamberSimReloaded\ChamberSimReloaded.exe` |
-| Linux | `/usr/local/bin/chambersim-reloaded` |
+| macOS | `{"home": "/Applications", "binary": "ChamberSimReloaded.app"}` |
+| Windows | `{"home": "C:\\Program Files\\ChamberSimReloaded", "binary": "ChamberSimReloaded.exe"}` |
+| Linux | `{"home": "/usr/local/bin", "binary": "chambersim-reloaded"}` |
 
-The load's path is appended, quoted, when the action runs; `{load}` anywhere in the command is replaced instead, for a command
-that needs the file somewhere other than the end. When the field is empty the action is not drawn at all — a disabled button
-with a tooltip is a worse answer than no button. `grt` and `quickload` are the same idea for the other two programs, and are
-empty by default because the logbook cannot open a `.grtload` in GRT unless it is told how.
+The load's path is appended when the action runs. On macOS a `.app` bundle is opened with
+`open -a <app> <load>` (falling back to `open -n -a <app> --args <load>`), so an already-running copy
+comes to the front; plain executables run directly with the load path. A blank binary looks for the
+program's usual name in the home folder; a bare binary with no home is resolved through `PATH`. The
+`Open in …` button chooses the program from the load's source/extension (`.csrload` → ChamberSim,
+`.grtload` → GRT, QuickLoad formats → QuickLoad). Empty program fields mean that program cannot be
+launched, and the action reports its missing Preferences entry.
+
+**`dataSources` chooses and locates the load-data libraries.** `projectiles`, `calibers` and
+`propellants` each pick one **active source**: `auto` (readable ChamberSim first, then GRT),
+`chambersim`, `grt`, or `none` (manual fields only). Only the active source is read — libraries are
+not merged across sources, avoiding duplicate bullets with different naming conventions. The path
+fields are optional and browsable: `chambersim` is ChamberSim's `data/` folder (blank: crawl the
+ChamberSim base and its ancestors), `grtProjectiles` is GRT's projectiles XML/JSON folder (blank:
+crawl the GRT base), and `grtSQLite` is an explicit GRT plain SQLite database file (blank: use GRT
+discovery below). `Programs`' Home/base folder is crawled recursively (bounded, skipping `.app`
+bundles and dependency folders) for `projectiles`/`bullets`, `calibers`/`calibres` and
+`propellants`/`powders` directories holding JSON or XML files, and for GRT database files under
+the base; ancestor folders are also checked so a build directory finds a repository `data/` folder.
 
 **`zoomStep`** is the wheel's sensitivity: one notch multiplies the view by this factor (`1.15` is the default, and anything
 outside 1.01–3 is refused — a notch that doubles the page is a jump, not a zoom). The `+` and `−` buttons use the same value,
 so the two agree.
 
-Both blocks are **optional and inert**: an empty `loads.roots` means no browsing, an empty `apps.chambersim` means no launch,
-and neither is required for a single entry to be created, marked and exported. Paths accept `~` and environment variables;
-relative paths resolve against the logbook root, because that is where `config.json` sits.
+Both blocks are **optional and inert**: an empty `loads.roots` means no browsing, an empty
+`apps.chambersim` means no launch, and `dataSources` entries with no readable library leave the Load
+card fields as manual entry boxes. Neither is required for a single entry to be created, marked and
+exported. Paths accept `~` and environment variables; relative paths resolve against the logbook
+root, because that is where `config.json` sits.
 
 `root` is the only setting that has to be right for the app to be useful, and it is the first thing the first-run screen
 asks. Everything under it is ordinary files: `config.json`, `index.json`, and one directory per entry (§4.1).
@@ -1669,7 +1699,7 @@ not** — with `config.json` as the fallback in both cases:
 
 | Order | Source | When it applies |
 |---|---|---|
-| 1 | **ChamberSim's own preferences** | `apps.chambersim` is set and its settings are readable — the system preset *and* every per-field override |
+| 1 | **ChamberSim's own preferences** | `apps.chambersim` (home/binary) is set and its settings are readable — the system preset *and* every per-field override |
 | 2 | **`units` in `config.json`** | no pairing, or ChamberSim's store is unreadable, or `units.source` is `"config"` |
 | 3 | **built-in default: Metric** | neither of the above has a value |
 | 4 | a unit chosen **in the logbook** for one field | always wins for that field, and is written to `units.fields` so it survives the next start |
@@ -1832,7 +1862,7 @@ Settled:
 | 24 | the application | **Go, standalone, one static binary** (§14), its own project and possibly its own repository. It shares no code with ChamberSim — only files (`logbook.json`, `.csrload`, `.grtload`) and the *numbers*, enforced by the parity vectors of §11 |
 | 25 | who an entry is | **one shooter's session**: date + location + shooter. Several entries may share a date and a location (a club day), so the folder carries the shooter and the root index groups by date |
 | 26 | calibre | **per target**, with the gun and the bullet diameter; a page can hold three calibres. Every row, list entry, card and report line prints the target's own gun and calibre |
-| 27 | where the loads and the other apps are | `config.json` carries `loads.roots` / `loads.extensions` / `loads.maxDepth` for the picker, and `apps.chambersim` / `apps.grt` / `apps.quickload` for "Open in…". All optional; empty means the feature is simply absent, never disabled-but-present |
+| 27 | where the loads and the other apps are | `config.json` carries `loads.roots` / `loads.extensions` / `loads.maxDepth` for the picker, `apps.chambersim` / `apps.grt` / `apps.quickload` as home + binary for "Open in…", and `dataSources` for the active load-data libraries and their explicit paths. All optional; empty means the feature is simply absent, never disabled-but-present |
 | 28 | units | **inherited from ChamberSim when paired** (its `units/system` preset *and* its `units/field/…` overrides), **`units` in `config.json` as the fallback**, Metric when neither has a value; a field changed in the logbook wins for that field and is remembered. `units.source` = `auto` / `chambersim` / `config` makes the choice visible |
 
 Still open — small, and all answerable in one line each:
@@ -2257,7 +2287,7 @@ Six smaller behaviours, each of which the reference flow has and a naive page do
 | **delete a shot** | `×` in the last column of the shot table removes that hole and renumbers the rest, exactly as the page and target rows do |
 | **wheel sensitivity** | `Units…` also carries the **wheel zoom step** (`1.15` by default, 1.01–3), stored as `zoomStep` in `config.json` |
 | **shooting direction, wind reference, inclination** | the conditions take the **shooting direction** in degrees, a switch for whether the **wind direction** is a compass heading or relative to the shooting direction, and the **inclination** of the shot (positive up, negative down). All three are stored in SI/degrees and shown in the chosen unit |
-| **the load file** | `Load…` opens a **file browser** at the first of `loads.roots`, with `..` and folders to walk and only the configured extensions offered; choosing a file reads it and fills the target: **title, calibre, gun, bullet make/model/mass, propellant, charge, bullet diameter, COAL**. `Open in ChamberSim` runs the `apps.chambersim` command with that file — on macOS `open <App>.app <file>` launches the app but hands it nothing, so the command becomes `open -a <App> <file>` |
+| **the load file** | `Load…` opens a **file browser** at the first of `loads.roots`, with `..` and folders to walk and only the configured extensions offered; choosing a file reads it and fills the target: **title, calibre, gun, bullet make/model/mass, propellant, charge, bullet diameter, COAL**. `Open in …` runs the matching configured program with that file — ChamberSim, GRT or QuickLoad chosen from the load source/extension; on macOS a `.app` becomes `open -a <App> <load>` (with `open -n -a ... --args <load>` fallback) |
 | **lighter chrome** | the dark scheme moved up a step (`#3a424e` window, `#2f3743` base) so the page and the panels separate without the contrast of a terminal |
 | **numbers keep their own precision** | `42.5` stays `42.5` when a unit changes — trailing zeros are trimmed, so switching headspace to inches no longer reformats every other field |
 
@@ -2300,7 +2330,7 @@ right: an entry (the folder goes with it), a page, a target, a photo, a chronogr
 - **Load…** opens a file browser at the first of `loads.roots` (`../loads` here), with `..`, folders and only the load
   extensions; the earlier build was being served from the browser cache, which is why the old picker kept appearing. The page
   and its assets are now sent `Cache-Control: no-store`
-- **Open in ChamberSim** opens the load in ChamberSim Reloaded: `open -a App.app <load>` asks the program to open the
+- **Open in …** opens the load in the matching program (ChamberSim for `.csrload`, GRT for `.grtload`, QuickLoad for its formats): `open -a App.app <load>` asks the program to open the
   document, so the copy that is already running comes to the front with the load (§16.4.8)
 - **the card layout is shared**: the page draws its card with the same fractions of the card's width that `internal/render`
   uses (padding 0.045, title 0.055, row 0.050, step 0.078), and the exporter renders its bitmap text at the size the box
@@ -2590,7 +2620,7 @@ has no time, no velocity and does not count in the session.
 
 #### 16.4.19 The report's heading, and one picture per target
 
-- **the heading is `Shooterslog - Logbook`**, with the program's icon aligned to the **right** of the heading line, and no date
+- **the heading is `ShootersLog - Logbook`**, with the program's icon aligned to the **right** of the heading line, and no date
   — the day is in the Entry table below. The icon is embedded as a data URI from `internal/httpserver/web/logo.png` (the app
   icon at 256 px), so the report keeps its mark when it is saved or printed;
 - **the report is rendered into the tab, not into a frame**: an `<iframe>` prints only the screenful it shows — the window
@@ -2629,7 +2659,7 @@ has no time, no velocity and does not count in the session.
 (*Page size*: A4, A3, A5, Letter, Legal, Tabloid; *Orientation*: portrait, landscape; defaults A4 portrait).
 Preferences is the one editor: every key in `config.json` has a field there, and the screen is **six tabs**; the dialog is
 one fixed size on every tab (900 × 720, sized to the largest — Units — so switching tabs never resizes the window) with the
-program's icon at its top right, and *About Shooterslog Logbook* shows the version and the one-line description only — no
+program's icon at its top right, and *About ShootersLog Logbook* shows the version and the one-line description only — no
 folder path, no entry count. Every key in the file has a field there — Logbook (root,
 shooter, theme), Units (the 16 quantities), Load files (folders, extensions, depth), Programs (the three commands),
 Behaviour (reference length, wheel zoom, statistics, group basis) and Report (page size, orientation). `listen` is the one
@@ -3101,14 +3131,18 @@ order. Field keys on disk are unchanged.
 
 #### 16.4.48 Propellant library, powder fill %, spin and supersonic flight
 
-**Propellant library as a powder picker.** `apps.chambersim` is a locator, not a running program: Shooterslog walks
-up its path for `data/propellants/*.json` (fallback: `../data/propellants` beside the logbook) and `GET /api/propellants`
-returns the records (`mname`, `pname`, `pcd`, `pc`, `Qex`, `Ba`, `k`, …). The Load card's **powder make** and
-**powder model** are dropdowns when the library is found (make filters models; a stored value not in the library
-stays selectable; **Custom…** restores free text). Picking a model snapshots the record into `load.powder` with
-`source: "ChamberSim library"`; no ChamberSim process is started and no network is used. A `.csrload`'s
-`<propellant>` block is now read in full too (`pcd`, `pc`, `Qex`, `Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`,
-`tcc`, `tch`) and copied on Load import.
+**Propellant library as a powder picker.** The active propellant source is chosen in
+**Preferences ▸ Programs ▸ Load data sources** (`auto`, `chambersim`, `grt`, `none`). ChamberSim's
+`data/propellants/*.json` is located from its data folder or home (fallback: `../data/propellants`
+beside the logbook); GRT's `propellant` table comes from the GRT SQLite database (explicit path,
+live DB while GRT runs, or decrypted `.plain.db`). `GET /api/propellants` returns the active source's
+records (`mname`, `pname`, `pcd`, `pc`, `Qex`, `Ba`, `k`, …). The Load card's **powder make** and
+**powder model** are dropdowns only when that library has records (make filters models; a stored
+value not in the library stays selectable; **Custom…** restores free text). Picking a model snapshots
+the record into `load.powder` with its source (`ChamberSim library` or `GRT database`); no
+ChamberSim process is started and no network is used. A `.csrload`'s `<propellant>` block is now read
+in full too (`pcd`, `pc`, `Qex`, `Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`, `tcc`, `tch`) and
+copied on Load import.
 
 **Powder fill % above load source** `LoadRef` stores the derived percentage as
 `powderFill_percent` (two decimals, omitted when the inputs cannot compute it), refreshed by the page
@@ -3232,20 +3266,21 @@ fields and unit overrides.
 
 #### 16.4.54 Load dropdowns gated by app links, projectile library, label order
 
-- The powder and bullet dropdowns now appear only when an application link is configured in
-  `config.json` (`apps.chambersim`, `apps.grt` or `apps.quickload`) **and** a readable library is found.
-  With no link (or no library) **powder make/model**, **bullet make/model** and **bullet mass** are plain
-  manual entry fields again.
-- ChamberSim's **projectile library** (`data/projectiles/*.json`) is read beside the propellant library
-  through `GET /api/projectiles` (`BulletLibrary`, `BulletRecord`: `mname`, `pname`, `gdia`, `glen`,
-  `gmass`, `g1bc`, `g7bc`, tail fields, material). In the Load card, **bullet make** lists manufacturers,
+- The powder and bullet dropdowns appear only when the **active** source for that library (set in
+  Preferences ▸ Programs ▸ Load data sources) actually has records. With no readable library
+  **powder make/model**, **bullet make/model** and **bullet mass** are plain manual entry fields again.
+- ChamberSim's **projectile library** (`data/projectiles/*.json`) is read through
+  `GET /api/projectiles` (`BulletLibrary`, `BulletRecord`: `mname`, `pname`, `gdia`, `glen`,
+  `gmass`, `g1bc`, `g7bc`, tail fields, material); GRT's projectiles/calibers/propellants can supply
+  the same records from its SQLite database or XML exports (§16.4.56). In the Load card, **bullet make** lists manufacturers,
   **bullet model** lists models for that make **filtered by the target's bullet diameter** (`gdia`,
   0.013 mm tolerance for inch conversions/rounding) with each option labelled
   `model · calibre designation · weight` (e.g. `ELD Match Extremely Low Drag Match 26333 · .264 ·
   147 gr`), and **bullet mass** lists the available weights in the target's mass unit (with
   the unit picker); choosing **— no mass —** (or Custom… with 0/blank) clears the mass again.
   When the selected diameter is a cartridge's bore diameter (6.5 mm for 6.5 Creedmoor),
-  `GET /api/calibers` supplies ChamberSim's `data/calibers/*.json` c_F/c_Z values (plus `G1` bullet
+  `GET /api/calibers` supplies the active caliber library's `c_F`/`c_Z` values (ChamberSim JSON,
+  GRT XML or GRT SQLite; plus `G1` bullet
   diameter fallback for records without c_Z, e.g. 6 mm Creedmoor = 6.17 mm) and the model filter
   also matches the groove diameter (6.71 mm), so the 6.5 mm bullets appear. `6.5 CM` maps to
   6.5 Creedmoor; calibers absent from the catalogue (e.g. 6.5 PPC, 7mm PPC) can still be driven by
@@ -3264,9 +3299,9 @@ fields and unit overrides.
 
 #### 16.4.55 Caliber library drives bullet diameter/options; rifle changes clear old loads
 
-- The **Rifles** dialog's **caliber** field is a dropdown from ChamberSim's `data/calibers/*.json`
-  when an app link is configured and the library is loaded (current off-library values stay
-  selectable; **Custom…** allows free text; without the link it remains a manual text field).
+- The **Rifles** dialog's **caliber** field is a dropdown from the active caliber library
+  when it has records (current off-library values stay selectable; **Custom…** allows free text;
+  without a readable library it remains a manual text field).
   Choosing a caliber also fills the rifle's **bullet diameter** from the library (`c_Z`, or `G1`
   fallback).
 - Editing the Load card's **caliber** fills **bullet diameter** from the same library and
@@ -3294,11 +3329,11 @@ fields and unit overrides.
   Custom/unrecognised calibers warn and default to keeping the fields; matching canonical
   cartridges preserve the load and refresh only diameter/barrel/twist. The dialog explains when
   two cartridges only share a bullet diameter (e.g. `.308` vs `300 PRC`).
-- **Load card caliber dropdown:** when an application link and ChamberSim's caliber library are
-  available, **caliber** in the Load card is a dropdown like the one in Rifles; choosing a caliber
-  fills the target bullet diameter from the library and applies the same Keep/Clear/Cancel rule
-  when load data exists. Changing to another cartridge unlinks a rifle of the old cartridge.
-  Without a link, caliber remains plain manual text and no auto-fill occurs.
+- **Load card caliber dropdown:** when the active caliber library has records, **caliber** in the
+  Load card is a dropdown like the one in Rifles; choosing a caliber fills the target bullet
+  diameter from the library and applies the same Keep/Clear/Cancel rule when load data exists.
+  Changing to another cartridge unlinks a rifle of the old cartridge. Without a readable library,
+  caliber remains plain manual text and no auto-fill occurs.
 - **Load file vs linked rifle:** choosing `Load…` while a rifle is linked now previews the file's
   cartridge first; if it differs, **Keep rifle** cancels the import without copying the file,
   **Switch to &lt;matching rifle&gt;** links a matching profile, or **Unlink rifle &amp; import**
@@ -3375,8 +3410,61 @@ fields and unit overrides.
   background) on the matching primary file line, and mouseenter/mouseleave on every paper or steel
   shot table row calls it with the row's resolved impact dataset (so a reading from a file other
   than the one selected in the sidebar is visibly framed). `renderResults` clears stale highlights.
+- **Chronograph files `+` imports multiple files:** the sidebar `+` uses Wails `PickFiles('chrono')`
+  (the platform's multiple-file dialog, navigating folders) with `PickFile` fallback; the browser
+  hidden input has `multiple` and its change handler loops over `ev.target.files`. Each selected path
+  or upload is imported sequentially (`/api/chrono-path/` or `/api/chrono/`), the returned document
+  state is kept after every import, sessions fold/repoint as usual, and `finishChronoImports` runs
+  `syncSteelTargets`, redraws, sets an "imported N chronograph files" status hint, and shows a
+  message listing any files that failed. The file input value is reset so the same selection can be
+  repeated.
 
-#### 16.5 Settings and units
+#### 16.4.56 Programs as home + binary, GRT data sources, active library selection
+
+- **Programs Preferences** holds two fields per program (`ChamberSim`, `GRT`, `QuickLoad`), each
+  with a **Browse…** button: **Home folder** (folder panel; the data base) and **Program / binary**
+  (file panel for a `.app`, executable or shell script; the program may live outside Home, so its
+  full path is kept as the binary pointer while Home stays the data base).
+  `config.json` stores `apps.<name> = { "home": "...", "binary": "..." }`; `Config.Load` still reads
+  the older single command string (including `open App.app` and folder values such as
+  `../grt_win`) and migrates it. `Open in …` chooses the program from the load's source/extension
+  (`chambersim`, `grt`, `quickload`); macOS `.app` bundles use `open -a <app> <load>` with the
+  `open -n -a ... --args <load>` fallback, while plain executables/scripts run directly with the
+  load path. A blank binary auto-detects the usual executable in the home folder.
+- **Auto-crawl of data files.** Blank library paths are discovered by crawling the program's Home
+  base (bounded depth, skipping `.app` bundles and dependency folders) plus ancestors: folders named
+  `projectiles`/`bullets`, `calibers`/`calibres`, `propellants`/`powders` are accepted when they hold
+  **JSON or XML** (GRT `.projectile.xml`, `.caliber`, `<propellantfile>` XML or JSON), and GRT SQLite
+  database files (`*gordon*`/`*grt*.db`, `.sqlite`) are found anywhere under the base. This covers
+  ChamberSim's fixed layout and GRT layouts that changed across versions.
+- **Load data sources** are chosen independently for **Projectiles**, **Calibers** and
+  **Propellants** in Preferences ▸ Programs: `auto` (readable ChamberSim first, then GRT),
+  `chambersim`, `grt` or `none` (manual fields). Only the active source is read — sources are not
+  merged, so the same bullet is not duplicated. Optional explicit paths live in `dataSources`
+  (`chambersim` data folder, `grtProjectiles` XML/JSON folder, `grtSQLite` **GRT plain SQLite
+  database**), each with a Browse… button (folder or file panel).
+- **GRT readers.** `internal/httpserver/sources.go` reads GRT's SQLite tables `projectile`,
+  `propellant` and `caliber` (active rows `geloescht = 0`) using pure-Go `modernc.org/sqlite`, and
+  GRT's XML exports `projectiles/*.projectile.xml` / `calibers/*.caliber` (URL-decoded values).
+  Source order: explicit `dataSources.grtSQLite`; otherwise when GRT is running (process probe)
+  `<GRT home>/GordonsReloadingTool.db`; otherwise `<GRT home>/GordonsReloadingTool.plain.db`; then the
+  XML folders. The stock `GordonsReloadingTool.db` is SQLCipher-encrypted; its header is checked and
+  it is skipped safely in favour of `.plain.db`/XML. Rows are deduplicated by full record content
+  (names + every associated field), so same-name bullets with different mass/length/BC stay distinct.
+- **Manual fallback.** The page no longer gates dropdowns on configured app links; each library is
+  rendered as a dropdown only when its active source returned records. Empty sources leave the
+  original manual text/number boxes (caliber, bullet make/model/mass, powder make/model), and the
+  rifle dialog's caliber field follows the same rule.
+- **Settings → Preferences wording.** Visible menu and dialog labels use **Preferences… /
+  Preferences**; internal ids/classes remain. On macOS 13+ AppKit automatically rewrites a
+  `Preferences…` application-menu item to `Settings…` with a gear icon when linked against the
+  macOS 13 SDK; `menu_title_darwin.m` disables that rewrite for this process (`_updateSettingsMenuItemIfNeeded`)
+  and restores the `Preferences…` title and clears the icon again on DOM ready.
+- Tests cover legacy config migration and program objects (`config_test.go`), program resolution
+  and launch selection (`loads_test.go`), GRT XML/SQLite parsing/dedup/encrypted-header skip, active
+  source selection and manual fallback (`sources_test.go`).
+
+#### 16.5 Preferences and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it
 (fourteen quantities in the table of §9.3, exercised end to end). The conditions card is the proof that the environment
@@ -3391,7 +3479,7 @@ the file never move.
 | overlay **export** (one PNG per target) | the renderer is specified (§7.3) and the derived numbers are already there; it is M2's remaining half |
 | compose: drag/resize the card, labels | needs the card drawn first; same milestone |
 | the report view | M4 |
-| the load picker and `apps.chambersim` | the pointer is in the model; the browsing UI is not |
+| the load picker and the program links / GRT data sources | implemented; reusable saved load definitions are the next step |
 | units other than m/s on screen | the model is SI; display units are M2 (§9.3) |
 | presets, the 9-scheme switcher | `config.json` exists and carries the units, loads and app paths; the scheme switcher is the one cosmetic piece left |
 | environment **editing of wind direction as a compass point** | the input is degrees; the 16-point word is a display nicety |
@@ -3472,13 +3560,13 @@ the system dialog, and the program is one icon instead of a browser tab.
 
 - the window loads the page from the mux that already exists (`assetserver.Options.Handler`), so every `/api/*` route, the
   canvas and the report are the same code — nothing in `internal/` changed;
-- the menu bar is **Shooterslog Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
+- the menu bar is **ShootersLog Logbook · File · Edit · Window · Help**. On macOS the *first* submenu is the application menu, whatever
   it is called — the first build had **File** first, so its items appeared under *Logbook*. The application menu is now
-  declared first and explicitly: **Shooterslog Logbook** → *Preferences…* (⌘, — the **settings screen** below), *Reload Configuration*
-  (reads `config.json` again and redraws the page's units), *Quit Shooterslog Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
+  declared first and explicitly: **ShootersLog Logbook** → *Preferences…* (⌘, — the **settings screen** below), *Reload Configuration*
+  (reads `config.json` again and redraws the page's units), *Quit ShootersLog Logbook* (⌘Q). **File** → *New Entry* (⌘N), *Open…* (⌘O,
   a **folder** panel: the logbook itself or one entry, below), *Save* (⌘S), *Save As…* (⇧⌘S, a copy of the record where the
-  user chooses). **Help** → *About Shooterslog Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
-- **the preferences screen is in the window**: *Shooterslog Logbook ▸ Preferences…* shows `config.json` in a monospaced editor with the
+  user chooses). **Help** → *About ShootersLog Logbook*, *Open Logbook Folder*. Edit and Window sit between as the platform expects;
+- **the preferences screen is in the window**: *ShootersLog Logbook ▸ Preferences…* shows `config.json` in a monospaced editor with the
   file's path above it. Saving is validated on the Go side (`config.SaveText`: it must be a JSON object of the settings'
   shape) before anything is written, so a broken edit cannot leave settings the program would then use; the error is shown
   in the screen and the file is untouched. A good save reloads and redraws the page (units, load folders, programs);

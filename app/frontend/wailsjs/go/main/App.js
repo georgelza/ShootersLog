@@ -30,6 +30,10 @@ export function PickFolders() {
   return window['go']['main']['App']['PickFolders']();
 }
 
+export function PickPath(arg1, arg2) {
+  return window['go']['main']['App']['PickPath'](arg1, arg2);
+}
+
 export function Print() {
   return window['go']['main']['App']['Print']();
 }

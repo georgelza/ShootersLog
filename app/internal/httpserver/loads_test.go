@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -29,6 +29,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"logbook/internal/config"
@@ -90,7 +92,7 @@ func TestRunCommandReportsFailure(t *testing.T) {
 }
 
 // ChamberSim's propellant library is read straight from data/propellants/*.json, located by walking
-// up from the configured apps.chambersim path (the app does not have to be running).
+// up from the configured ChamberSim home (the app does not have to be running).
 func TestPropellantLibraryFromChamberSimData(t *testing.T) {
 	tmp := t.TempDir()
 	repo := filepath.Join(tmp, "ChamberSim-Reloaded")
@@ -114,7 +116,7 @@ func TestPropellantLibraryFromChamberSimData(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.Default()
-	cfg.Apps.ChamberSim = "open " + appFile
+	cfg.Apps.ChamberSim = config.Program{Home: filepath.Dir(appFile), Binary: filepath.Base(appFile)}
 	srv := &Server{Store: store.New(root), Config: cfg}
 	got := srv.propellantsDir()
 	if got != dataDir {
@@ -161,7 +163,7 @@ func TestProjectileLibraryFromChamberSimData(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.Default()
-	cfg.Apps.ChamberSim = "open " + appFile
+	cfg.Apps.ChamberSim = config.Program{Home: filepath.Dir(appFile), Binary: filepath.Base(appFile)}
 	srv := &Server{Store: store.New(root), Config: cfg}
 	got := srv.projectilesDir()
 	if got != dataDir {
@@ -229,7 +231,7 @@ func TestCaliberLibraryFromChamberSimData(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.Default()
-	cfg.Apps.ChamberSim = "open " + appFile
+	cfg.Apps.ChamberSim = config.Program{Home: filepath.Dir(appFile), Binary: filepath.Base(appFile)}
 	srv := &Server{Store: store.New(root), Config: cfg}
 	got := srv.calibersDir()
 	if got != dataDir {
@@ -259,5 +261,94 @@ func TestCaliberLibraryFromChamberSimData(t *testing.T) {
 	}
 	if served.Source != dataDir || len(served.Calibers) != 1 || served.Calibers[0].CIPName != "6.5 Creedmoor" {
 		t.Errorf("/api/calibers = %+v", served)
+	}
+}
+
+// A program is its home folder plus binary name; a blank binary finds the program's usual name in
+// the folder, and a bare name without a home is left for PATH to resolve.
+func TestResolveProgramBinary(t *testing.T) {
+	tmp := t.TempDir()
+	root := filepath.Join(tmp, "logbook")
+	grtHome := filepath.Join(tmp, "grt_win")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(grtHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(grtHome, "GordonsReloadingTool.exe")
+	if err := os.WriteFile(exe, []byte("exe"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	csHome := filepath.Join(tmp, "chambersim")
+	app := filepath.Join(csHome, "ChamberSimReloaded.app")
+	if err := os.MkdirAll(app, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srv := &Server{Store: store.New(root), Config: config.Default()}
+
+	if got := srv.resolveProgramBinary("grt", config.Program{Home: grtHome, Binary: "GordonsReloadingTool.exe"}); got != exe {
+		t.Errorf("home + binary = %q, want %q", got, exe)
+	}
+	if got := srv.resolveProgramBinary("grt", config.Program{Home: grtHome}); got != exe {
+		t.Errorf("home with blank binary = %q, want %q", got, exe)
+	}
+	if got := srv.resolveProgramBinary("chambersim", config.Program{Home: csHome}); got != app {
+		t.Errorf("ChamberSim .app discovery = %q, want %q", got, app)
+	}
+	if got := srv.resolveProgramBinary("grt", config.Program{Binary: "GordonsReloadingTool"}); got != "GordonsReloadingTool" {
+		t.Errorf("bare binary should stay for PATH lookup, got %q", got)
+	}
+	if got := srv.resolveProgramBinary("grt", config.Program{}); got != "" {
+		t.Errorf("empty program should resolve to nothing, got %q", got)
+	}
+}
+
+// Open in… chooses the program from the load source/extension and launches the configured binary
+// with the load path. An unconfigured program gives a clear error instead of launching nothing.
+func TestOpenInProgramUsesConfiguredProgram(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a POSIX shell script as the fake program")
+	}
+	tmp := t.TempDir()
+	root := filepath.Join(tmp, "logbook")
+	grtHome := filepath.Join(tmp, "grt_win")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(grtHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(grtHome, "GordonsReloadingTool")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Apps.GRT = config.Program{Home: grtHome, Binary: "GordonsReloadingTool"}
+	srv := &Server{Store: store.New(root), Config: cfg}
+
+	note, err := srv.openInProgram("grt", filepath.Join(tmp, "sample.grtload"))
+	if err != nil {
+		t.Fatalf("openInProgram(grt): %v", err)
+	}
+	if !strings.Contains(note, "GRT opened sample.grtload") {
+		t.Errorf("note = %q", note)
+	}
+	if _, err := srv.openInProgram("quickload", ""); err == nil || !strings.Contains(err.Error(), "QuickLoad") {
+		t.Errorf("unconfigured QuickLoad should fail with its name, got %v", err)
+	}
+
+	roles := []struct{ path, source, want string }{
+		{"a.grtload", "", "grt"},
+		{"a.csrload", "", "chambersim"},
+		{"a.qxx", "", "quickload"},
+		{"any.bin", "grt", "grt"},
+		{"a.grtload", "manual", "grt"},
+		{"a.bin", "manual", "chambersim"},
+	}
+	for _, c := range roles {
+		if got := programRoleForLoad(c.path, c.source); got != c.want {
+			t.Errorf("programRoleForLoad(%q, %q) = %q, want %q", c.path, c.source, got, c.want)
+		}
 	}
 }

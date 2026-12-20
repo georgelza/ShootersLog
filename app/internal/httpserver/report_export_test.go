@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -56,7 +56,7 @@ func TestReportRTFAndDOCX(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReportRTF: %v", err)
 	}
-	for _, want := range []string{`{\rtf1`, "Shooterslog - Logbook", "Entry", "Conditions", `\trowd`} {
+	for _, want := range []string{`{\rtf1`, "ShootersLog - Logbook", "Entry", "Conditions", `\trowd`} {
 		if !bytes.Contains(rtf, []byte(want)) {
 			t.Errorf("RTF missing %q", want)
 		}
@@ -88,7 +88,7 @@ func TestReportRTFAndDOCX(t *testing.T) {
 			t.Errorf("DOCX missing %s", name)
 		}
 	}
-	if doc := found["word/document.xml"]; !strings.Contains(doc, "Shooterslog - Logbook") || !strings.Contains(doc, "<w:tbl>") {
+	if doc := found["word/document.xml"]; !strings.Contains(doc, "ShootersLog - Logbook") || !strings.Contains(doc, "<w:tbl>") {
 		t.Error("DOCX document should contain the report heading and tables")
 	}
 }
@@ -143,7 +143,7 @@ func TestRifleReportHTMLExport(t *testing.T) {
 	}
 	dataURI := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngData.Bytes())
 	doc := `<!DOCTYPE html><html><body>` +
-		`<h1>Shooterslog - Logbook</h1><div class="rdoc-sub">Rifle report — Tika</div>` +
+		`<h1>ShootersLog - Logbook</h1><div class="rdoc-sub">Rifle report — Tika</div>` +
 		`<div class="rdoc-summary"><b>Total shots: 12</b> · <b>Entries: 2</b></div>` +
 		`<img class="rdoc-photo" alt="rifle photo" src="` + dataURI + `">` +
 		`<h2>Rifle</h2><table><tr><td class="l">name</td><td class="l">Tika</td></tr></table>` +

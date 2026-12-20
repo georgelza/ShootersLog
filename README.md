@@ -1,4 +1,4 @@
-# Shooterslog, a Logbook on steroids
+# ShootersLog, a Logbook on steroids
 
 A shooter's record: one **entry** per day (date · location · shooter), each holding **targets** (one
 distance each — a paper sheet with a photograph, or a steel/plate target with an optional visualization
@@ -60,7 +60,7 @@ You got 2 options.
 - download the GIT repo and build the application or
 - download a precompiled binary uploaded to Dropbox.
 
-First up is the Git Repo [Shooterslog Git Repo](https://github.com/georgelza/ShotLog_Logbook.git), which is then followed by the Dropbox 
+First up is the Git Repo [ShootersLog Git Repo](https://github.com/georgelza/ShotLog_Logbook.git), which is then followed by the Dropbox 
 
 ### Github Repo.
 
@@ -104,7 +104,7 @@ I've gone ahead and precompiled and uploaded binaries to Dropbox:
 - Linux on AMD64 and 
 - MacOS on ARM
 
-[Shooterslog on Dropbox](https://www.dropbox.com/scl/fo/7rjk6faytqa4j5jzdj0g9/AIvC5gQGMyKloNZ0vA-Vpuw?rlkey=ckyzw6j5ftjnonwgn6710a1et&st=mz22cpt9&dl=0)
+[ShootersLog on Dropbox](https://www.dropbox.com/scl/fo/7rjk6faytqa4j5jzdj0g9/AIvC5gQGMyKloNZ0vA-Vpuw?rlkey=ckyzw6j5ftjnonwgn6710a1et&st=mz22cpt9&dl=0)
 
 ---
 
@@ -237,8 +237,12 @@ targets. Only the file the targets actually read (the session's primary — the 
 highlighted; the CSV and FIT of the same session are dimmed as *another encoding* and clicking them
 changes nothing (no target is pointed at them, no mapping moves). Click the primary file to make it the
 one the selected target reads; if the target already reads another session, the app asks first before
-moving it. `+` imports a file (CSV, XLSX, FIT, Labradar, MagnetoSpeed); `−` removes the file, and with it
-the session unless another file of the same session remains.
+moving it. `+` imports one or more files at once (CSV, XLSX, FIT, Labradar, MagnetoSpeed): the window
+opens the platform's multiple-file panel so you can navigate to a folder and select several files
+(shift/⌘ click); the browser version uses a multiple-selection file input. Each file is imported in
+turn, the encodings of one session fold together, and the status bar/popup reports the count or any
+files that failed. `−` removes a file, and with it the session unless another file of the same session
+remains.
 
 ### Chronograph Mappings
 
@@ -381,15 +385,15 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | Field | Meaning | On disk |
 |:---|:---|:---|
 | gun | the firearm (name) | `target.gun.name` |
-| caliber | cartridge designation, e.g. `6.5CM`. When an application link is configured and ChamberSim's caliber library is loaded, this is a dropdown of its calibers (current off-list values and Custom… stay possible); choosing one fills the target's bullet diameter. Changing to another cartridge when load data exists asks **Keep load / Clear load / Cancel**; without a link it is plain manual text | `target.caliber` |
-| bullet make | projectile manufacturer. When an application link is configured in Preferences (`apps.chambersim`, `apps.grt` or `apps.quickload`) and ChamberSim's `data/projectiles/*.json` library is found, this is a dropdown of its manufacturers; without a link (or library) it is a manual text field. Custom… stays available | `load.bulletMake` |
-| bullet diameter | bullet diameter. When a rifle is selected its `rifle.json` `bulletDiameter_mm` is imported; editing the caliber fills it from ChamberSim's caliber library (e.g. 6.5 Creedmoor → 6.71 mm). It can be zeroed to clear it | `target.bulletDiameter_mm` |
-| bullet model | projectile model. Dropdown of the chosen manufacturer's models from the ChamberSim projectile library under the same conditions, filtered to bullets whose `gdia` matches the target's **bullet diameter** (0.013 mm tolerance for inch conversions/rounding). When the typed diameter is the cartridge's **bore** diameter (e.g. 6.5 mm for 6.5 Creedmoor), ChamberSim's `data/calibers/*.json` resolves it to the **groove** diameter (6.71 mm) so the matching 6.5 mm bullets are listed. With no bullet diameter, selected rifle or recognised caliber, all models for the make are listed so picking one fills the diameter and mass. Every option shows `model · calibre designation · weight` (e.g. `ELD Match Extremely Low Drag Match 26333 · .264 · 147 gr`), and picking one fills mass, length, G1/G7 BC, tail data and the target's bullet diameter. Without a link (or library) it is a manual text field | `load.bulletModel` |
-| bullet mass | projectile weight (gr / g). Dropdown of the library weights for the chosen make/model when a link and library are available (with its unit picker); otherwise the manual number entry. Choosing **— no mass —** or entering 0/blank via Custom… clears it | `load.projectileMass_gr` |
+| caliber | cartridge designation, e.g. `6.5CM`. When the active **caliber library** in Preferences has records (ChamberSim or GRT), this is a dropdown of its calibers (current off-list values and Custom… stay possible); choosing one fills the target's bullet diameter. Changing to another cartridge when load data exists asks **Keep load / Clear load / Cancel**; without a readable library it is plain manual text | `target.caliber` |
+| bullet make | projectile manufacturer. When the active **projectile library** in Preferences has records (ChamberSim `data/projectiles/*.json`, GRT `projectiles/*.projectile.xml` or GRT SQLite), this is a dropdown of its manufacturers; without a readable library it is a manual text field. Custom… stays available | `load.bulletMake` |
+| bullet diameter | bullet diameter. When a rifle is selected its `rifle.json` `bulletDiameter_mm` is imported; editing the caliber fills it from the active caliber library (e.g. 6.5 Creedmoor → 6.71 mm). It can be zeroed to clear it | `target.bulletDiameter_mm` |
+| bullet model | projectile model. Dropdown of the chosen manufacturer's models from the active projectile library under the same conditions, filtered to bullets whose `gdia` matches the target's **bullet diameter** (0.013 mm tolerance for inch conversions/rounding). When the typed diameter is the cartridge's **bore** diameter (e.g. 6.5 mm for 6.5 Creedmoor), the active caliber library (ChamberSim `data/calibers/*.json`, GRT `calibers/*.caliber` or GRT SQLite) resolves it to the **groove** diameter (6.71 mm) so the matching 6.5 mm bullets are listed. With no bullet diameter, selected rifle or recognised caliber, all models for the make are listed so picking one fills the diameter and mass. Every option shows `model · calibre designation · weight` (e.g. `ELD Match Extremely Low Drag Match 26333 · .264 · 147 gr`), and picking one fills mass, length, G1/G7 BC, tail data and the target's bullet diameter. Without a readable library it is a manual text field | `load.bulletModel` |
+| bullet mass | projectile weight (gr / g). Dropdown of the library weights for the chosen make/model when the projectile library has records (with its unit picker); otherwise the manual number entry. Choosing **— no mass —** or entering 0/blank via Custom… clears it | `load.projectileMass_gr` |
 | bullet G1/G7 BC | G1 and G7 ballistic coefficients, two equal boxes either side of a `/` (label `bullet G1/G7 BC`), with a clickable **(i)** hint explaining BC and the G1/G7 models | `load.g1BC` / `load.g7BC` |
 | bullet length | projectile overall length (a length with its unit picker) | `load.bulletLength_mm` |
 | bullet lot | projectile lot number, listed right above powder make | `load.bulletLot` |
-| powder make / model | propellant make and model. When an application link is configured (`apps.chambersim`, `apps.grt` or `apps.quickload`) and ChamberSim's `data/propellants/*.json` library can be found from `apps.chambersim` (or `../data/propellants` beside the logbook), these are dropdowns of its makes and models; picking one snapshots the powder record (`pcd` bulk density, `pc`, `Qex`, burn parameters, source) into `load.powder`. Without a configured link they are plain manual text fields. Custom… and an older `propellant` string still work | `load.powderMake` / `powderModel` / `powder` |
+| powder make / model | propellant make and model. When the active propellant library has records (ChamberSim's `data/propellants/*.json` or GRT's SQLite database), these are dropdowns of its makes and models; picking one snapshots the powder record (`pcd` bulk density, `pc`, `Qex`, burn parameters, source) into `load.powder`. Without a readable library they are plain manual text fields. Custom… and an older `propellant` string still work | `load.powderMake` / `powderModel` / `powder` |
 | powder charge | charge weight (gr / g) | `load.charge_gr` |
 | powder lot | propellant lot or serial, listed above COAL | `load.powderLot` |
 | COAL | cartridge overall length, with a clickable **(i)** hint on COAL, feeding, pressure and load data | `load.coal_mm` |
@@ -405,12 +409,12 @@ optional; the fields with a unit picker are stored in the entry's units on disk 
 | primer lot | primer lot | `load.primerLot` |
 | load source | `chambersim`, `grt`, `quickload`, `manual`, `other` | `load.source` |
 | powder fill | estimate of how full the brass case is, directly above **load source** and the **Load…** button. `powder volume (mL) = charge_gr × 64.79891 / pcd_kg_m3`; `available volume = brass case volume − bullet volume seated inside the case`; `fill % = powder volume / available volume × 100`. Seating depth is `case length + bullet length − COAL` (fallback: the load file's `gdepth`); the bullet tail/boat-tail (or hollow base), cylindrical shank and — when the ogive/CBTO reading allows locating where the ogive starts — any ogive inside the case are subtracted. Over 100% appends **(C)** in red; the unit dropdown switches the free/over amount between **ml** and **gr** (grains of water), and hover the value for the inputs. ChamberSim reports the same ratio as its **Load ratio** in the result panel and ladder table (`charge / (bulk density × case volume left by the bullet)`). The percentage (rounded to two decimals) is stored as `load.powderFill_percent` in `logbook.json` and refreshed whenever the load/geometry changes; it is omitted when not computable | stored `load.powderFill_percent` (derived)
-| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim** hands that file to ChamberSim (which opens it and comes to the front) | `load.path` |
+| file | **Load…** picks a `.csrload` / `.grtload` with the platform's panel and reads its title, bullet, powder, powder charge, COAL and mass; **Open in ChamberSim / GRT / QuickLoad** hands that file to the matching program set in Preferences (which opens it and comes to the front) | `load.path` |
 
 A load file is a **pointer — to a local copy**: choosing a load copies the file into the entry itself,
 under `data/<entry>/loads/<target>/<target or plate>/<file>` (ChamberSim, GRT or another configured type),
 and the record keeps that relative path plus the numbers read from it. The source can change later;
-the local copy stays the version that was used. **Load…** / **Open in ChamberSim** resolve that path
+the local copy stays the version that was used. **Load…** / **Open in …** resolve that path
 inside the entry. From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
 diameter — the ballistic coefficients (`g1bc`, `g7bc`), bullet length (`glen`), case volume (`casevol`),
 and also keeps a few details the card does not show: case length (`caselen`), seating depth (`gdepth`),
@@ -428,31 +432,53 @@ is copied into the entry and a warning offers **Keep rifle** (cancel the import)
 &lt;matching rifle&gt;** (when a rifle profile with the file's cartridge exists, preferring the file's
 `GunName`), or **Unlink rifle & import**.
 
-The **ChamberSim propellant library** is read straight from `data/propellants/*.json` — the ChamberSim
-application does not need to be running. `apps.chambersim` is used only as a locator: Shooterslog walks up
-its path for a folder holding `data/propellants/*.json` (and also checks `../data/propellants` beside the
-logbook). The `/api/propellants` endpoint returns the records; picking a powder from the dropdown imports
-its record with `source: "ChamberSim library"` into `load.powder`. Because the snapshot is stored on the
-load, later edits to ChamberSim's library do not change an old entry.
+**Load data libraries come from one active source per category.** Preferences ▸ Programs holds the
+program base folders and binaries (with Browse… buttons) and the **Load data sources**: the active
+source for **Projectiles**, **Calibers** and **Propellants** (`Auto`, `ChamberSim`, `GRT` or
+`Manual only`), plus optional explicit paths for ChamberSim's data folder, GRT's projectiles XML/JSON
+folder and GRT's plain SQLite database. The program/binary may be a `.app`, executable or shell
+script and may live outside the Home folder: a full binary path stays the launch pointer while Home
+is the base folder searched for data. Blank paths are found by **crawling the Home folder** (and
+nearby ancestors) for `projectiles`, `calibers` and `propellants` folders in either **JSON or XML**,
+and for GRT SQLite databases anywhere under the base — so ChamberSim's fixed layout and GRT's
+varying layouts both work. Only the active source is read, so the same bullet is not listed twice;
+without a readable library the Load card's powder/bullet/caliber fields render as plain manual entry
+boxes.
 
-The **ChamberSim projectile library** (`data/projectiles/*.json`) is read the same way through
-`/api/projectiles`, and the **caliber library** (`data/calibers/*.json`) through `/api/calibers`:
-bullet manufacturers, model names, weights, diameter, length, G1/G7 BCs, tail data and material
-(plus the 495 C.I.P./SAAMI/wildcat cartridge records with their `c_F` bore and `c_Z` groove
-diameters, and `G1` bullet diameter for records without `c_Z`). The Load card's **bullet make**,
-**bullet model** and **bullet mass** become dropdowns only when an application link is configured in
-Preferences and the library is found; picking a record imports its values into the load
-(make/model, mass, bullet length, G1/G7 BC, tail fields) and sets the target's **bullet diameter**.
-The model list is filtered by that bullet diameter; if the typed value is the cartridge's bore
-diameter (6.5 mm for 6.5 Creedmoor), the caliber record's groove diameter (6.71 mm) is also matched
-so the 6.5 mm bullets are listed. Common abbreviations such as `6.5 CM` map to `6.5 Creedmoor`;
-`6 mm Creedmoor` uses its `G1` bullet diameter (6.17 mm). Calibers absent from ChamberSim's
-catalogue (e.g. 6.5 PPC, 7mm PPC) and records without a diameter source fall back to the rifle's
-`bulletDiameter_mm` when selected or to the user choosing a make/diameter or make/model. Without an
-app link (or without the library) those fields are plain manual entries. There is no comparable
-library for **brass** or **primers** — ChamberSim's `data/physical/primers.json` only holds
-start-pressure constants for the nine primer types, not a make/model catalogue — so those fields
-stay manual.
+**ChamberSim.** Its **propellant library** is read straight from `data/propellants/*.json`, the
+**projectile library** from `data/projectiles/*.json` through `/api/projectiles`, and the **caliber
+library** from `data/calibers/*.json` through `/api/calibers` — the ChamberSim application does not
+need to be running. With no explicit data folder, ShootersLog walks up from the ChamberSim home folder
+for those folders (and also checks `../data/...` beside the logbook). The JSON records carry bullet
+manufacturers, model names, weights, diameter, length, G1/G7 BCs, tail data and material, plus the
+C.I.P./SAAMI/wildcat cartridge records with their `c_F` bore and `c_Z` groove diameters, and `G1`
+bullet diameter for records without `c_Z`. Picking a powder snapshots its record with
+`source: "ChamberSim library"` into `load.powder`; picking a bullet imports make/model, mass, length,
+G1/G7 BC and tail fields and sets the target's **bullet diameter**.
+
+**GRT.** GRT's projectiles, calibers and propellants are read without starting GRT. The resolution
+order is: an explicit **GRT plain SQLite database** path when configured; otherwise, when GRT is
+running, `GordonsReloadingTool.db` (or the version's GRT database) found anywhere under the GRT base;
+otherwise the decrypted **`GordonsReloadingTool.plain.db`** copy (made by GRT's `grt_decrypt_db.sh`);
+and finally the XML/JSON exports in a `projectiles`/`bullets` or `calibers`/`calibres` folder found
+under the base (and a `propellants`/`powders` folder for propellants if no database is readable).
+Encrypted SQLCipher databases (the stock `GordonsReloadingTool.db`) are detected by their file
+header and skipped safely rather than causing an error. XML values are URL-decoded; exports that
+contain the same record more than once are deduplicated by the **full record contents**
+(manufacturer, model, diameter, length, mass, BCs, tail geometry and pressure), so two records with
+the same name but different associated data are both kept. Projectile and powder records carry
+`source: "GRT projectiles"` / `"GRT database"` in the snapshot.
+
+The **bullet make**, **bullet model**, **bullet mass**, **caliber** and **powder make/model**
+dropdowns appear only when their active library actually has records; the model list is filtered by
+the target's bullet diameter as above, and when the typed value is a cartridge's bore diameter (6.5 mm
+for 6.5 Creedmoor) the caliber record's groove diameter (6.71 mm) is also matched. Common abbreviations
+such as `6.5 CM` map to `6.5 Creedmoor`; `6 mm Creedmoor` uses its `G1` bullet diameter (6.17 mm).
+Calibers absent from the catalogue and records without a diameter source fall back to the rifle's
+`bulletDiameter_mm` when selected or to the user choosing make+diameter or make+model. There is no
+comparable library for **brass** or **primers** — ChamberSim's `data/physical/primers.json` only holds
+start-pressure constants for the nine primer types, GRT's database has no brass/primer tables — so
+those fields stay manual.
 
 **Each target may show its load in units of its own.** The unit picker beside a load value normally
 follows the settings (`Preferences ▸ Units`); changing it here is saved **for that target only**, in the
@@ -487,7 +513,7 @@ its profile on the right in three tabs:
 
 | Tab | Fields |
 |:---|:---|
-| **Rifle** | primary photo preview (managed in Photos), name, make, model, caliber (dropdown of ChamberSim's caliber library when an app link and the library are available; choosing one also fills bullet diameter when known, otherwise free text/Custom…), bullet diameter, zero range (number + `m`/`yd` picker), chassis make/model |
+| **Rifle** | primary photo preview (managed in Photos), name, make, model, caliber (dropdown of the active caliber library when it has records; choosing one also fills bullet diameter when known, otherwise free text/Custom…), bullet diameter, zero range (number + `m`/`yd` picker), chassis make/model |
 | **Barrel & Action** | action make/model, picatinny rail make, picatinny angle (number + fixed `MOA`), barrel make, barrel length, barrel grooves, barrel twist direction, barrel twist rate, barrel contour |
 | **Trigger, Sights & Muzzle** | trigger make/model/weight, scope make/model/reticle, scope tube diam, scope sight height (clickable **(i)** hint), scope units (`moa`/`mrad`, clickable **(i)** hint), scope mount make/model/height, scope mount tube diam, scope mount cant (number + fixed `MOA`, clickable **(i)** hint), suppressor make/model, brake make/model |
 | **Photos** | all rifle photos as a gallery: **Add photo…** selects **multiple** photos at once (first becomes primary if there is none yet), a star overlaid on each thumbnail (**★** primary, **☆** make this the primary — swaps it into the primary slot and moves the old primary into the extras), and a small **−** overlaid on each thumbnail removes it (removing the primary promotes the next one) |
@@ -687,12 +713,12 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 
 | Menu | Items |
 |:---|:---|
-| **Shooterslog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit Shooterslog Logbook* (⌘Q) |
+| **ShootersLog Logbook** | *Preferences…* (⌘,) — the settings screen · *Reload Configuration* — re-reads `config.json` · *Quit ShootersLog Logbook* (⌘Q) |
 | **File** | *New Entry* (⌘N) · *Open…* (⌘O) — a **logbook folder** or one entry's folder · *Rifles…* — the rifle library dialog · *Save* (⌘S) · *Save As…* (⇧⌘S) — a copy of the record where you choose · *Print…* (⌘P) — the entry report while the Report tab is showing, or the selected rifle's report while the Rifles dialog is open |
 | **Edit** | the platform's usual items |
 | **Tools** | *Import Entries…* — copy one or more complete entry data packs into this logbook · *Import Rifle…* — copy a rifle data pack into `rifles/` · *Export ▸ Entry…* — export the open entry's report (PDF, RTF or Word `.docx`) · *Export ▸ Rifle…* — choose a rifle from the library list, then the report format, and export that rifle's report · *Export ▸ Overlay* — write the selected target's overlay PNG to `output_artefacts/` |
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
-| **Help** | *About Shooterslog Logbook* · *Open Logbook Folder* |
+| **Help** | *About ShootersLog Logbook* · *Open Logbook Folder* |
 
 *Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
 that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is
@@ -730,7 +756,7 @@ from anywhere in the entry view, and **Tools ▸ Export ▸ Rifle…** does it f
 list. **File ▸ Print…** (⌘P) opens the platform's print dialog (with *Save as PDF* as usual). In a
 browser, use the browser's own *File ▸ Print*.
 
-The heading is **Shooterslog - Logbook** with the program's icon at the right of the heading line (no date
+The heading is **ShootersLog - Logbook** with the program's icon at the right of the heading line (no date
 — the day is in the table below). The report is rendered into the tab itself rather than into a frame,
 so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
 The paper — size and orientation — is the one chosen in **Preferences ▸ Report** (default A4 portrait); the
@@ -760,7 +786,7 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ---
 
-## Preferences (Shooterslog Logbook ▸ Preferences…)
+## Preferences (ShootersLog Logbook ▸ Preferences…)
 
 **Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`) and **Time format** (`24h` or
 `12h`). Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date
@@ -771,7 +797,7 @@ the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`,
 file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs,
 Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
 one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top
-right. *Help ▸ About Shooterslog* shows the version, what the application is for, the author’s contact and
+right. *Help ▸ About ShootersLog* shows the version, what the application is for, the author’s contact and
 the Git repository as a clickable link.
 
 | Tab | Fields |
@@ -779,7 +805,7 @@ the Git repository as a clickable link.
 | **Logbook** | *Root* — the folder the entries live in · *Shooter* — the name new entries start with · *Theme* — dark or light |
 | **Units** | the chosen unit of every quantity (see below) |
 | **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work) · *Extensions* · *Depth* |
-| **Programs** | the commands used by *Open in ChamberSim*, the original GRT, QuickLoad |
+| **Programs** | each program is **Home folder** + **Program / binary** (ChamberSim, GRT, QuickLoad), each with **Browse…**: a folder panel for Home and a file panel for the program (a macOS `.app` bundle, executable or shell script; the program may live outside Home, in which case its full path is kept as the binary pointer and Home remains the data base). Under **Load data sources**: active source for *Projectiles*, *Calibers* and *Propellants* (`Auto` — ChamberSim then GRT, `ChamberSim`, `GRT`, `Manual only`), plus optional explicit paths (with Browse…) for *ChamberSim data folder* (folder), *GRT projectiles folder* (folder) and *GRT plain SQLite database* (file). Blank paths are found by crawling each program's Home folder (and nearby ancestors) for `projectiles`/`calibers`/`propellants` folders holding **JSON or XML**, and GRT SQLite `.db` files anywhere under the base. The active source only is read; no library means manual fields |
 | **Behaviour** | *Reference length* — the default for the scale, a value **and its unit** (`mm` or `in`; stored in mm, shown as chosen) · *Wheel zoom step* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim |
 | **Report** | *Page size* — A4, A3, A5, Letter, Legal or Tabloid · *Orientation* — portrait or landscape: the paper the report prints on (stored as `report.pageSize`, `report.orientation`; default A4 portrait) |
 
@@ -791,7 +817,7 @@ target's load can deviate per value again (stored on the target).
 In the Preferences dialog the fields take half of each row, so a full unit name or program path is
 readable rather than clipped.
 
-**Dialogs can be moved.** Drag the **Settings** window (Preferences) by its heading or tab bar, and drag
+**Dialogs can be moved.** Drag the **Preferences** window by its heading or tab bar, and drag
 the **photo viewer** by the picture itself to anywhere on screen; fields, tabs and buttons still work as
 usual. A dialog opens centred again the next time it is shown. Values are stored in the entry's units in the file and in SI in memory, so switching
 units never changes a number's meaning.

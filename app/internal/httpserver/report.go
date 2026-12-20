@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -103,7 +103,7 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 	}
 
 	var b strings.Builder
-	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Shooterslog - Logbook — ` +
+	b.WriteString(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>ShootersLog - Logbook — ` +
 		html.EscapeString(s.dateText(e.Date)+" "+e.Location.Name) + `</title><style>
 .doc{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f26;background:#fff;padding:24px;font-size:13px}
 .doc h1{font-size:20px;margin:0 0 2px} .doc h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #bbb;padding-bottom:3px}
@@ -133,9 +133,9 @@ func (s *Server) ReportHTML(dir string) (string, error) {
   .doc.landscape .target-block img{max-height:10cm;margin:0;justify-self:center}
 }
 </style></head><body style="margin:0;background:#fff"><div class="doc` + landscapeClass(orientation) + `">`)
-	b.WriteString(`<div class="report-head"><h1>Shooterslog - Logbook</h1>`)
+	b.WriteString(`<div class="report-head"><h1>ShootersLog - Logbook</h1>`)
 	if src := logoDataURI(); src != "" {
-		fmt.Fprintf(&b, `<img class="logo" src="%s" alt="Shooterslog Logbook">`, src)
+		fmt.Fprintf(&b, `<img class="logo" src="%s" alt="ShootersLog Logbook">`, src)
 	}
 	b.WriteString(`</div>`)
 

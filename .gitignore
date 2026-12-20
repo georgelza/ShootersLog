@@ -13,7 +13,9 @@ venv/
 .DS_Store
 
 # ---- the logbook's own layout (data/ and rifles/ are personal so excluded) ----
-/app/build/
-/deploy/
-/data/
-/rifles/
+app/build/
+data/
+deploy/
+log/
+rifles/
+Screenshot*

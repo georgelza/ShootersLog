@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -13,6 +13,7 @@
 //   What the Open panel can be pointed at: an entry, a logbook, or neither.
 //
 //   Functions/Types:
+//       func TestDialogStart()
 //       func TestClassifyFolder()
 //
 //   License:
@@ -27,6 +28,37 @@ import (
 	"path/filepath"
 	"testing"
 )
+
+// dialogStart resolves a Preferences path to an existing folder for the Browse… panels: a folder
+// stays as it is, a file (an app/script/database) opens its containing folder, and relative or ~
+// paths are resolved against the logbook root/home. A path that is not there yet falls back to root.
+func TestDialogStart(t *testing.T) {
+	root := t.TempDir()
+	a := &App{root: root}
+	sub := filepath.Join(root, "apps", "tool")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(sub, "GordonsReloadingTool")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.dialogStart(sub); got != sub {
+		t.Errorf("folder start = %q, want %q", got, sub)
+	}
+	if got := a.dialogStart(exe); got != sub {
+		t.Errorf("file start = %q, want its folder %q", got, sub)
+	}
+	if got := a.dialogStart("apps/tool"); got != sub {
+		t.Errorf("relative start = %q, want %q", got, sub)
+	}
+	if got := a.dialogStart("does/not/exist"); got != root {
+		t.Errorf("missing start = %q, want root %q", got, root)
+	}
+	if got := a.dialogStart(""); got != root {
+		t.Errorf("empty start = %q, want root %q", got, root)
+	}
+}
 
 // The Open panel asks for a folder. Which folder the user points at decides what happens: an entry
 // (logbook.json in it) is opened, a logbook (a folder whose data folder holds entries) is adopted,

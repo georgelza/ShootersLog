@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -26,6 +26,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -139,5 +140,92 @@ func TestWheelZoomDefaultsOffAndPersists(t *testing.T) {
 	}
 	if !loaded.WheelZoom {
 		t.Error("wheelZoom true should persist")
+	}
+}
+
+// An older config.json holds apps as command strings, and a folder value is a valid GRT home.
+// Load migrates them into home + binary; Save writes the two-field form.
+func TestLegacyProgramStringsMigrateToHomeAndBinary(t *testing.T) {
+	root := t.TempDir()
+	appDir := filepath.Join(root, "ChamberSim-Reloaded", "build", "debug")
+	appFile := filepath.Join(appDir, "ChamberSimReloaded.app")
+	if err := os.MkdirAll(appFile, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	grtDir := filepath.Join(root, "grt_win")
+	if err := os.MkdirAll(grtDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	text := `{
+  "apps": {
+    "chambersim": "open ChamberSim-Reloaded/build/debug/ChamberSimReloaded.app",
+    "grt": "grt_win",
+    "quickload": "QuickLoad.exe"
+  }
+}`
+	if err := SaveText(root, []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Apps.ChamberSim.Home != filepath.Join("ChamberSim-Reloaded", "build", "debug") ||
+		cfg.Apps.ChamberSim.Binary != "ChamberSimReloaded.app" {
+		t.Errorf("chambersim migration = %+v", cfg.Apps.ChamberSim)
+	}
+	if cfg.Apps.GRT.Home != "grt_win" || cfg.Apps.GRT.Binary != "" {
+		t.Errorf("grt folder migration = %+v", cfg.Apps.GRT)
+	}
+	if cfg.Apps.QuickLoad.Home != "" || cfg.Apps.QuickLoad.Binary != "QuickLoad.exe" {
+		t.Errorf("quickload migration = %+v", cfg.Apps.QuickLoad)
+	}
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(Path(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"home": "grt_win"`) ||
+		!strings.Contains(string(raw), `"binary": "ChamberSimReloaded.app"`) {
+		t.Errorf("saved config should hold the two-field programs:\n%s", raw)
+	}
+}
+
+// Source choices are normalised on load, and the two-field program objects read back intact.
+func TestProgramObjectsAndDataSourceChoices(t *testing.T) {
+	root := t.TempDir()
+	text := `{
+  "apps": {
+    "grt": { "home": "../grt_win", "binary": "GordonsReloadingTool.exe" }
+  },
+  "dataSources": {
+    "projectiles": "grt",
+    "calibers": "bogus",
+    "propellants": "",
+    "grtSQLite": " ../grt_win/GordonsReloadingTool.plain.db ",
+    "grtProjectiles": "",
+    "chambersim": ""
+  }
+}`
+	if err := SaveText(root, []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Apps.GRT.Home != "../grt_win" || cfg.Apps.GRT.Binary != "GordonsReloadingTool.exe" {
+		t.Errorf("program object = %+v", cfg.Apps.GRT)
+	}
+	if cfg.DataSources.Projectiles != "grt" {
+		t.Errorf("projectiles source = %q", cfg.DataSources.Projectiles)
+	}
+	if cfg.DataSources.Calibers != "auto" || cfg.DataSources.Propellants != "auto" {
+		t.Errorf("invalid/empty sources should be auto: %+v", cfg.DataSources)
+	}
+	if cfg.DataSources.GRTSQLite != "../grt_win/GordonsReloadingTool.plain.db" {
+		t.Errorf("grt SQLite path was not trimmed: %q", cfg.DataSources.GRTSQLite)
 	}
 }

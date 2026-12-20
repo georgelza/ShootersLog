@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
-//   Project               :   Shooterslog Logbook
+//   Project               :   ShootersLog Logbook
 //   Description           :   Logbook for recording shooting activities (Shot placement, speed and more)
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
@@ -23,7 +23,7 @@
 //
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Command devserver is the development-only browser server for the Shooterslog page. Production
+// Command devserver is the development-only browser server for the ShootersLog page. Production
 // binaries (the Wails app and cmd/shooterslog) do not contain a browser opener or an HTTP listener.
 package main
 
@@ -77,7 +77,7 @@ func serve(args []string) {
 	}
 	url := "http://" + ln.Addr().String() + "/"
 	srv := &httpserver.Server{Store: s, Config: cfg}
-	fmt.Println("Shooterslog Logbook — development server —", url, "— root", *root)
+	fmt.Println("ShootersLog Logbook — development server —", url, "— root", *root)
 	if *open {
 		go openBrowser(url)
 	}

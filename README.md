@@ -844,20 +844,20 @@ units never changes a number's meaning.
 ### Interaction log
 
 Each time the program opens it creates a new `<logbook root>/logs/logbook_<datetime>.log` file (the
-`logs/` folder is ignored by git). Every interaction is timestamped and tagged with its level:
+`logs/` folder is ignored by git). Every interaction is timestamped and tagged with its level.
 
-| Level | What is written |
-|:---|:---|
-| **error** | failed operations and failed HTTP responses (4xx/5xx), client API errors |
-| **info** | lifecycle lines (start/close, root/log switches, settings saved, log level changes), user actions/status messages, entry open/create/rename/delete, chrono/photo/load imports, report/export/open-in-program, non-autosave mutations |
-| **debug** | plus HTTP request details, autosaves, library/config reads and menu actions |
-| **trace** | plus request URIs, UI button clicks and field changes |
+**Levels: error, info, debug, trace (severity order).**
 
-The active minimum level is **Settings ▸ Behaviour ▸ Log level** (`config.json` `logLevel`, default
-`info`). Changing it while the program runs applies immediately on *Save*, writes the change line
-with the new level, and then continues logging at the new level. The current log file path is shown
-in the Settings hint and returned by `/api/config`. The page also posts UI events to `/api/log`
-(level-filtered by the server).
+- **error** — failed operations/HTTP 4xx–5xx and client API errors.
+- **info** — lifecycle events, settings saves, log-level changes, user status messages, entry open/create/rename/delete, chrono/photo/load imports, report/export, open-in-program, non-autosave mutations.
+- **debug** — HTTP request details, autosaves (`PUT /api/entry/…`), config/library reads, menu actions.
+- **trace** — request URIs/content lengths, UI button clicks and field changes.
+
+**Settings ▸ Behaviour ▸ Log level** lets the user select one of the four levels (`config.json`
+`logLevel`, default `info`); the current log file path is shown beneath it. Changing the level while
+the program runs applies immediately on *Save*, writes the change line with the new level, and then
+continues logging at the new level. The current log file path is also returned by `/api/config`. The
+page posts UI events to `/api/log` (level-filtered by the server).
 
 ---
 

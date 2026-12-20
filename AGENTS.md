@@ -133,6 +133,13 @@ make deploy           # build all three platforms and package into deploy/
   `apps.<program>.binary` may be a full path outside Home (scripts/`.app` allowed). No readable
   library means the page shows manual fields. Selected records are snapshotted into
   `load.powder`/bullet fields, so old entries stay stable when the library changes.
+- **Interaction log.** `logs/logbook_<datetime>.log` per program open (ignored). Levels in severity
+  order: `error` (failed operations/HTTP 4xx–5xx, client API errors), `info` (lifecycle, settings
+  saves, level changes, user status messages, entry open/create/rename/delete, imports,
+  report/export/open-in-program, non-autosave mutations), `debug` (HTTP request details, autosaves,
+  config/library reads, menu actions), `trace` (request URIs/content lengths, UI clicks and field
+  changes). **Settings ▸ Behaviour ▸ Log level** selects the level; the current log file path is
+  shown beneath it. Changing it applies immediately and logs the new level.
 - **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
   `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
   (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

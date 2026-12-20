@@ -3464,18 +3464,26 @@ fields and unit overrides.
   standard, so the menu declares **Settings…** directly and no override is installed.
 - **Interaction log.** `internal/logging` creates a fresh `logs/logbook_<datetime>.log` under the
   logbook root on every program start (and when another logbook root is opened) and writes
-  timestamped lines at four levels: `error`, `info`, `debug`, `trace`. `config.json` gained
-  `logLevel` (default `info`); Settings ▸ Behaviour exposes it, and saving a new level via
-  `/api/config` calls `logging.SetLevel` immediately, logs `log level changed: old -> new` (written
-  even when the new level is `error`) and continues at the new level. Server requests are logged by
-  `withLogging` (mutations at info, reads/debug, failures at error; trace adds request URIs), key
-  handlers log entry create/open/rename/delete, imports, exports and open-in-program at info, and
-  the page posts user status messages (`setHint`, info), API failures (error), menu actions (debug)
-  and clicks/field changes (trace) to `POST /api/log`, which respects the active level. The current
-  log path is shown in the Settings hint and returned with `/api/config`; `logs/` is ignored by git.
-  Tests cover level filtering/new-file/level-change (`internal/logging/logging_test.go`),
-  `/api/log` and runtime level change (`internal/httpserver/logging_test.go`) and config
-  normalization (`config_test.go`).
+  timestamped lines. **Levels: error, info, debug, trace (severity order).**
+  - **error** — failed operations/HTTP 4xx–5xx and client API errors.
+  - **info** — lifecycle events, settings saves, log-level changes, user status messages, entry
+    open/create/rename/delete, chrono/photo/load imports, report/export, open-in-program,
+    non-autosave mutations.
+  - **debug** — HTTP request details, autosaves (`PUT /api/entry/…`), config/library reads, menu
+    actions.
+  - **trace** — request URIs/content lengths, UI button clicks and field changes.
+  **Settings ▸ Behaviour ▸ Log level** lets the user select one of the four levels; the current log
+  file path is shown beneath it. `config.json` carries `logLevel` (default `info`); saving a new
+  level via `/api/config` calls `logging.SetLevel` immediately, logs `log level changed: old -> new`
+  (written even when the new level is `error`) and continues at the new level. Server requests are
+  logged by `withLogging` (mutations at info, reads/debug, failures at error; trace adds request
+  URIs), key handlers log entry create/open/rename/delete, imports, exports and open-in-program at
+  info, and the page posts user status messages (`setHint`, info), API failures (error), menu
+  actions (debug) and clicks/field changes (trace) to `POST /api/log`, which respects the active
+  level. The current log path is shown in Settings and returned with `/api/config`; `logs/` is
+  ignored by git. Tests cover level filtering/new-file/level-change
+  (`internal/logging/logging_test.go`), `/api/log` and runtime level change
+  (`internal/httpserver/logging_test.go`) and config normalization (`config_test.go`).
 - Tests cover legacy config migration and program objects (`config_test.go`), program resolution
   and launch selection (`loads_test.go`), GRT XML/SQLite parsing/dedup/encrypted-header skip, active
   source selection and manual fallback (`sources_test.go`).

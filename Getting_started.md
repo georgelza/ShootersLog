@@ -17,3 +17,5 @@ A quick path from an empty logbook to your first results.
 6. **Match chronograph shots to targets and hits.**
    - **Paper:** the selected Target Page reads a range of shots (set the first shot in **Chronograph Mappings**); drag a shot row onto a hole in the shot table to link it explicitly, or click a linked shot cell to unlink it. Hover a shot, time or velocity cell to see which chronograph record it reads.
    - **Steel:** click a **Chronograph File**, then tick shots for the selected Plate in **Chronograph Mappings** — or drag a shot onto the plate's shot table. Each row has a **HIT / MISS** toggle. With no chronograph record, use the **+** on the **Steel** card or above the shot table to add a shot row and mark it HIT or MISS; a chronograph record can be linked later by dragging a row onto that shot row.
+
+**This file can be viewed later by navigating to Help/Getting Started**

@@ -12,7 +12,7 @@ This file describes **what the program asks for and what it keeps**: every panel
 required, and where it lands on disk. It is deliberately plain so it can be rewritten in friendlier
 words.
 
-- For a Quick Start, see [Getting_strted.md](Getting_strted.md)
+- For a Quick Start, see [Getting_started.md](Getting_started.md)
 - Design and the decisions behind it: [logbook.md](logbook.md)
 
 The logbook folder is two things side by side, so the root stays small and readable:

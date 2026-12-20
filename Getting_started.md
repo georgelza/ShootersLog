@@ -10,7 +10,10 @@ A quick path from an empty logbook to your first results.
 
 4. **Import chronograph files (optional).** Click **+** beside **Chronograph Files** to add CSV, XLSX or FIT files from Garmin, LabRadar or MagnetoSpeed. Their shots appear under **Chronograph Mappings**. ShootersLog also works without a chronograph: paper holes are marked on the page, and steel plates can record shots with the **+** on the **Steel** card or above the shot table.
 
-5. **Set the load for each Target Page or Plate.** Select the Target Page or Plate and fill its **Load** card (by selecting the rifle defining the bullet, powder, charge, case and COAL), or you import a load file with **Tools ▸ Import ▸ Load…** (`.csrload`, `.grtload`, QuickLOAD `.dat` or `.slload`), or pick from your configured libraries.
+5. **Set the load for each Target Page or Plate.** Select the Target Page or Plate and fill its **Load** card (start by selecting the rifle, previously created at §1, defining the bullet, powder, charge, case and COAL), or you import a load file with **Tools ▸ Import ▸ Load…** (`.csrload`, `.grtload`, QuickLOAD `.dat` or `.slload`), or pick from your configured libraries.
+
+   - If you configured your Preferences, i.e. specified a local install of ChamberSim, GRT, Quickload, then ShootersLog will allow you to select Calibers, Bullets and Powders from dropdowns, otherwise the system runs via manual entry.
+   - You can also specify your default unit's to be used per field via Preferences.
 
 6. **Match chronograph shots to targets and hits.**
    - **Paper:** the selected Target Page reads a range of shots (set the first shot in **Chronograph Mappings**); drag a shot row onto a hole in the shot table to link it explicitly, or click a linked shot cell to unlink it. Hover a shot, time or velocity cell to see which chronograph record it reads.

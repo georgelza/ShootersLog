@@ -653,7 +653,7 @@ func pickFilter(kind string) wailsruntime.FileFilter {
 	case "chrono":
 		filter = wailsruntime.FileFilter{DisplayName: "Chronograph files", Pattern: "*.csv;*.xlsx;*.fit"}
 	case "load":
-		filter = wailsruntime.FileFilter{DisplayName: "Loads", Pattern: "*.csrload;*.grtload;*.slload"}
+		filter = wailsruntime.FileFilter{DisplayName: "Loads", Pattern: "*.csrload;*.grtload;*.dat;*.slload"}
 	}
 	return filter
 }

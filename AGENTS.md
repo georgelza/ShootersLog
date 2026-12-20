@@ -84,7 +84,7 @@ make deploy           # build all three platforms and package into deploy/
 │   ├── internal/model/       on-disk document contract: Entry, ShotPlace, Target, LoadRef, Rifle, …
 │   ├── internal/store/       entries, index, atomic save, unit codec, rifle library, photo/load copies
 │   ├── internal/chrono/      Garmin CSV/XLSX/FIT, MagnetoSpeed, Labradar parsers
-│   ├── internal/loadfile/    ChamberSim .csrload / GRT .grtload reader (incl. propellant snapshot)
+│   ├── internal/loadfile/    ChamberSim .csrload / GRT .grtload / QuickLOAD .dat / .slload reader (incl. propellant snapshot)
 │   ├── internal/groupmath/   group stats, velocity summaries, ATZ
 │   ├── internal/render/      overlay PNG renderer: marks, numbers, Group/Chronograph cards
 │   ├── internal/httpserver/  JSON API, report HTML, export, place rotation, trajectory, propellant library
@@ -141,19 +141,28 @@ make deploy           # build all three platforms and package into deploy/
   config/library reads, menu actions), `trace` (request URIs/content lengths, UI clicks and field
   changes). **Settings ▸ Behaviour ▸ Log level** selects the level; the current log file path is
   shown beneath it. Changing it applies immediately and logs the new level.
-- **Reusable loads.** `Tools ▸ Export ▸ Load…` writes `.slload` JSON (`shooterslog.slload`, version
-  1) into `<root>/loads/` or a chosen place; it carries the complete `LoadRef`, cartridge fields and
-  an optional shooting-relevant rifle snapshot. `Tools ▸ Import ▸ Load…` accepts `.slload` alongside
-  `.csrload`/`.grtload`; `.slload` is always accepted by the picker. The Load card has no file
-  buttons: only `.csrload`/`.grtload`/`.slload` show as a link while unchanged; it reveals the
-  stored file in Finder (`open -R`) / File Explorer (`/select,`) / `xdg-open` folder on Linux
-  (in-page browser fallback only in devserver). Editing clears the path and shows plain `manual`
-  with no link. `Tools ▸ Open ▸ ChamberSim/GRT/QuickLoad` are greyed until Home and Binary are
-  configured and open a referenced `.csrload`/`.grtload` automatically. Export titles are
-  regenerated (never stale), the default name is `<caliber>_<bullet weight>.slload`. Manual /
-  ShootersLog-created loads keep barrel length/twist only in the `.slload` `rifle` snapshot
-  (`barrelLength_mm`, `twistLength_mm`); an external `.csrload`/`.grtload`/QuickLoad payload is
-  left as received (those fields stay under `load` too).
+- **Reusable loads and QuickLOAD `.dat`.** `Tools ▸ Export ▸ Load…` writes `.slload` JSON
+  (`shooterslog.slload`, version 1) into `<root>/loads/` or a chosen place; it carries the complete
+  `LoadRef`, cartridge fields and an optional shooting-relevant rifle snapshot. `Tools ▸ Import ▸
+  Load…` accepts `.csrload`/`.grtload`, QuickLOAD `.dat` and `.slload`; `.dat` and `.slload` are
+  always accepted by the picker. QuickLOAD `.dat` files are `name=value` lines (Latin-1/Windows-1252,
+  decimal commas) with `pattyp`/`bultyp`/`pulver` (`loadfile.readQuickLoad`); `bultyp` supplies the
+  bullet description/maker, `buldia`/`bulgew` the diameter/mass, `bullen`/`hullen`/`patlan` the
+  lengths (seating depth derived as `hullen + bullen − patlan`), `volful` case volume (gr H₂O → ml),
+  `mulbc1` G1 BC, `laflen` barrel length, `powwht` charge and `pulver` the powder name; a `.dat` that
+  is not a QuickLOAD load is refused. The Load card has no file buttons: only
+  `.csrload`/`.grtload`/`.dat`/`.slload` show as a link while unchanged; it reveals the stored file
+  in Finder (`open -R`) / File Explorer (`/select,`) / `xdg-open` folder on Linux (in-page browser
+  fallback only in devserver). Editing clears the path and shows plain `manual` with no link.
+  `Tools ▸ Open ▸ ChamberSim/GRT/QuickLoad` are greyed until Home and Binary are configured and
+  open a referenced `.csrload`/`.grtload`/`.dat` automatically. QuickLOAD is Windows-only:
+  `QLOADFW.EXE` is its binary, typically under `C:\Program Files (x86)\QuickLOAD`, with shared data
+  under `C:\Users\Public\Documents\QuickLOAD\data` (`bullets` `.bul`, `powders` `.pro`,
+  `calibers` `.vol`) or the program folder on older versions; Settings ▸ Programs shows these paths.
+  Export titles are regenerated (never stale), the default name is
+  `<caliber>_<bullet weight>.slload`. Manual / ShootersLog-created loads keep barrel length/twist
+  only in the `.slload` `rifle` snapshot (`barrelLength_mm`, `twistLength_mm`); an external
+  `.csrload`/`.grtload`/QuickLoad payload is left as received (those fields stay under `load` too).
 - **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
   `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
   (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

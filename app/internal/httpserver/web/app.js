@@ -1199,7 +1199,7 @@ function openSettings(page = 'logbook') {
   prefsText(loads, 'Extensions', (cfg.loads?.extensions || []).join(' '), (v) => {
     cfg.loads = cfg.loads || {};
     cfg.loads.extensions = v.split(/[\s,]+/).filter(Boolean);
-  }, '.csrload .grtload .slload');
+  }, '.csrload .grtload .dat .slload');
   prefsNumber(loads, 'Depth', cfg.loads?.maxDepth, (v) => {
     cfg.loads = cfg.loads || {};
     cfg.loads.maxDepth = v || 0;
@@ -1214,11 +1214,10 @@ function openSettings(page = 'logbook') {
     if (p.binary == null) p.binary = '';
     return p;
   };
-  const programRows = (key, title, hint, binHint) => {
+  const programRows = (key, title, hint, binHint, homeHint = 'base folder searched for data files; the program may live elsewhere') => {
     prefsHeading(programs, title, hint);
     const p = programCfg(key);
-    prefsPath(programs, 'Home folder', p.home, (v) => { p.home = v; }, 'folder',
-      'base folder searched for data files; the program may live elsewhere');
+    prefsPath(programs, 'Home folder', p.home, (v) => { p.home = v; }, 'folder', homeHint);
     prefsPath(programs, 'Program / binary', p.binary, (v) => { p.binary = v; }, 'program', binHint);
   };
   programRows('chambersim', 'ChamberSim',
@@ -1228,8 +1227,9 @@ function openSettings(page = 'logbook') {
     'The base folder under which GRT\'s data files live (auto-crawled for projectiles/calibers XML or JSON and the SQLite database) and its program, which may be a .exe, binary or script outside that folder. Used for Open in GRT.',
     'GordonsReloadingTool.exe, GordonsReloadingTool or a script');
   programRows('quickload', 'QuickLoad',
-    'The base folder for QuickLoad\'s data files and its program (an .exe, binary or script, possibly outside the base folder).',
-    'QuickLoad.exe or a script');
+    'QuickLOAD is a Windows program, usually installed in C:\\Program Files (x86)\\QuickLOAD (older versions: C:\\Program Files\\QuickLOAD). That folder holds QLOADFW.EXE, QLOADFW.INI and the manual (ql_eng.pdf); put it in Home folder and QLOADFW.EXE (or its full path) in Program / binary. Shared QuickLOAD data on modern Windows lives in C:\\Users\\Public\\Documents\\QuickLOAD\\data (bullets *.bul, powders *.pro, calibers *.vol); older versions keep the data under the program folder. Saved loads are .dat files where Save put them (often the QuickLOAD folder, a Load data folder or the Public Documents QuickLOAD folder); QLOADFW.INI names the last load (labfil) and recent ones (recent0-8). Used for Open in QuickLoad.',
+    'QLOADFW.EXE or a script',
+    'C:\\Program Files (x86)\\QuickLOAD or the QuickLOAD data folder');
 
   const ds = cfg.dataSources || (cfg.dataSources = {});
   if (!ds.projectiles) ds.projectiles = 'auto';
@@ -3662,7 +3662,7 @@ async function browseInto(path, highlight = '') {
   let marked = null;
   for (const f of b.files || []) {
     const li = document.createElement('li');
-    const tag = f.source === 'grt' ? 'GRT · ' : f.source === 'slload' ? 'SL · ' : 'CSR · ';
+    const tag = f.source === 'grt' ? 'GRT · ' : f.source === 'quickload' ? 'QL · ' : f.source === 'slload' ? 'SL · ' : 'CSR · ';
     li.textContent = tag + f.name;
     li.title = f.path;
     li.onclick = () => chooseLoad(f);
@@ -4606,7 +4606,7 @@ function renderLoad() {
   let sourceLabel = null;
   const sourceDisplay = () => {
     const path = String(L.path || '');
-    const extMatch = /\.(csrload|grtload|slload)$/i.exec(path);
+    const extMatch = /\.(csrload|grtload|dat|slload)$/i.exec(path);
     const src = String(L.source || 'manual').toLowerCase();
     if (extMatch && src !== 'manual' && src !== 'other') {
       return { text: '.' + extMatch[1].toLowerCase(), link: true };
@@ -5251,7 +5251,7 @@ function renderLoad() {
     dl.append(dt, dd);
   }
 
-  // load source: original file types show as a .csrload/.grtload/.slload link that opens the load
+  // load source: original file types show as a .csrload/.grtload/.dat/.slload link that opens the load
   // file browser at the stored file; anything edited is manual with no link
   {
     const dt = document.createElement('dt'); dt.textContent = 'load source';

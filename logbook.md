@@ -905,7 +905,7 @@ The logbook is its own application, so it cannot assume the load was developed i
 |---|---|---|---|
 | **ChamberSim Reloaded** | `chambersim` | `path` to the `.csrload`, plus the numbers as they were | ours; `Open in ChamberSim` when the file still exists |
 | **Gordon's Reloading Tool** | `grt` | `path` to the `.grtload` — the original's own file, which our core already reads (`loadfile.cpp`) | either; we take the title and the charge from it on request, never on open |
-| **QuickLoad** | `quickload` | `name` — QuickLoad keeps its loads inside its own store, not in a file, so the record *is* a name plus the numbers typed here | neither; it is a label, and the numbers are the record |
+| **QuickLoad** | `quickload` | `path` to the saved `.dat` (copied into the entry) plus the numbers read from it (`pattyp`, `bultyp`, `pulver`, `buldia`, `bulgew`, `bullen`, `hullen`, `patlan`, `volful`, `mulbc1`, `laflen`, `powwht`) | QuickLOAD (`Open in QuickLoad` / Tools ▸ Open ▸ QuickLoad) when the file is present |
 | **typed by hand** | `manual` | the numbers only: propellant, charge, bullet mass, title | n/a |
 | **unknown / other** | `other` | whatever the user types, plus `note` | n/a |
 
@@ -919,7 +919,7 @@ Three rules make that safe, and they are the whole of §5.4:
 1. **The pointer is never resolved to draw the page.** Title, charge and bullet mass are copied into the document when the
    pointer is created, so a page renders identically whether or not the file it names still exists. Re-reading is an explicit
    `Refresh from file…` action, offered only when the path exists and only for the two sources we can parse.
-2. **Nothing is ever written back.** The logbook does not edit a `.csrload` or a `.grtload`, does not add elements to one, and
+2. **Nothing is ever written back.** The logbook does not edit a `.csrload`, `.grtload` or QuickLOAD `.dat`, does not add elements to one, and
    does not care whether the load was later changed. `note` can say `"load since revised, shot as 42.5 gr"` — a sentence, not
    a synchronisation protocol.
 3. **The relationship is many-to-many and entirely optional.** One load, thirty pages, three seasons; one page, no load at all.
@@ -1583,7 +1583,7 @@ Settings live in one JSON file, not in the registry and not in a hidden store �
   },
   "loads": {
     "roots": ["../ChamberSim-Reloaded/loads"],
-    "extensions": [".csrload", ".grtload", ".slload"],
+    "extensions": [".csrload", ".grtload", ".dat", ".slload"],
     "maxDepth": 4
   },
   "apps": {
@@ -1643,8 +1643,8 @@ so it is told: a list of directories to search, the file extensions to look for,
 browses those roots — one row per file, showing the title, the propellant and the charge it can read from it — and writes the
 pointer back **relative to the logbook root** whenever the file lives inside or beside it, so the entry stays portable. An
 empty list is a valid configuration: the picker then offers only "typed by hand" and "none". The logbook's own `loads/`
-library (holding reusable `.slload` definitions) is searched automatically when it exists, and `.slload` is always accepted
-as an extension.
+library (holding reusable `.slload` definitions) is searched automatically when it exists, and `.dat` (QuickLOAD) and
+`.slload` are always accepted as extensions.
 
 **`apps` is where the other programs live: a home/base folder and a binary pointer.** Each program
 (`chambersim`, `grt`, `quickload`) is stored as `{"home": "...", "binary": "..."}`; the binary is the
@@ -1661,12 +1661,21 @@ two-field form.
 | Windows | `{"home": "C:\\Program Files\\ChamberSimReloaded", "binary": "ChamberSimReloaded.exe"}` |
 | Linux | `{"home": "/usr/local/bin", "binary": "chambersim-reloaded"}` |
 
+QuickLOAD is Windows-only. Its Home folder is normally `C:\Program Files (x86)\QuickLOAD` (older
+versions `C:\Program Files\QuickLOAD`), holding `QLOADFW.EXE`, `QLOADFW.INI` and the manual
+`ql_eng.pdf`; its shared data on modern Windows is `C:\Users\Public\Documents\QuickLOAD\data`
+with `bullets` (`.bul`), `powders` (`.pro`) and `calibers` (`.vol`) subfolders, while older versions
+keep the data under the program folder. Saved loads are `.dat` files where QuickLOAD's Save put them
+(often the QuickLOAD folder, a `Load data` folder or the Public Documents QuickLOAD folder);
+`QLOADFW.INI` records the last load in `labfil` and recent ones in `recent0`–`recent8`. Settings ▸
+Programs carries these paths in the QuickLoad **(i)** hint.
+
 The load's path is appended when the action runs. On macOS a `.app` bundle is opened with
 `open -a <app> <load>` (falling back to `open -n -a <app> --args <load>`), so an already-running copy
 comes to the front; plain executables run directly with the load path. A blank binary looks for the
 program's usual name in the home folder; a bare binary with no home is resolved through `PATH`. The
 `Open in …` button chooses the program from the load's source/extension (`.csrload` → ChamberSim,
-`.grtload` → GRT, QuickLoad formats → QuickLoad). `.slload` files belong to ShootersLog and have no external
+`.grtload` → GRT, `.dat` → QuickLoad). `.slload` files belong to ShootersLog and have no external
 program; an empty program field means that program cannot be launched, and the action reports its missing Settings entry.
 
 **`dataSources` chooses and locates the load-data libraries.** `projectiles`, `calibers` and
@@ -2292,7 +2301,7 @@ Six smaller behaviours, each of which the reference flow has and a naive page do
 | **delete a shot** | `×` in the last column of the shot table removes that hole and renumbers the rest, exactly as the page and target rows do |
 | **wheel sensitivity** | `Units…` also carries the **wheel zoom step** (`1.15` by default, 1.01–3), stored as `zoomStep` in `config.json` |
 | **shooting direction, wind reference, inclination** | the conditions take the **shooting direction** in degrees, a switch for whether the **wind direction** is a compass heading or relative to the shooting direction, and the **inclination** of the shot (positive up, negative down). All three are stored in SI/degrees and shown in the chosen unit |
-| **the load file** | `Load…` opens a **file browser** at the first of `loads.roots`, with `..` and folders to walk and only the configured extensions offered; choosing a file reads it and fills the target: **title, calibre, gun, bullet make/model/mass, propellant, charge, bullet diameter, COAL**. `Open in …` runs the matching configured program with that file — ChamberSim, GRT or QuickLoad chosen from the load source/extension; on macOS a `.app` becomes `open -a <App> <load>` (with `open -n -a ... --args <load>` fallback) |
+| **the load file** | `Load…` opens a **file browser** at the first of `loads.roots`, with `..` and folders to walk and only the configured extensions offered; choosing a file reads it and fills the target: **title, calibre, gun, bullet make/model/mass, propellant, charge, bullet diameter, COAL**. `Open in …` runs the matching configured program with that file — ChamberSim, GRT or QuickLoad chosen from the load source/extension (`.csrload`, `.grtload`, `.dat` or `.slload`); on macOS a `.app` becomes `open -a <App> <load>` (with `open -n -a ... --args <load>` fallback) |
 | **lighter chrome** | the dark scheme moved up a step (`#3a424e` window, `#2f3743` base) so the page and the panels separate without the contrast of a terminal |
 | **numbers keep their own precision** | `42.5` stays `42.5` when a unit changes — trailing zeros are trimmed, so switching headspace to inches no longer reformats every other field |
 
@@ -2300,6 +2309,15 @@ The load reader is written against a real `.csrload` (159 inputs): `CaliberName`
 `propellant/{mname,pname,mc}`, `caliber/{Dz,ps,oal}`, with grams converted to grains. Verified output for
 `loads/300prc_1.csrload`: *300 PRC · Emirates · Hornady A-Tip Match 3092 · 250 gr · Vihtavuori N568 · 72.5 gr · 7.82 mm · COAL 93.98 mm*.
 A `.grtload` is read by the same code with its own element names, and a field the file does not carry is simply left empty.
+
+A QuickLOAD `.dat` saved load is plain `name=value` text in Latin-1/Windows-1252 (often with decimal commas); it is
+recognised when `pattyp`, `bultyp` and `pulver` are present, and the first occurrence of a repeated key wins. The
+reader maps `pattyp` → calibre (removing a trailing `(CIP)` and leading inch-caliber point), `bultyp` → bullet
+description and maker (with `buldia`/`bulgew` as authoritative diameter/mass), `bullen`/`hullen`/`patlan` → bullet,
+case and COAL lengths (inches → mm; seating depth derived as `hullen + bullen − patlan`), `volful` → case capacity
+(grains of water → ml), `mulbc1` → G1 BC, `laflen` → barrel length (inches → mm), `powwht` → charge (grains) and
+`pulver` → powder name. A `.dat` without those three keys (for example a `User Data:` report export) is refused as a
+load file. QuickLOAD's `.bul`/`.pro`/`.vol` databases are not read by ShootersLog.
 
 #### 16.4.3 The sidebar, as it is now
 
@@ -3053,8 +3071,9 @@ field is built. First hint, on **scope sight height** (`scopeHeight_mm`):
 - **Load file local copy.** `Store.ImportLoadFile(dir, pageLabel, targetLabel, sourcePath)` copies a chosen load file into
   the entry at `data/<entry>/loads/<target page>/<target>/<file>` (safe folder names) and returns the path relative to
   the entry. `POST /api/load/import/<entry>` `{path, place, target}` does the copy and reads the local copy with
-  `loadfile.Read`, returning `Info` with `path` set to that relative path; files loadfile cannot parse (e.g. QuickLoad
-  `.qxx`/`.ql`) are still copied and return a minimal `{source:"quickload", path}`. `chooseLoad` uses this endpoint;
+  `loadfile.Read`, returning `Info` with `path` set to that relative path; `.csrload`/`.grtload`/`.dat`/`.slload`
+  files that cannot be parsed are refused and the copied file removed, while a file with an unknown extension is still
+  copied and returns a minimal `{source:"other", path}`. `chooseLoad` uses this endpoint;
   `t.load.path` is now the local relative path (`loads/page1 50 m/Target 1/300prc_1.csrload`), the report prints it, and
   `/api/open` resolves a relative path with `Store.Abs(req.Dir, req.Path)` before launching ChamberSim (the page sends
   `dir`). Copying is atomic via a temp file; re-importing the local copy itself is a no-op. Tests:
@@ -3497,7 +3516,7 @@ fields and unit overrides.
   `Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad` (the Open items are disabled until that program has
   both Home folder and Program/binary in Settings; the menu is rebuilt when settings change). The
   two Load actions use the selected target/plate: Import ▸ Load… opens the same
-  `.csrload/.grtload/.slload` picker as the old Load button, and Export ▸ Load… saves the right-hand
+  `.csrload/.grtload/.dat/.slload` picker as the old Load button, and Export ▸ Load… saves the right-hand
   Load card as a reusable `.slload`.
 - **ShootersLog load format.** `.slload` is indented JSON:
   `format: "shooterslog.slload"`, `version: 1`, `saved_at`, `title`, `caliber`,
@@ -3522,7 +3541,7 @@ fields and unit overrides.
   as `.slload`; **Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad** opens the current load file (or
   launches the program) and is greyed out until that program has both Home folder and
   Program/binary set in Settings (menu rebuilt when settings change). The card's **load source**
-  shows only the original file extension (`.csrload`, `.grtload` or `.slload`) as a link when the
+  shows only the original file extension (`.csrload`, `.grtload`, `.dat` or `.slload`) as a link when the
   load is still unchanged from that file; clicking it calls the native `RevealLoad` — `open -R` on
   macOS (Show in Finder, selecting the file), `explorer /select,…` on Windows (File Explorer,
   selecting it), or the containing folder with `xdg-open` on Linux; the browser devserver keeps the
@@ -3537,8 +3556,8 @@ fields and unit overrides.
   native save panel starting in `<root>/loads/` (default name `*.slload`), writing the snapshot
   atomically; the browser/devserver fallback posts to `/api/load/export/<entry>` and writes a unique
   file into the logbook's `loads/` library (which is searched by the picker automatically and ignored
-  by git). The load picker's native filter and in-page browser accept `.csrload`, `.grtload` and
-  `.slload`; `.slload` is always added to `loads.extensions` on config load/save. Loading a `.slload`
+  by git). The load picker's native filter and in-page browser accept `.csrload`, `.grtload`, `.dat` and
+  `.slload`; `.dat` and `.slload` are always added to `loads.extensions` on config load/save. Loading a `.slload`
   copies it into the entry's `loads/` folder like any other load file, replaces the target's
   `LoadRef` wholesale (`source: "slload"`, `path` = local copy) so every Card field round-trips, sets
   target calibre/bullet diameter, and carries the rifle context: an existing linked rifle of the
@@ -3549,7 +3568,39 @@ fields and unit overrides.
   source to `manual` as usual while Tools ▸ Export ▸ Load… can export a new `.slload`.
 - Tests cover `.slload` build/write/read round-trip, rifle snapshot filtering and format/version
   validation (`loadfile/slload_test.go`), export/import/read/browse/empty-load refusal
-  (`httpserver/slload_test.go`) and the always-present `.slload` extension (`config_test.go`).
+  (`httpserver/slload_test.go`) and the always-present `.dat`/`.slload` extensions (`config_test.go`).
+
+#### 16.4.58 QuickLOAD `.dat` loads and QuickLOAD Programs hints
+
+- **QuickLOAD Programs hint.** Settings ▸ Programs ▸ QuickLOAD now carries the researched layout in
+  its (i) hint and field placeholders: `C:\Program Files (x86)\QuickLOAD` (older
+  `C:\Program Files\QuickLOAD`) holding `QLOADFW.EXE`, `QLOADFW.INI` and `ql_eng.pdf`; shared data
+  in `C:\Users\Public\Documents\QuickLOAD\data` (`bullets` `.bul`, `powders` `.pro`, `calibers`
+  `.vol`) or under the program folder on older versions; saved loads are `.dat` files chosen in
+  QuickLOAD's Save dialog, with `QLOADFW.INI` recording `labfil`/`recent0`–`recent8`. The default
+  binary discovery now looks for `QLOADFW.EXE` (with `QuickLoad.exe` and `QuickLoad` kept as
+  alternatives). No new settings fields were needed: Home folder + Program/binary are enough.
+- **QuickLOAD `.dat` reader.** `loadfile.readQuickLoad` reads QuickLOAD's saved load files: plain
+  `name=value` lines, Latin-1/Windows-1252 (decoded to UTF-8), decimal commas, first occurrence of
+  each key wins; a file is a QuickLOAD load when `pattyp`, `bultyp` and `pulver` are present. It
+  maps to the Load card's `Info` fields: `pattyp` → calibre (trailing `(CIP)` and leading inch point
+  removed), `bultyp` description/maker → bullet make/model and fallback diameter/weight,
+  `buldia`/`bulgew` → diameter/mass, `bullen`/`hullen`/`patlan` → bullet length/case length/COAL
+  (inches → mm), seating depth derived as `hullen + bullen − patlan`, `volful` → case volume
+  (grains of water × 0.06479891 → ml), `mulbc1` → G1 BC, `laflen` → barrel length (inches → mm),
+  `powwht` → charge (gr) and `pulver` → powder name. Title is generated by `SuggestTitle`; the
+  `.dat` is never written back. A `.dat` without those keys is refused with
+  `not a QuickLOAD load file`.
+- **Load import types.** Default `loads.extensions` is now
+  `[".csrload", ".grtload", ".dat", ".slload"]`; older configs gain `.dat` alongside `.slload` on
+  load/save, the native Open panel filter is
+  `*.csrload;*.grtload;*.dat;*.slload`, the in-page picker tags `.dat` files `QL ·`, and `/api/open`
+  treats `.dat` as QuickLOAD. A `.dat` selected for import is copied to the entry's `loads/` folder,
+  parsed, and refused/removed if it is not a QuickLOAD load. Tests:
+  `loadfile/quickload_test.go` (mapping, comma decimals, first key wins, Latin-1, bullet maker/smax,
+  invalid `.dat`) and `httpserver/quickload_test.go` (import into a target, picker/list/browse
+  source, local copy, rejection cleanup), plus QuickLOAD binary discovery and `.dat` role checks in
+  `httpserver/loads_test.go` and extension migration in `config_test.go`.
 
 #### 16.5 Settings and units
 
@@ -3674,7 +3725,7 @@ Built here as `logbook/build/bin/Logbook.app` (macOS); `.github/workflows/logboo
 -[__NSArrayM insertObject:atIndex:]: object cannot be nil`, thrown inside `OpenFileDialog` while `RunMainLoop` was on the
 stack. Wails hands each filter pattern to macOS's `UTType`: our filter was `"logbook.json"` (a *file name*) and the second
 `"*"`, neither of which is an extension, so the type was nil and AppKit threw. The logbook’s file filters are now bare extension
-lists (`*.json`, `*.jpg;*.png;*.heic`, `*.csrload;*.grtload`), the Open panel chooses folders instead of files, and the two
+lists (`*.json`, `*.jpg;*.png;*.heic`, `*.csrload;*.grtload;*.dat;*.slload`), the Open panel chooses folders instead of files, and the two
 resolutions have tests: `classifyFolder` (`app_test.go`: entry, logbook, strangers, hidden folders) and `config.SaveText`
 (`internal/config/config_test.go`: refusals leave the file alone; a good text round-trips through `config.Load`).
 

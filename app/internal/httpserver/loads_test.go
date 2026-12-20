@@ -285,6 +285,14 @@ func TestResolveProgramBinary(t *testing.T) {
 	if err := os.MkdirAll(app, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	qlHome := filepath.Join(tmp, "QuickLOAD")
+	if err := os.MkdirAll(qlHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	qlExe := filepath.Join(qlHome, "QLOADFW.EXE")
+	if err := os.WriteFile(qlExe, []byte("exe"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	srv := &Server{Store: store.New(root), Config: config.Default()}
 
 	if got := srv.resolveProgramBinary("grt", config.Program{Home: grtHome, Binary: "GordonsReloadingTool.exe"}); got != exe {
@@ -295,6 +303,9 @@ func TestResolveProgramBinary(t *testing.T) {
 	}
 	if got := srv.resolveProgramBinary("chambersim", config.Program{Home: csHome}); got != app {
 		t.Errorf("ChamberSim .app discovery = %q, want %q", got, app)
+	}
+	if got := srv.resolveProgramBinary("quickload", config.Program{Home: qlHome}); got != qlExe {
+		t.Errorf("QuickLOAD QLOADFW.EXE discovery = %q, want %q", got, qlExe)
 	}
 	if got := srv.resolveProgramBinary("grt", config.Program{Binary: "GordonsReloadingTool"}); got != "GordonsReloadingTool" {
 		t.Errorf("bare binary should stay for PATH lookup, got %q", got)
@@ -341,7 +352,7 @@ func TestOpenInProgramUsesConfiguredProgram(t *testing.T) {
 	roles := []struct{ path, source, want string }{
 		{"a.grtload", "", "grt"},
 		{"a.csrload", "", "chambersim"},
-		{"a.qxx", "", "quickload"},
+		{"a.dat", "", "quickload"},
 		{"any.bin", "grt", "grt"},
 		{"a.grtload", "manual", "grt"},
 		{"a.bin", "manual", "chambersim"},

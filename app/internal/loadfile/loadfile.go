@@ -8,9 +8,10 @@
 //   Version               :   0.21.0
 //   File                  :   loadfile.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   20 Dec 2026 @ 17:00
 //
-//   Reading a load file: .csrload, .grtload and ShootersLog's own .slload (complete load + rifle).
+//   Reading a load file: .csrload, .grtload, QuickLOAD's .dat and ShootersLog's own .slload
+//   (complete load + rifle).
 //
 //   Functions/Types:
 //       type Info struct
@@ -51,7 +52,7 @@ const (
 // comments are the ones the file actually uses, taken from a real `.csrload`. For a `.slload` the
 // complete model.LoadRef is also carried in Load; Source is "slload".
 type Info struct {
-	Source              string            `json:"source"` // "chambersim" | "grt" | "slload"
+	Source              string            `json:"source"` // "chambersim" | "grt" | "quickload" | "slload"
 	Path                string            `json:"path"`
 	Title               string            `json:"title,omitempty"`
 	Caliber             string            `json:"caliber,omitempty"`           // CaliberName
@@ -121,8 +122,12 @@ func Read(path string) (*Info, error) {
 		return nil, err
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF}))
-	if strings.EqualFold(filepath.Ext(path), ".slload") || (len(trimmed) > 0 && trimmed[0] == '{') {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext == ".slload" || (len(trimmed) > 0 && trimmed[0] == '{') {
 		return readSLLoad(b, path)
+	}
+	if ext == ".dat" {
+		return readQuickLoad(b, path)
 	}
 	var root node
 	if err := xml.Unmarshal(b, &root); err != nil {

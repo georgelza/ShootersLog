@@ -274,7 +274,7 @@ func loadCaliberLibrary(dir string) []CaliberRecord {
 type LoadEntry struct {
 	Path   string `json:"path"`
 	Name   string `json:"name"`
-	Source string `json:"source"` // chambersim | grt
+	Source string `json:"source"` // chambersim | grt | quickload | slload
 }
 
 func (s *Server) loadExtensions() []string {
@@ -302,7 +302,8 @@ func (s *Server) loadExtensions() []string {
 		add(".csrload")
 		add(".grtload")
 	}
-	// ShootersLog's own .slload definitions are always loadable
+	// QuickLOAD's .dat load files and ShootersLog's own .slload definitions are always loadable
+	add(".dat")
 	add(".slload")
 	return exts
 }
@@ -355,6 +356,8 @@ func (s *Server) listLoads() []LoadEntry {
 					switch {
 					case strings.HasSuffix(low, ".grtload"):
 						src = "grt"
+					case strings.HasSuffix(low, ".dat"):
+						src = "quickload"
 					case strings.HasSuffix(low, ".slload"):
 						src = "slload"
 					}
@@ -542,6 +545,8 @@ func (s *Server) browse(path string) Browse {
 				switch {
 				case strings.HasSuffix(low, ".grtload"):
 					src = "grt"
+				case strings.HasSuffix(low, ".dat"):
+					src = "quickload"
 				case strings.HasSuffix(low, ".slload"):
 					src = "slload"
 				}

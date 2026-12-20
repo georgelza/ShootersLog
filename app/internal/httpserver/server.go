@@ -1056,18 +1056,13 @@ func (s *Server) Handler() http.Handler {
 		info, err := loadfile.Read(abs)
 		if err != nil {
 			ext := strings.ToLower(filepath.Ext(req.Path))
-			if ext == ".csrload" || ext == ".grtload" || ext == ".slload" {
+			if ext == ".csrload" || ext == ".grtload" || ext == ".dat" || ext == ".slload" {
 				_ = os.Remove(abs)
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			src := "other"
-			switch ext {
-			case ".qxx", ".ql", ".qload":
-				src = "quickload"
-			}
 			title := strings.TrimSuffix(filepath.Base(req.Path), filepath.Ext(req.Path))
-			info = &loadfile.Info{Source: src, Title: title}
+			info = &loadfile.Info{Source: "other", Title: title}
 		}
 		info.Path = rel
 		if info.Load != nil {

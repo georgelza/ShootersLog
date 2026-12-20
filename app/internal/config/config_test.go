@@ -143,18 +143,22 @@ func TestWheelZoomDefaultsOffAndPersists(t *testing.T) {
 	}
 }
 
-// ShootersLog's own .slload extension is always part of the load picker's extensions.
-func TestSLLoadExtensionAlwaysPresent(t *testing.T) {
-	has := func(list []string) bool {
+// QuickLOAD's .dat and ShootersLog's own .slload extensions are always part of the load picker's
+// extensions.
+func TestLoadExtensionsAlwaysPresent(t *testing.T) {
+	has := func(list []string, want string) bool {
 		for _, e := range list {
-			if e == ".slload" {
+			if e == want {
 				return true
 			}
 		}
 		return false
 	}
-	if !has(Default().Loads.Extensions) {
-		t.Errorf("default extensions = %v, want .slload", Default().Loads.Extensions)
+	def := Default().Loads.Extensions
+	for _, want := range []string{".csrload", ".grtload", ".dat", ".slload"} {
+		if !has(def, want) {
+			t.Errorf("default extensions = %v, want %s", def, want)
+		}
 	}
 	root := t.TempDir()
 	if err := SaveText(root, []byte(`{"loads":{"extensions":[".csrload",".grtload"]}}`)); err != nil {
@@ -164,8 +168,8 @@ func TestSLLoadExtensionAlwaysPresent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !has(cfg.Loads.Extensions) || len(cfg.Loads.Extensions) != 3 {
-		t.Errorf("old extensions should gain .slload: %v", cfg.Loads.Extensions)
+	if !has(cfg.Loads.Extensions, ".dat") || !has(cfg.Loads.Extensions, ".slload") || len(cfg.Loads.Extensions) != 4 {
+		t.Errorf("old extensions should gain .dat and .slload: %v", cfg.Loads.Extensions)
 	}
 }
 

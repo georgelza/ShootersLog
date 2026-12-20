@@ -50,7 +50,7 @@ func programRoleForLoad(path, source string) string {
 		return "grt"
 	case ".slload":
 		return ""
-	case ".qxx", ".ql", ".qload":
+	case ".dat":
 		return "quickload"
 	default:
 		return "chambersim"
@@ -69,7 +69,7 @@ func defaultBinaryNames(role string) []string {
 			"GordonsReloadingTool.exe", "GordonsReloadingTool", "GordonsReloadingTool.AppImage",
 		}
 	case "quickload":
-		return []string{"QuickLoad.exe", "QuickLoad", "quickload"}
+		return []string{"QLOADFW.EXE", "qloadfw.exe", "QuickLoad.exe", "QuickLoad", "quickload"}
 	}
 	return nil
 }
@@ -81,7 +81,7 @@ func programRoleKeyword(role string) string {
 	case "grt":
 		return "gordonsreloadingtool"
 	case "quickload":
-		return "quickload"
+		return "qload"
 	}
 	return ""
 }

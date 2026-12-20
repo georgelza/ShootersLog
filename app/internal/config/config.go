@@ -279,7 +279,7 @@ func Default() *Config {
 	c.Report.Orientation = "portrait"
 	c.Overlay.Group = append([]string(nil), defaultOverlayGroup...)
 	c.Overlay.Chrono = append([]string(nil), defaultOverlayChrono...)
-	c.Loads.Extensions = []string{".csrload", ".grtload", ".slload"}
+	c.Loads.Extensions = []string{".csrload", ".grtload", ".dat", ".slload"}
 	c.Loads.MaxDepth = 4
 	c.DataSources.Projectiles = "auto"
 	c.DataSources.Calibers = "auto"
@@ -345,22 +345,29 @@ func Load(root string) (*Config, error) {
 		c.TimeFormat = "24h"
 	}
 	c.normalizeLogLevel()
-	c.ensureSLLoadExtension()
+	c.ensureLoadExtensions()
 	c.migrateApps(root)
 	c.normalizeDataSources()
 	return c, nil
 }
 
-// ensureSLLoadExtension keeps ShootersLog's own .slload files visible to the Load picker even in an
-// older config.json whose loads.extensions predates it.
-func (c *Config) ensureSLLoadExtension() {
-	for _, e := range c.Loads.Extensions {
-		if strings.EqualFold(strings.TrimSpace(e), ".slload") {
-			return
-		}
+// ensureLoadExtensions keeps QuickLOAD's .dat and ShootersLog's own .slload files visible to the
+// Load picker even in an older config.json whose loads.extensions predates them.
+func (c *Config) ensureLoadExtensions() {
+	if len(c.Loads.Extensions) == 0 {
+		return
 	}
-	if len(c.Loads.Extensions) > 0 {
-		c.Loads.Extensions = append(c.Loads.Extensions, ".slload")
+	for _, want := range []string{".dat", ".slload"} {
+		found := false
+		for _, e := range c.Loads.Extensions {
+			if strings.EqualFold(strings.TrimSpace(e), want) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			c.Loads.Extensions = append(c.Loads.Extensions, want)
+		}
 	}
 }
 
@@ -562,7 +569,7 @@ func (c *Config) Save(root string) error {
 	// A legacy program value that arrived through the API (not Load) has nowhere to be written in
 	// the two-field form; migrate it first so a save never silently drops it.
 	c.normalizeLogLevel()
-	c.ensureSLLoadExtension()
+	c.ensureLoadExtensions()
 	migrateProgram(&c.Apps.ChamberSim, root)
 	migrateProgram(&c.Apps.GRT, root)
 	migrateProgram(&c.Apps.QuickLoad, root)

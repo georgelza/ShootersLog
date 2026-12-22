@@ -49,27 +49,35 @@ logbook/          the logbook folder
 └── README.md · logbook.md
 ```
 
-**`rifles/` — the rifle library.** Each rifle lives in its own directory `rifles/<name>_<caliber>/`
+### rifles/
+
+The rifle library. Each rifle lives in its own directory: `rifles/<name>_<caliber>/`
 holding `rifle.json` and a `photos/` folder: its `R-…` id, name/make/model/calibre, zero range, action,
 picatinny rail and angle, barrel (make, length, twist rate/direction, grooves, contour), chassis,
 trigger, scope and mount, suppressor/brake, serial numbers, gun licence and notes, with
 `created_at`/`modified_at`, per-field `units` overrides, and cached shoot history (`shotCount`,
-`shotCountUpdatedAt`, `shotUsage`). `photo` is the primary shown on the Rifle tab and printed rifle
-report, and `photos` lists the additional gallery; both are paths relative to the logbook root
-(`rifles/<dir>/photos/<name>`). `index.json` holds two arrays: `entries` (the entry summaries) and `rifles` (the
-subdirectories under `rifles/` that contain `rifle.json`). The library is edited through **File ▸
-Rifles…**: add/delete in the list, edit the tabs, upload/choose photos, refresh the counted shoot
-history (**Update** / **Count (reset)**) and print the rifle report. Selecting a rifle in the Load card
-copies its basics into that entry's `logbook.json` (keeping `target.gun.id` to traverse back to the
-full profile) — entries keep their copy if the rifle is later changed or deleted, so `rifles/` is not
-needed to read an entry. An older root `rifles.json` + root `photos/` is migrated automatically into
-`rifles/<name>_<caliber>/rifle.json` and `photos/` on first load (the old file is kept as
-`rifles.json.migrated` and an emptied root `photos/` is removed). On first start in an empty folder
-`rifles/`, `data/`, `config.json` and `index.json` are bootstrapped.
+`shotCountUpdatedAt`, `shotUsage`). 
 
-Nothing in `app/` is your data and nothing in `data/` is code: copy `data/` (with `config.json`,
-`index.json` and `rifles/`) and you have the logbook; replace `app/` and you have another version of
-the program.
+- `photo` is the primary shown on the Rifle tab and printed rifle report, and `photos` lists the additional gallery; both are paths relative to the logbook root (`rifles/<dir>/photos/<name>`). 
+- `index.json` holds two arrays: `entries` (the entry summaries) and `rifles` (the subdirectories under `rifles/` that contain `rifle.json`). 
+
+The library is edited through **File ▸Rifles…**: add/delete in the list, edit the tabs, upload/choose photos, refresh the counted shoot history (**Update** / **Count (reset)**) and print the rifle report. 
+
+Selecting a rifle in the Load card copies its basics into that entry's `logbook.json` (keeping `target.gun.id` to traverse back to the full profile) — entries keep their copy if the rifle is later changed or deleted, so `rifles/` is not needed to read an entry. 
+
+An older root `rifles.json` + root `photos/` is migrated automatically into `rifles/<name>_<caliber>/rifle.json` and `photos/` on first load (the old file is kept as `rifles.json.migrated` and an emptied root `photos/` is removed). On first start in an empty folder `rifles/`, `data/`, `config.json` and `index.json` are bootstrapped.
+ 
+### app/
+
+Nothing in `app/` is your data.
+
+### data/
+
+and nothing in `data/` is code: 
+
+### Logbook Structure
+
+Copy `data/` (with `config.json`, `index.json` and `rifles/`) and you have the logbook; replace `app/` and you have another version of the program.
 
 ---
 
@@ -163,11 +171,7 @@ all at the top level of the archive — **no enclosing folder** — so extractin
 2. Extract it in that folder (`shooterslog` for Linux keeps its executable bit in the zip).
 3. Double-click the app — `shooterslog.app` on macOS, `shooterslog.exe` on Windows, `shooterslog` on Linux.
 
-The app finds `config.json` beside it (its `-root` default searches the executable's folder and
-ancestors), so it anchors to that directory; on first start it bootstraps `index.json`
-(`{"entries":[],"rifles":[]}`), `data/` (with `data/report/` for saved report PDFs) and `rifles/`
-there. That folder is then a self-contained logbook. (The zip packages are what you copy to deploy; the unpacked folders in `deploy/`
-are the same contents ready to inspect or run directly.)
+The app finds `config.json` beside it (its `-root` default searches the executable's folder and ancestors), so it anchors to that directory; on first start it bootstraps `index.json` (`{"entries":[],"rifles":[]}`), `data/` (with `data/report/` for saved report PDFs) and `rifles/` there. That folder is then a self-contained logbook. (The zip packages are what you copy to deploy; the unpacked folders in `deploy/` are the same contents ready to inspect or run directly.)
 
 ---
 
@@ -190,27 +194,15 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
-the **cards** are the record of what is selected. The sidebar headings pluralise with their contents
-(`Entry`/`Entries`, `Target`/`Targets`, `Target Page`/`Target Pages` on paper or `Plate`/`Plates` on steel). Expanded sidebar sections share the
-available height: short lists keep their rows, taller lists take the remaining space and scroll only
-when their rows do not fit; collapsing a section hands its space to the others, and expanding one
-takes space back and adds scroll bars where needed. The entry name in the title
-bar is renamed by **right-clicking** it. Drag the divider beside the left sidebar or the
-right-hand cards to resize either panel (the widths are remembered in the window). Edits write as you go; the Entry name turns red
-while changes have not been confirmed by *File ▸ Save* (⌘S), which also commits a field still being
-typed in and clears the red.
+The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it); the **cards** are the record of what is selected. The sidebar headings pluralise with their contents (`Entry`/`Entries`, `Target`/`Targets`, `Target Page`/`Target Pages` on paper or `Plate`/`Plates` on steel). 
 
-On the **first start** (while `config.json` has no `welcomeSeen: true`) ShootersLog opens the
-one-time **Getting Started** screen in the centre of the window — white on black in dark mode, black
-on white in light mode — with a note at the top that its contents come from `Getting_started.md` in
-the logbook root (read from disk at runtime, never compiled into the binary; `package.sh` ships the
-file beside the app). It walks through building
-a rifle (`File ▸ Rifles…`), creating the first Entry, adding a Target and its Target Pages or
-Plates, importing chronograph files (optional), setting each Target Page/Plate's load, and matching
-chronograph shots to targets/hits. Closing it writes `welcomeSeen: true` to `config.json` so it is
-not shown again; reopen it any time from **Help ▸ Getting Started**, or edit
-`Getting_started.md` directly.
+Expanded sidebar sections share the available height: short lists keep their rows, taller lists take the remaining space and scroll only when their rows do not fit; collapsing a section hands its space to the others, and expanding one takes space back and adds scroll bars where needed. The entry name in the title bar is renamed by **right-clicking** it. 
+
+Drag the divider beside the left sidebar or the right-hand cards to resize either panel (the widths are remembered in the window). Edits write as you go; the Entry name turns red while changes have not been confirmed by *File ▸ Save* (⌘S), which also commits a field still being typed in and clears the red.
+
+On the **first start** (while `config.json` has no `welcomeSeen: true`) ShootersLog opens the one-time **Getting Started** screen in the centre of the window — white on black in dark mode, black on white in light mode — with a note at the top that its contents come from `Getting_started.md` in the logbook root (read from disk at runtime, never compiled into the binary; `package.sh` ships the file beside the app). 
+
+It walks through building a rifle (`File ▸ Rifles…`), creating the first Entry, adding a Target and its Target Pages or Plates, importing chronograph files (optional), setting each Target Page/Plate's load, and matching chronograph shots to targets/hits. Closing it writes `welcomeSeen: true` to `config.json` so it is not shown again; reopen it any time from **Help ▸ Getting Started**, or edit `Getting_started.md` directly.
 
 ---
 
@@ -218,105 +210,56 @@ not shown again; reopen it any time from **Help ▸ Getting Started**, or edit
 
 ### Entry
 
-The entries in the logbook's `data/` folder, newest first. The open one is highlighted; `+` creates
-one; `−` deletes the entry and **everything in its folder** (with a confirmation that says so).
+The entries in the logbook's `data/` folder, newest first. The open one is highlighted; `+` creates one; `−` deletes the entry and **everything in its folder** (with a confirmation that says so).
 
-Required to make a new entry: **date**, **location**, **shooter** — the three that also name its
-folder under `data/` (`ddmmyyyy_location_shooter`).
+Required to make a new entry: **date**, **location**, **shooter** — the three that also name its folder under `data/` (`ddmmyyyy_location_shooter`).
 
 ### Target
 
-The **targets** of the open entry: each is one distance, either paper or steel. `+` first asks the
-**type** — **Paper target** or **Steel / plate** — then the **distance in metres**. A paper
-target creates immediately and opens the photograph panel for it; a steel target has no paper
-photo, reference or scale (an optional visualization picture can be added to each plate in the Steel card) and
-starts with its first **Plate 1** ready. `−` deletes the target and everything
-under it; on a paper target the photograph stays in `source_artefacts/`. The current target's name is shown in the
-title bar beside the entry name with a dotted underline; **right-click it** (or double-click the row)
-to rename the target.
+The **targets** of the open entry: each is one distance, either paper or steel. `+` first asks the **type** — **Paper target** or **Steel / plate** — then the **distance in metres**. A paper target creates immediately and opens the photograph panel for it; a steel target has no paper photo, reference or scale (an optional visualization picture can be added to each plate in the Steel card) and starts with its first **Plate 1** ready. `−` deletes the target and everything under it; on a paper target the photograph stays in `source_artefacts/`. The current target's name is shown in the title bar beside the entry name with a dotted underline; **right-click it** (or double-click the row) to rename the target.
 
-A paper target row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`,
-or both; a steel target row shows `· steel`. Drag a target row up or down to reorder the targets in
-the entry (and in the report).
+A paper target row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`, or both; a steel target row shows `· steel`. Drag a target row up or down to reorder the targets in the entry (and in the report).
 
 ### Target Pages / Plates
 
-Below the selected Target are the **Target Pages** of a paper sheet (one per bull/aim) or the **Plates**
-of a steel target (Plate 1, Plate 2, …), whichever the selected target holds. The heading is
-**Target Page** / **Target Pages** on paper and **Plate** / **Plates** on steel. `+` adds one; double-click
-a row to rename it; `−` deletes it and its holes/shots. Drag a row up or down to reorder the
-Target Pages/Plates (the target numbers follow the new order); on paper targets the `№` button shows or
+Below the selected Target are the **Target Pages** of a paper sheet (one per bull/aim) or the **Plates** of a steel target (Plate 1, Plate 2, …), whichever the selected target holds. The heading is **Target Page** / **Target Pages** on paper and **Plate** / **Plates** on steel. `+` adds one; double-click a row to rename it; `−` deletes it and its holes/shots. Drag a row up or down to reorder the Target Pages/Plates (the target numbers follow the new order); on paper targets the `№` button shows or
 hides that target's number on the photograph. On a steel target a plate row shows its hits/shots.
 
 ### Photos
 
-The entry's **interesting photos taken during the entry** (`photos/`) **and every overlay the Export
-button has written** (`output_artefacts/`, marked with an `export` badge), with their sizes. Steel
-plates' visualization pictures are stored in `photos/` too, but are deliberately not listed here:
-that section is only for the entry's interesting photos and overlay exports — plate visuals belong
-to their plate and are managed from the Steel card. So
-an exported target appears here by itself as soon as it is exported. Click a name to view it full size
-(the tooltip shows the path, e.g. `output_artefacts/50m_t1_…_overlay.png`); `−` deletes that file from
-its folder. `+` imports a picture into `photos/` (the platform's own panel in the window). These are
-**not** page photographs — a page's photograph is chosen in the Target card.
+The entry's **interesting photos taken during the entry** (`photos/`) **and every overlay the Export button has written** (`output_artefacts/`, marked with an `export` badge), with their sizes. 
+
+Steel plates' visualization pictures are stored in `photos/` too, but are deliberately not listed here: that section is only for the entry's interesting photos and overlay exports — plate visuals belong to their plate and are managed from the Steel card. So an exported target appears here by itself as soon as it is exported. Click a name to view it full size the tooltip shows the path, e.g. `output_artefacts/50m_t1_…_overlay.png`); `−` deletes that file from its folder. `+` imports a picture into `photos/` (the platform's own panel in the window). These are **not** page photographs — a page's photograph is chosen in the Target card.
 
 ### Chronograph File(s)
 
-The files in `chrono/`, each with its extension as a badge and the number of sessions it provides.
-Hovering shows which targets read a file, target by target — e.g. `Target: page2 50 m / Target 1 ·
-Target: Matroos 25 m / Targets 1, 2, 3, 4` — because a "Target 1" on two targets is two different
-targets. Only the file the targets actually read (the session's primary — the XLSX in this record) is
-highlighted; the CSV and FIT of the same session are dimmed as *another encoding* and clicking them
-changes nothing (no target is pointed at them, no mapping moves). Click the primary file to make it the
-one the selected target reads; if the target already reads another session, the app asks first before
-moving it. `+` imports one or more files at once (CSV, XLSX, FIT, Labradar, MagnetoSpeed): the window
-opens the platform's multiple-file panel so you can navigate to a folder and select several files
-(shift/⌘ click); the browser version uses a multiple-selection file input. Each file is imported in
-turn, the encodings of one session fold together, and the status bar/popup reports the count or any
-files that failed. `−` removes a file, and with it the session unless another file of the same session
-remains.
+The files in `chrono/`, each with its extension as a badge and the number of sessions it provides. Hovering shows which targets read a file, target by target — e.g. `Target: page2 50 m / Target 1 ·Target: Matroos 25 m / Targets 1, 2, 3, 4` — because a "Target 1" on two targets is two different targets. Only the file the targets actually read (the session's primary — the XLSX in this record) is highlighted; the CSV and FIT of the same session are dimmed as *another encoding* and clicking them changes nothing (no target is pointed at them, no mapping moves). 
+
+Click the primary file to make it the one the selected target reads; if the target already reads another session, the app asks first before moving it. `+` imports one or more files at once (CSV, XLSX, FIT, Labradar, MagnetoSpeed): the window opens the platform's multiple-file panel so you can navigate to a folder and select several files (shift/⌘ click); the browser version uses a multiple-selection file input. 
+
+Each file is imported in turn, the encodings of one session fold together, and the status bar/popup reports the count or any files that failed. `−` removes a file, and with it the session unless another file of the same session remains.
 
 ### Chronograph Mappings
 
 The shots of the session the selected target reads, as a table: shot number, velocity, time.
 
-- **`Target 1 reads shots [n] –m of N`** — the first shot this target takes and how many follow from
-  the holes it has. One session can serve several targets: target 1 takes 1–5, target 2 takes 6–10.
+- **`Target 1 reads shots [n] –m of N`** — the first shot this target takes and how many follow from the holes it has. One session can serve several targets: target 1 takes 1–5, target 2 takes 6–10.
 - **Drag a row** to reorder the session (the shot numbers follow the new order).
 - **Press and hold a row, drag it onto the shot table (right)** and let go to bind one hole to one shot.
   While you hold and drag, a small **envelope** carrying the shot (`18 · 2795.8 fps · 09:11:45`) follows
   the mouse, and the hole you are over is outlined; letting go over another Chronograph Mappings row reorders the
   session instead.
-- **Hover the shot table's shot, time or velocity cell** to light the matching record in the Chronograph Mappings
-  list; the cell's tooltip names the shot and the chronograph file it comes from
-  (`shot 3 of Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx`).
-- **Hover any shot table row** to also put a frame around the matching primary line in the
-  **Chronograph Files** list — even when that file is not the one currently selected in the
-  sidebar — so a reading from another chronograph file is visible at a glance.
+- **Hover the shot table's shot, time or velocity cell** to light the matching record in the Chronograph Mappings list; the cell's tooltip names the shot and the chronograph file it comes from (`shot 3 of Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx`).
+- **Hover any shot table row** to also put a frame around the matching primary line in the **Chronograph Files** list — even when that file is not the one currently selected in the sidebar — so a reading from another chronograph file is visible at a glance.
 - Click a row to highlight the hole it belongs to (or, in *Mark impact* mode, to choose the shot the
   next hole will be bound to).
-- **A shot record belongs to one target/plate/hole only** within its session. Records already assigned
-  to another target or plate using the same chronograph file are shown greyed out in Chronograph
-  Mappings with `· locked: `<owner>`` in the row and named in the tooltip/status message; their records
-  cannot be clicked, dragged or bound. Unticking a record on the plate that owns it frees it again
-  immediately (the row updates before the save round-trip), so it can be ticked again unless another
-  target/plate still maps it. A paper target's holes count as mapping their slice of the session. A
-  target's **first shot** range cannot be moved onto records already used elsewhere, and a new paper
-  target starts after the last shot already used in that session.
-- The list **starts at the target's first shot**: choosing a target (or changing its first shot) puts
-  that shot at the top, so shots 3, 4 and 6 are visible together instead of only the last one. Within the
-  same slice, marking holes only scrolls far enough to keep the shot being read in sight; that row carries
-  a blue edge.
-- Which rows are lit follows the **shots the holes actually read**, not just the first-shot range: if
-  hole 3 of Target 4 was linked to shot 15, rows 10, 11 and 15 are lit, 12 is not, and the header reads
-  `holes read 10, 11, 15`.
+- **A shot record belongs to one target/plate/hole only** within its session. Records already assigned to another target or plate using the same chronograph file are shown greyed out in Chronograph Mappings with `· locked: `<owner>`` in the row and named in the tooltip/status message; their records cannot be clicked, dragged or bound. Unticking a record on the plate that owns it frees it again immediately (the row updates before the save round-trip), so it can be ticked again unless another target/plate still maps it. A paper target's holes count as mapping their slice of the session. A target's **first shot** range cannot be moved onto records already used elsewhere, and a new paper target starts after the last shot already used in that session.
+- The list **starts at the target's first shot**: choosing a target (or changing its first shot) puts that shot at the top, so shots 3, 4 and 6 are visible together instead of only the last one. Within the same slice, marking holes only scrolls far enough to keep the shot being read in sight; that row carries a blue edge.
+- Which rows are lit follows the **shots the holes actually read**, not just the first-shot range: if hole 3 of Target 4 was linked to shot 15, rows 10, 11 and 15 are lit, 12 is not, and the header reads `holes read 10, 11, 15`.
 
 ---
 
-The **Entry** name at the top (and its row in the Entry list) is white in the dark theme and black in
-the light theme. As soon as anything is edited it turns **red** and stays red until you save —
-**File ▸ Save** or **⌘S** — when it goes back to normal. (Edits also write to disk as they happen, so
-nothing is lost; ⌘S commits a field still being typed in and clears the mark.)
+The **Entry** name at the top (and its row in the Entry list) is white in the dark theme and black in the light theme. As soon as anything is edited it turns **red** and stays red until you save — **File ▸ Save** or **⌘S** — when it goes back to normal. (Edits also write to disk as they happen, so nothing is lost; ⌘S commits a field still being typed in and clears the mark.)
 
 ## The cards (right)
 
@@ -335,8 +278,7 @@ gains `_2`).
 
 ### Conditions
 
-The day's weather and geometry — one set for the whole day. All optional, all in the units chosen for
-their quantity (each row has its own unit picker, which applies to this entry only):
+The day's weather and geometry — one set for the whole day. All optional, all in the units chosen for their quantity (each row has its own unit picker, which applies to this entry only):
 
 | Field | Meaning | On disk |
 |:---|:---|:---|
@@ -360,26 +302,14 @@ their quantity (each row has its own unit picker, which applies to this entry on
 | photo | paper only: the photograph; click the name to open it, **Replace…** to choose another | paper | `shotPlaces[].photo` (+ `photoSource`, the upload) |
 | visual | steel plate only: optional visualization picture (plate or range), with **+ / −** controls in the Steel card; stored in the entry's `photos/` folder | no | `targets[].visual` |
 
-The reference is set on the canvas: *Set reference*, click the two ends of a known length, type what
-it is in millimetres. Nothing can be measured until it is set.
+The reference is set on the canvas: *Set reference*, click the two ends of a known length, type what it is in millimetres. Nothing can be measured until it is set.
 
 ### Steel / plate targets
 
-A **steel / plate** target is for shooting steel with no paper target and no geometry: no measurement
-photo, reference, scale, aim/POI or overlay (an optional visual picture is just for reference). The target still carries its **distance** (for time
-to target, speed at target, Mach transition and spin) and can hold **multiple plates** (`Plate 1`,
-`Plate 2`, … — one target per plate or string, renamed by double-clicking its row).
+A **steel / plate** target is for shooting steel with no paper target and no geometry: no measurement photo, reference, scale, aim/POI or overlay (an optional visual picture is just for reference). The target still carries its **distance** (for time to target, speed at target, Mach transition and spin) and can hold **multiple plates** (`Plate 1`, `Plate 2`, … — one target per plate or string, renamed by double-clicking its row).
 
-- **Each plate is a full target.** It has its own **Load** card — the linked rifle/library selection,
-  gun/calibre, bullet, powder, charge, COAL, brass, primer, units, powder fill, load file and the
-  **copy #** dropdown from another plate on the page — exactly like a paper target. The report and
-  RTF/Word export print each steel plate's target/load table.
-- **Visual picture.** A steel plate can carry an optional picture — the plate being shot at or a
-  reference plate — purely as a visualization: select the plate and use the **visual** row in the
-  **Steel** card (`+` to add/replace, `−` to remove; click the filename to view). The picture is
-  stored in that entry's **`data/<entry>/photos/`** folder as `photos/steel_<plate-id>.<ext>` (the
-  same entry photo library as other pictures) and shown in the stage area; it is not used for
-  geometry, the overlay or the report.
+- **Each plate is a full target.** It has its own **Load** card — the linked rifle/library selection, gun/calibre, bullet, powder, charge, COAL, brass, primer, units, powder fill, load file and the **copy #** dropdown from another plate on the page — exactly like a paper target. The report and RTF/Word export print each steel plate's target/load table.
+- **Visual picture.** A steel plate can carry an optional picture — the plate being shot at or a reference plate — purely as a visualization: select the plate and use the **visual** row in the **Steel** card (`+` to add/replace, `−` to remove; click the filename to view). The picture is stored in that entry's **`data/<entry>/photos/`** folder as `photos/steel_<plate-id>.<ext>` (the same entry photo library as other pictures) and shown in the stage area; it is not used for geometry, the overlay or the report.
 - **Pick the session and its shots.** A steel plate starts with no session. Select the plate, then **click a
   chronograph file** in the left **Chronograph File(s)** list. The **Chronograph Mappings** list then
   shows that file's shots (scrolled to the records already selected for the plate/target when you
@@ -400,27 +330,15 @@ to target, speed at target, Mach transition and spin) and can hold **multiple pl
   that shot hit the plate. The `counted` tick excludes a row from the statistics (misses stay part of
   the shot count; an excluded shot is neither a hit nor a miss). Deleting a row (`−`) removes it from
   the plate without touching any chronograph file.
-- **Shots without a chronograph.** A steel plate does not need chrono data. Use the **+** in the
-  **Steel · Plate** card heading (above the Chronograph card) or the **+** above the shot table to
-  add a row with no chronograph record (`datasetShot: -1`), then set **HIT / MISS**
-  (and `counted` if needed) — add one row per shot fired. These rows count in the Steel card's
-  shots · hits · misses · hit %, count as rounds fired in the rifle's shoot history, and print in the
-  report with blank time/velocity; the Chronograph card stays empty for them. A chronograph record can
-  be linked later by dragging its row onto the unlinked shot row.
-- **What the cards show.** The **Steel** card shows shots · hits · misses · hit %, and its visual
-  picture; the **Chronograph** card shows the selected chronograph values; the Group card and all
-  group statistics (ES, W/H, MR, POI, ATZ, CEP) are absent because there is no paper geometry. The
-  canvas and toolbar are replaced by a steel summary of the page.
-- **Exports.** **Tools ▸ Export ▸ Overlay** is refused for steel pages (there is no overlay picture).
-  The report/RTF/Word export prints the page as steel: target/load tables, a hits/misses/hit % summary,
-  the chronograph table and a shot table with a **hit** column instead of x/y.
+- **Shots without a chronograph.** A steel plate does not need chrono data. Use the **+** in the **Steel · Plate** card heading (above the Chronograph card) or the **+** above the shot table to add a row with no chronograph record (`datasetShot: -1`), then set **HIT / MISS** (and `counted` if needed) — add one row per shot fired. These rows count in the Steel card's shots · hits · misses · hit %, count as rounds fired in the rifle's shoot history, and print in the report with blank time/velocity; the Chronograph card stays empty for them. A chronograph record can be linked later by dragging its row onto the unlinked shot row.
+- **What the cards show.** The **Steel** card shows shots · hits · misses · hit %, and its visual picture; the **Chronograph** card shows the selected chronograph values; the Group card and all group statistics (ES, W/H, MR, POI, ATZ, CEP) are absent because there is no paper geometry. The canvas and toolbar are replaced by a steel summary of the page.
+- **Exports.** **Tools ▸ Export ▸ Overlay** is refused for steel pages (there is no overlay picture). The report/RTF/Word export prints the page as steel: target/load tables, a hits/misses/hit % summary, the chronograph table and a shot table with a **hit** column instead of x/y.
 - **Rifle shoot history** counts all non-ignored steel shots (hits and misses) as rounds fired.
 - **Mix.** A single entry can contain both paper and steel pages; the two kinds coexist independently.
 
 ### Load · \<target\>
 
-The rifle and the load that made the target's holes. Everything except the gun and calibre is
-optional; the fields with a unit picker are stored in the entry's units on disk and in SI in memory.
+The rifle and the load that made the target's holes. Everything except the gun and calibre is optional; the fields with a unit picker are stored in the entry's units on disk and in SI in memory.
 
 | Field | Meaning | On disk |
 |:---|:---|:---|
@@ -457,146 +375,47 @@ and the record keeps that relative path plus the numbers read from it. The sourc
 the local copy stays the version that was used. **Tools ▸ Import ▸ Load…** / **Tools ▸ Open ▸ …** resolve that path
 inside the entry.
 
-**Reusable loads (`.slload`).** **Tools ▸ Export ▸ Load…** saves the current target's complete
-right-hand Load card as a ShootersLog `.slload` JSON file: `format:
-"shooterslog.slload"`, `version`, `saved_at`, a title, the cartridge **caliber** and
-**bullet diameter**, the target's **gun** (id/name), a **rifle snapshot** when a rifle profile is
-linked (name/make/model/calibre, bullet diameter, **barrel length `barrelLength_mm` and twist
-`twistLength_mm`**, barrel grooves/twist direction, action, chassis, zero range and notes — no serial
-numbers, licence details or photos; if no linked rifle profile, the target's gun name/calibre and
-barrel/twist values form the snapshot), and the full **load** (`LoadRef`: bullet
-make/model/lot/mass/length/BCs/tail/material, powder make/model/lot and `powder` data snapshot,
-charge, COAL, ogive, case headspace, neck tension, neck wall thickness, brass make/lot/case
-length/case volume, primer make/model/lot, seating depth, source, note, powder fill). **For a manual
-(or ShootersLog-defined) load, barrel length and twist are excluded from `load` and live only in
-`rifle`; a payload imported from `.csrload`/`.grtload`/QuickLoad keeps those fields as received
-under `load` as well.** The native save panel
-starts in `<logbook root>/loads/` and defaults to `<caliber>_<bullet weight>.slload` (for example
-`6.5_Creedmoor_147.slload`); the `title` and `load.title` are regenerated from the current
-calibre/bullet/powder/charge, never kept from an older file. The
-browser fallback writes a unique file there. Saved `.slload` definitions in the logbook's own
-`loads/` folder are automatically visible to **Tools ▸ Import ▸ Load…** without editing
-`loads.roots`. Loading a `.slload` replaces the target's load with the saved definition (`load.source = "slload"`, local copy
-path in the entry), sets the target's calibre/bullet diameter and rifle context, and keeps an
-existing linked rifle when the cartridge matches; a different cartridge shows the usual **Keep /
-Switch / Unlink** dialog. The target load's working barrel length/twist are taken from the target's
-active linked rifle (or the `.slload` rifle snapshot when there is none). A linked rifle with the
-same id in this logbook is reused when present,
-otherwise the saved gun name is shown. Editing any load field afterwards turns the source to `manual`
-as usual, while **Tools ▸ Export ▸ Load…** can store it again as a new definition. `.dat` and `.slload` files are always accepted
-by the load picker (`loads.extensions` gains `.dat` and `.slload` automatically) and the root `loads/` folder is
-ignored by git.
+**Reusable loads (`.slload`).** **Tools ▸ Export ▸ Load…** saves the current target's complete right-hand Load card as a ShootersLog `.slload` JSON file: `format: "shooterslog.slload"`, `version`, `saved_at`, a title, the cartridge **caliber** and  **bullet diameter**, the target's **gun** (id/name), a **rifle snapshot** when a rifle profile is linked (name/make/model/calibre, bullet diameter, **barrel length `barrelLength_mm` and twist `twistLength_mm`**, barrel grooves/twist direction, action, chassis, zero range and notes — no serial numbers, licence details or photos; if no linked rifle profile, the target's gun name/calibre and barrel/twist values form the snapshot), and the full **load** (`LoadRef`: bullet make/model/lot/mass/length/BCs/tail/material, powder make/model/lot and `powder` data snapshot, charge, COAL, ogive, case headspace, neck tension, neck wall thickness, brass make/lot/case length/case volume, primer make/model/lot, seating depth, source, note, powder fill). 
 
-From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and
-diameter — the ballistic coefficients (`g1bc`, `g7bc`), bullet length (`glen`), case volume (`casevol`),
-and also keeps a few details the card does not show: case length (`caselen`), seating depth (`gdepth`),
-barrel length (`xe`), twist length (`twistlen`), bullet tail height/diameters/type (`gtailh`,
-`gTailDiaA`, `gTailDiaB`, `gTailType`), UBCS code, material and the bullet/powder lot ids (`lotid`),
-stored as `caseLength_mm`, `seatingDepth_mm`, `barrelLength_mm`, `twistLength_mm`, `bulletTail_mm`,
-`bulletTailDiaA_mm`, `bulletTailDiaB_mm`, `bulletTailType`, `bulletUBCS`, `bulletMaterial`. It also reads the
-`<propellant>` block beside make/model/lot — `pcd` (bulk density, kg/m³), `pc` (material density), `Qex`
-(energy content, kJ/kg) and the burn parameters (`Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`, `tcc`, `tch`) —
-and snapshots them into `load.powder` (`mname`, `pname`, `pcd`, `pc`, `Qex`, …, `source: "load file"`).
-When the file names its cartridge, the target's **caliber** is set to that cartridge as well (even if
-the target previously had another caliber), so later rifle changes compare against the loaded load.
-If a rifle is linked and the file's cartridge differs from that rifle, the file is checked before it
-is copied into the entry and a warning offers **Keep rifle** (cancel the import), **Switch to
-&lt;matching rifle&gt;** (when a rifle profile with the file's cartridge exists, preferring the file's
-`GunName`), or **Unlink rifle & import**.
+**For a manual (or ShootersLog-defined) load, barrel length and twist are excluded from `load` and live only in `rifle`; a payload imported from `.csrload`/`.grtload`/QuickLoad keeps those fields as received under `load` as well.** The native save panel starts in `<logbook root>/loads/` and defaults to `<caliber>_<bullet weight>.slload` (for example `6.5_Creedmoor_147.slload`); the `title` and `load.title` are regenerated from the current calibre/bullet/powder/charge, never kept from an older file. 
 
-From a QuickLOAD `.dat` saved load (plain `name=value` lines in Latin-1/Windows-1252 with decimal commas; a file is a QuickLOAD load when it carries `pattyp`, `bultyp` and `pulver`) it reads the cartridge (`pattyp`, without a trailing `(CIP)` or leading inch-caliber point), the bullet description and maker from `bultyp` (the first `key=value` occurrence wins), bullet diameter (`buldia`, inches → mm), bullet mass (`bulgew`, gr), bullet length (`bullen`, inches → mm), case length (`hullen`), COAL (`patlan`), seating depth derived as `hullen + bullen − patlan`, case volume (`volful`, grains of water → ml), G1 BC (`mulbc1`), barrel length (`laflen`, inches → mm), powder (`pulver`) and charge (`powwht`, gr). It **does not read QuickLOAD's `.bul`/`.pro`/`.vol` databases**: those stay QuickLOAD's own data files, and a `.dat` that is not a QuickLOAD load (e.g. a `User Data:` report export) is refused and its copied file removed.
+The browser fallback writes a unique file there. Saved `.slload` definitions in the logbook's own `loads/` folder are automatically visible to **Tools ▸ Import ▸ Load…** without editing `loads.roots`. Loading a `.slload` replaces the target's load with the saved definition (`load.source = "slload"`, local copy path in the entry), sets the target's calibre/bullet diameter and rifle context, and keeps an existing linked rifle when the cartridge matches; a different cartridge shows the usual **Keep / Switch / Unlink** dialog. The target load's working barrel length/twist are taken from the target's active linked rifle (or the `.slload` rifle snapshot when there is none). A linked rifle with the same id in this logbook is reused when present, otherwise the saved gun name is shown. Editing any load field afterwards turns the source to `manual` as usual, while **Tools ▸ Export ▸ Load…** can store it again as a new definition. `.dat` and `.slload` files are always accepted by the load picker (`loads.extensions` gains `.dat` and `.slload` automatically) and the root `loads/` folder is ignored by git.
 
-**Load data libraries come from one active source per category.** Settings ▸ Programs holds the
-program base folders and binaries (with Browse… buttons) and the **Load data sources**: the active
-source for **Projectiles**, **Calibers** and **Propellants** (`Auto`, `ChamberSim`, `GRT`,
-[GMP (GRT Multi Platform)](https://github.com/XquiziT-Arms/GRTMultiPlatform/blob/master/README.md) or `Manual only`), plus optional explicit paths for ChamberSim's data
-folder, GRT's projectiles XML/JSON folder, GRT's plain SQLite database and **GMP's data folder**. The program/binary may be a `.app`, executable or shell
-script and may live outside the Home folder: a full binary path stays the launch pointer while Home
-is the base folder searched for data. Blank paths are found by **crawling the Home folder** (and
-nearby ancestors) for `projectiles`, `calibers` and `propellants` folders in either **JSON or XML**,
-and for GRT SQLite databases anywhere under the base — so ChamberSim's fixed layout and GRT's
-varying layouts both work. Only the active source is read, so the same bullet is not listed twice;
-without a readable library the Load card's powder/bullet/caliber fields render as plain manual entry
-boxes.
+From a ChamberSim `.csrload` it reads — beside title, bullet, powder, charge, COAL, mass and diameter — the ballistic coefficients (`g1bc`, `g7bc`), bullet length (`glen`), case volume (`casevol`), and also keeps a few details the card does not show: case length (`caselen`), seating depth (`gdepth`), barrel length (`xe`), twist length (`twistlen`), bullet tail height/diameters/type (`gtailh`, `gTailDiaA`, `gTailDiaB`, `gTailType`), UBCS code, material and the bullet/powder lot ids (`lotid`), stored as `caseLength_mm`, `seatingDepth_mm`, `barrelLength_mm`, `twistLength_mm`, `bulletTail_mm`, `bulletTailDiaA_mm`, `bulletTailDiaB_mm`, `bulletTailType`, `bulletUBCS`, `bulletMaterial`. It also reads the `<propellant>` block beside make/model/lot — `pcd` (bulk density, kg/m³), `pc` (material density), `Qex` (energy content, kJ/kg) and the burn parameters (`Ba`, `k`, `a0`, `a1`, `z1`, `z2`, `eta`, `pt`, `tcc`, `tch`) — and snapshots them into `load.powder` (`mname`, `pname`, `pcd`, `pc`, `Qex`, …, `source: "load file"`).
 
-**ChamberSim.** Its **propellant library** is read straight from `data/propellants/*.json`, the
-**projectile library** from `data/projectiles/*.json` through `/api/projectiles`, and the **caliber
-library** from `data/calibers/*.json` through `/api/calibers` — the ChamberSim application does not
-need to be running. With no explicit data folder, ShootersLog walks up from the ChamberSim home folder
-for those folders (and also checks `../data/...` beside the logbook). The JSON records carry bullet
-manufacturers, model names, weights, diameter, length, G1/G7 BCs, tail data and material, plus the
-C.I.P./SAAMI/wildcat cartridge records with their `c_F` bore and `c_Z` groove diameters, and `G1`
-bullet diameter for records without `c_Z`. Picking a powder snapshots its record with
-`source: "ChamberSim library"` into `load.powder`; picking a bullet imports make/model, mass, length,
-G1/G7 BC and tail fields and sets the target's **bullet diameter**.
+When the file names its cartridge, the target's **caliber** is set to that cartridge as well (even if the target previously had another caliber), so later rifle changes compare against the loaded load.
 
-**GRT.** GRT's projectiles, calibers and propellants are read without starting GRT. The resolution
-order is: an explicit **GRT plain SQLite database** path when configured; otherwise, when GRT is
-running, `GordonsReloadingTool.db` (or the version's GRT database) found anywhere under the GRT base;
-otherwise the decrypted **`GordonsReloadingTool.plain.db`** copy (made by GRT's `grt_decrypt_db.sh`);
-and finally the XML/JSON exports in a `projectiles`/`bullets` or `calibers`/`calibres` folder found
-under the base (and a `propellants`/`powders` folder for propellants if no database is readable).
-Encrypted SQLCipher databases (the stock `GordonsReloadingTool.db`) are detected by their file
-header and skipped safely rather than causing an error. XML values are URL-decoded; exports that
-contain the same record more than once are deduplicated by the **full record contents**
-(manufacturer, model, diameter, length, mass, BCs, tail geometry and pressure), so two records with
-the same name but different associated data are both kept. Projectile and powder records carry
-`source: "GRT projectiles"` / `"GRT database"` in the snapshot.
+If a rifle is linked and the file's cartridge differs from that rifle, the file is checked before it is copied into the entry and a warning offers **Keep rifle** (cancel the import), **Switch to &lt;matching rifle&gt;** (when a rifle profile with the file's cartridge exists, preferring the file's `GunName`), or **Unlink rifle & import**.
 
-**GMP (GRT Multi Platform).** GMP stores its libraries as GRT's own XML files:
-`Database/caliber.xml`, `Database/projectile.xml` and `Database/propellant.xml`. On macOS the
-shipped database lives inside the app bundle at
-`GRTMultiPlatform.app/Contents/MacOS/Database` (the `.app` is an ordinary folder, so ShootersLog
-reads it directly when the GMP binary/Home points at the bundle or its executable); on Windows and
-Linux it is the `Database` folder next to the program. The user's own entries are the same XML files
-in GMP's per-user folder — `%APPDATA%\GRTMultiPlatform` on Windows, `~/.config/GRTMultiPlatform` on
-Linux, `~/Library/Application Support/GRTMultiPlatform` on macOS — or a `UserData` folder next to a
-portable GMP. If the user edited the database in GMP (Extras ▸ Edit database), GMP uses the
-`Database` folder inside that user folder; the **GMP data folder** setting can point directly at
-that copy, at `GRTMultiPlatform.app/Contents/MacOS/Database`, or at any folder holding the XML files.
-ShootersLog reads the edited user `Database` first (skipping the shipped copy when it has records),
-adds the user's own XML entries, and turns the XML into the JSON library records the page uses.
+From a QuickLOAD `.dat` saved load (plain `name=value` lines in Latin-1/Windows-1252 with decimal commas; a file is a QuickLOAD load when it carries `pattyp`, `bultyp` and `pulver`) it reads the cartridge (`pattyp`, without a trailing `(CIP)` or leading inch-caliber point), the bullet description and maker from `bultyp` (the first `key=value` occurrence wins), bullet diameter (`buldia`, inches → mm), bullet mass (`bulgew`, gr), bullet length (`bullen`, inches → mm), case length (`hullen`), COAL (`patlan`), seating depth derived as `hullen + bullen − patlan`, case volume (`volful`, grains of water → ml), G1 BC (`mulbc1`), barrel length (`laflen`, inches → mm), powder (`pulver`) and charge (`powwht`, gr). It **does not read QuickLOAD's `.bul`/`.pro`/` vol` databases**: those stay QuickLOAD's own data files, and a `.dat` that is not a QuickLOAD load (e.g. a `User Data:` report export) is refused and its copied file removed.
 
-The **bullet make**, **bullet model**, **bullet mass**, **caliber** and **powder make/model**
-dropdowns appear only when their active library actually has records; the model list is filtered by
-the target's bullet diameter as above, and when the typed value is a cartridge's bore diameter (6.5 mm
-for 6.5 Creedmoor) the caliber record's groove diameter (6.71 mm) is also matched. Common abbreviations
-such as `6.5 CM` map to `6.5 Creedmoor`; `6 mm Creedmoor` uses its `G1` bullet diameter (6.17 mm).
-Calibers absent from the catalogue and records without a diameter source fall back to the rifle's
-`bulletDiameter_mm` when selected or to the user choosing make+diameter or make+model. There is no
-comparable library for **brass** or **primers** — ChamberSim's `data/physical/primers.json` only holds
-start-pressure constants for the nine primer types, GRT's database has no brass/primer tables — so
-those fields stay manual.
+**Load data libraries come from one active source per category.** Settings ▸ Programs holds the program base folders and binaries (with Browse… buttons) and the **Load data sources**: the active source for **Projectiles**, **Calibers** and **Propellants** (`Auto`, `ChamberSim`, `GRT`, [GMP (GRT Multi Platform)](https://github.com/XquiziT-Arms/GRTMultiPlatform/blob/master/README.md) or `Manual only`), plus optional explicit paths for ChamberSim's data folder, GRT's projectiles XML/JSON folder, GRT's plain SQLite database and **GMP's data folder**. The program/binary may be a `.app`, executable or shell script and may live outside the Home folder: a full binary path stays the launch pointer while Home is the base folder searched for data. Blank paths are found by **crawling the Home folder** (and nearby ancestors) for `projectiles`, `calibers` and `propellants` folders in either **JSON or XML**, and for GRT SQLite databases anywhere under the base — so ChamberSim's fixed layout and GRT's varying layouts both work. Only the active source is read, so the same bullet is not listed twice; without a readable library the Load card's powder/bullet/caliber fields render as plain manual entry boxes.
 
-**Each target may show its load in units of its own.** The unit picker beside a load value normally
-follows the settings (`Settings ▸ Units`); changing it here is saved **for that target only**, in the
-record as a deviation from `config.json` (`target.units`, e.g. `{"diameter": "mm"}`) — so on one page a
-6.5 CM target's bullet diameter reads `6.5 mm` while a .308 target's reads `0.3079 in`, and the report
-prints each target's load in its own unit. Choosing the default again removes the deviation.
+**ChamberSim.** Its **propellant library** is read straight from `data/propellants/*.json`, the **projectile library** from `data/projectiles/*.json` through `/api/projectiles`, and the **caliber library** from `data/calibers/*.json` through `/api/calibers` — the ChamberSim application does not need to be running. With no explicit data folder, ShootersLog walks up from the ChamberSim home folder for those folders (and also checks `../data/...` beside the logbook). The JSON records carry bullet manufacturers, model names, weights, diameter, length, G1/G7 BCs, tail data and material, plus the C.I.P./SAAMI/wildcat cartridge records with their `c_F` bore and `c_Z` groove diameters, and `G1` bullet diameter for records without `c_Z`. Picking a powder snapshots its record with `source: "ChamberSim library"` into `load.powder`; picking a bullet imports make/model, mass, length, G1/G7 BC and tail fields and sets the target's **bullet diameter**.
 
-A load read from a file keeps its **load source** (`chambersim`, `grt`, `slload`, `quickload`) and its file extension label as a link until it is edited. The moment any
-load field is edited — powder, charge, a lot number, COAL, case volume — the source becomes `manual`, the file path is cleared and the link disappears, because the numbers are no longer the file's. Editing the rifle's own rows
-(gun, calibre, bullet diameter) does not touch it: those are the target's, not the load's.
+**GRT.** GRT's projectiles, calibers and propellants are read without starting GRT. The resolution order is: an explicit **GRT plain SQLite database** path when configured; otherwise, when GRT is running, `GordonsReloadingTool.db` (or the version's GRT database) found anywhere under the GRT base; otherwise the decrypted **`GordonsReloadingTool.plain.db`** copy (made by GRT's `grt_decrypt_db.sh`); and finally the XML/JSON exports in a `projectiles`/`bullets` or `calibers`/`calibres` folder found under the base (and a `propellants`/`powders` folder for propellants if no database is readable).
 
-**Typing the rifle once.** Every target/plate after the first carries **copy from…** in its Load
-heading: pick another target on the **same or a previous target** (options are grouped by target
-label) and its rifle/load are copied — gun, calibre, bullet diameter, every load field, lots, case
-volume and the target's unit overrides included. Everything that is this target's own stays: its
-point of aim, its holes/shots and its card placements. So target 1 can be typed in full, a later
-target or plate on that or the next distance made a copy of it — each edited afterwards without
-touching the others.
+Encrypted SQLCipher databases (the stock `GordonsReloadingTool.db`) are detected by their file header and skipped safely rather than causing an error. XML values are URL-decoded; exports that contain the same record more than once are deduplicated by the **full record contents** (manufacturer, model, diameter, length, mass, BCs, tail geometry and pressure), so two records with the same name but different associated data are both kept. Projectile and powder records carry `source: "GRT projectiles"` / `"GRT database"` in the snapshot.
+
+**GMP (GRT Multi Platform).** GMP stores its libraries as GRT's own XML files: `Database/caliber.xml`, `Database/projectile.xml` and `Database/propellant.xml`. On macOS the shipped database lives inside the app bundle at `GRTMultiPlatform.app/Contents/MacOS/Database` (the `.app` is an ordinary folder, so ShootersLog reads it directly when the GMP binary/Home points at the bundle or its executable); on Windows and Linux it is the `Database` folder next to the program. The user's own entries are the same XML files in GMP's per-user folder — `%APPDATA%\GRTMultiPlatform` on Windows, `~/.config/GRTMultiPlatform` on Linux, `~/Library/Application Support/GRTMultiPlatform` on macOS — or a `UserData` folder next to a portable GMP. If the user edited the database in GMP (Extras ▸ Edit database), GMP uses the `Database` folder inside that user folder; the **GMP data folder** setting can point directly at that copy, at `GRTMultiPlatform.app/Contents/MacOS/Database`, or at any folder holding the XML files.
+
+ShootersLog reads the edited user `Database` first (skipping the shipped copy when it has records), adds the user's own XML entries, and turns the XML into the JSON library records the page uses.
+
+The **bullet make**, **bullet model**, **bullet mass**, **caliber** and **powder make/model** dropdowns appear only when their active library actually has records; the model list is filtered by the target's bullet diameter as above, and when the typed value is a cartridge's bore diameter (6.5 mm for 6.5 Creedmoor) the caliber record's groove diameter (6.71 mm) is also matched. Common abbreviations such as `6.5 CM` map to `6.5 Creedmoor`; `6 mm Creedmoor` uses its `G1` bullet diameter (6.17 mm).
+
+Calibers absent from the catalogue and records without a diameter source fall back to the rifle's `bulletDiameter_mm` when selected or to the user choosing make+diameter or make+model. There is no comparable library for **brass** or **primers** — ChamberSim's `data/physical/primers.json` only holds start-pressure constants for the nine primer types, GRT's database has no brass/primer tables — so those fields stay manual.
+
+**Each target may show its load in units of its own.** The unit picker beside a load value normally follows the settings (`Settings ▸ Units`); changing it here is saved **for that target only**, in the record as a deviation from `config.json` (`target.units`, e.g. `{"diameter": "mm"}`) — so on one page a 6.5 CM target's bullet diameter reads `6.5 mm` while a .308 target's reads `0.3079 in`, and the report prints each target's load in its own unit. Choosing the default again removes the deviation.
+
+A load read from a file keeps its **load source** (`chambersim`, `grt`, `slload`, `quickload`) and its file extension label as a link until it is edited. The moment any load field is edited — powder, charge, a lot number, COAL, case volume — the source becomes `manual`, the file path is cleared and the link disappears, because the numbers are no longer the file's. Editing the rifle's own rows (gun, calibre, bullet diameter) does not touch it: those are the target's, not the load's.
+
+**Typing the rifle once.** Every target/plate after the first carries **copy from…** in its Load heading: pick another target on the **same or a previous target** (options are grouped by target label) and its rifle/load are copied — gun, calibre, bullet diameter, every load field, lots, case volume and the target's unit overrides included. Everything that is this target's own stays: its point of aim, its holes/shots and its card placements. So target 1 can be typed in full, a later target or plate on that or the next distance made a copy of it — each edited afterwards without touching the others.
 
 ### Rifles (the rifle library)
 
-The rifle library lives in `rifles/` at the logbook root — beside `config.json` and `index.json`,
-not inside `data/` (which holds the entry folders). Each rifle has its own
-`rifles/<name>_<caliber>/rifle.json` and `rifles/<name>_<caliber>/photos/`. Open the library from
-**File ▸ Rifles…**, from the **Rifles** button (browser), or from the Load card's rifle dropdown
-(**Manage rifles…**). **Tools ▸ Import ▸ Rifle…** copies a rifle data pack (`<name>_<caliber>/` with
-`rifle.json` and `photos/`) from another folder/computer into `rifles/`.
+The rifle library lives in `rifles/` at the logbook root — beside `config.json` and `index.json`, not inside `data/` (which holds the entry folders). Each rifle has its own `rifles/<name>_<caliber>/rifle.json` and `rifles/<name>_<caliber>/photos/`. Open the library from **File ▸ Rifles…**, from the **Rifles** button (browser), or from the Load card's rifle dropdown (**Manage rifles…**). **Tools ▸ Import ▸ Rifle…** copies a rifle data pack (`<name>_<caliber>/` with `rifle.json` and `photos/`) from another folder/computer into `rifles/`.
 
-The dialog lists the rifles on the left with **+** (new) and **−** (delete); clicking a name shows
-its profile on the right in three tabs:
+The dialog lists the rifles on the left with **+** (new) and **−** (delete); clicking a name shows its profile on the right in three tabs:
 
 | Tab | Fields |
 |:---|:---|
@@ -606,73 +425,26 @@ its profile on the right in three tabs:
 | **Photos** | all rifle photos as a gallery: **Add photo…** selects **multiple** photos at once (first becomes primary if there is none yet), a star overlaid on each thumbnail (**★** primary, **☆** make this the primary — swaps it into the primary slot and moves the old primary into the extras), and a small **−** overlaid on each thumbnail removes it (removing the primary promotes the next one) |
 | **Registration** | barrel serial number, action serial number, gun license number, gun license issue date, gun license expiry date, created (read-only), modified (read-only), notes |
 
-- Every numeric measurement has a **unit dropdown**: it shows the default from Settings ▸ Units;
-  choosing another unit stores an override on that rifle field (`units`, e.g.
-  `{"barrelLength_mm": "in"}`) and changes only that field's display; values are kept in the base unit
-  internally. **Picatinny angle** and **scope mount cant** are numbers with a fixed `MOA` label;
-  **zero range** has its own `m` / `yd` picker (stored in metres, remembered in `zeroRangeUnit`).
-- **Clickable (i) hints:** the circle **i** beside **scope sight height** explains the difference
-  between mount height and sight height above bore; the one beside **scope units** explains MOA vs MRAD;
-  the one beside **scope mount cant** explains intentional MOA/MRAD cant vs accidental side tilt.
-  Hints open on click and close on a second click, outside click, Escape, scroll or tab change.
-- **created_at** is set when the rifle is added and preserved on update; **modified_at** is stamped every
-  time the rifle is saved. Entry records (`logbook.json`) carry the same two timestamps: `created_at` when
-  the entry is made and `modified_at` on every save.
+- Every numeric measurement has a **unit dropdown**: it shows the default from Settings ▸ Units; choosing another unit stores an override on that rifle field (`units`, e.g. `{"barrelLength_mm": "in"}`) and changes only that field's display; values are kept in the base unit internally. **Picatinny angle** and **scope mount cant** are numbers with a fixed `MOA` label; **zero range** has its own `m` / `yd` picker (stored in metres, remembered in `zeroRangeUnit`).
+- **Clickable (i) hints:** the circle **i** beside **scope sight height** explains the difference between mount height and sight height above bore; the one beside **scope units** explains MOA vs MRAD; the one beside **scope mount cant** explains intentional MOA/MRAD cant vs accidental side tilt. Hints open on click and close on a second click, outside click, Escape, scroll or tab change.
+- **created_at** is set when the rifle is added and preserved on update; **modified_at** is stamped every time the rifle is saved. Entry records (`logbook.json`) carry the same two timestamps: `created_at` when the entry is made and `modified_at` on every save.
 - The dialog can be **resized** by dragging the little tab in its bottom-right corner (min 640×420).
-- **Save** writes the edited rifle to its `rifles/<name>_<caliber>/rifle.json` (renaming the folder if name/caliber changed); **Close** with unsaved changes asks before
-  discarding; **−** asks before deleting (`Targets that used it keep the values already copied into
-  their entries`).
+- **Save** writes the edited rifle to its `rifles/<name>_<caliber>/rifle.json` (renaming the folder if name/caliber changed); **Close** with unsaved changes asks before discarding; **−** asks before deleting (`Targets that used it keep the values already copied into their entries`).
 
-**How the Load card uses it.** The Load card's top row is a **rifle dropdown**; selecting a rifle
-copies its basics into this logbook entry — `target.gun.id`/name (the link back to `rifles/`),
-`target.caliber`, `target.bulletDiameter_mm`, and the barrel length/twist values — so the user can
-still modify the copied values afterwards; the entry and the rifle library are separate copies.
-If the newly selected rifle's **caliber differs** from the target's current caliber and the
-target has load data, a three-way dialog explains the mismatch (e.g. `.308 Win.` vs `300 PRC` —
-same bullet diameter, different cases, volumes and charges) and offers **Keep load and switch**
-(the focused default), **Clear load and switch** (clears bullet, powder, brass, primer, lots,
-COAL/headspace and any `Load…` pointer), or **Cancel**. A custom/unrecognised caliber is treated
-as a warning and also defaults to keeping the fields. Choosing the same cartridge (including
-aliases such as `6.5 CM` = `6.5 Creedmoor`) preserves the load and only refreshes the
-rifle-specific diameter, barrel length and twist. The same Keep/Clear/Cancel rule applies when the
-Load card's **caliber** dropdown is changed while load data exists; without a link the caliber is
-a plain manual field. Changing the target caliber away from the linked rifle's cartridge also
-unlinks that rifle. The **rifle** label itself is a link that opens the linked rifle's profile in
-the Rifles dialog; a small **↗** button beside the rifle dropdown does the same, and **×** unlinks
-the rifle profile while keeping the copied caliber, diameter and load values in the target (an
-unlinked gun name, e.g. from a load file, is shown as a plain **gun** row). Deleting a rifle
-removes its folder from `rifles/` but leaves the copied values in existing entries.
+**How the Load card uses it.** The Load card's top row is a **rifle dropdown**; selecting a rifle copies its basics into this logbook entry — `target.gun.id`/name (the link back to `rifles/`), `target.caliber`, `target.bulletDiameter_mm`, and the barrel length/twist values — so the user can still modify the copied values afterwards; the entry and the rifle library are separate copies.
 
-**Report tab (shoot history).** The rifle dialog's **Report** tab shows the cached per-entry shoot
-history — `date`, `location`, `shots` and a **Total shots** row — plus `shots N of M entries · updated
-<date>`.
+If the newly selected rifle's **caliber differs** from the target's current caliber and the target has load data, a three-way dialog explains the mismatch (e.g. `.308 Win.` vs `300 PRC` — same bullet diameter, different cases, volumes and charges) and offers **Keep load and switch** (the focused default), **Clear load and switch** (clears bullet, powder, brass, primer, lots, COAL/headspace and any `Load…` pointer), or **Cancel**. A custom/unrecognised caliber is treated as a warning and also defaults to keeping the fields. Choosing the same cartridge (including aliases such as `6.5 CM` = `6.5 Creedmoor`) preserves the load and only refreshes the rifle-specific diameter, barrel length and twist. 
+The same Keep/Clear/Cancel rule applies when the Load card's **caliber** dropdown is changed while load data exists; without a link the caliber is a plain manual field. Changing the target caliber away from the linked rifle's cartridge also unlinks that rifle. The **rifle** label itself is a link that opens the linked rifle's profile in the Rifles dialog; a small **↗** button beside the rifle dropdown does the same, and **×** unlinks the rifle profile while keeping the copied caliber, diameter and load values in the target (an unlinked gun name, e.g. from a load file, is shown as a plain **gun** row). Deleting a rifle removes its folder from `rifles/` but leaves the copied values in existing entries.
 
-- **Update** scans `index.json` and each entry's `logbook.json` and adds only entries not yet reflected
-  (matching targets by `target.gun.id`; only **counted** holes — ignored/unmarked holes are left out —
-  and entries with no counted holes for this rifle are skipped).
+**Report tab (shoot history).** The rifle dialog's **Report** tab shows the cached per-entry shoot history — `date`, `location`, `shots` and a **Total shots** row — plus `shots N of M entries · updated <date>`.
+
+- **Update** scans `index.json` and each entry's `logbook.json` and adds only entries not yet reflected (matching targets by `target.gun.id`; only **counted** holes — ignored/unmarked holes are left out — and entries with no counted holes for this rifle are skipped).
 - **Count (reset)** clears the cached rows and scans every entry again.
-- Both cache their result on the rifle in its `rifle.json` (`shotCount`, `shotCountUpdatedAt`,
-  `shotUsage`) — the counter only changes when one of these buttons is pressed.
-- **Print rifle report** is a dedicated print on the rifle page: it prints the rifle's information
-  (including its primary photo stretched across the first page, units, dates and formatted dates) and
-  its shoot history (date · location · shots),
-  with **Total shots · Entries** in the summary at the top and the entries listed newest first, oldest
-  last, using the configured paper size and orientation. **File ▸ Print…** (⌘P) does the same while the
-  Rifles dialog is open; **File ▸ Save As…** (or **Tools ▸ Export ▸ Rifle…**, which first shows the
-  rifle list) saves the rifle report as **PDF**, **RTF** or **Word `.docx`**, starting in `data/report/`,
-  just like the entry report. The entry report's print and Save remain separate.
+- Both cache their result on the rifle in its `rifle.json` (`shotCount`, `shotCountUpdatedAt`, `shotUsage`) — the counter only changes when one of these buttons is pressed.
+- **Print rifle report** is a dedicated print on the rifle page: it prints the rifle's information (including its primary photo stretched across the first page, units, dates and formatted dates) and its shoot history (date · location · shots), with **Total shots · Entries** in the summary at the top and the entries listed newest first, oldest last, using the configured paper size and orientation. **File ▸ Print…** (⌘P) does the same while the Rifles dialog is open; **File ▸ Save As…** (or **Tools ▸ Export ▸ Rifle…**, which first shows the rifle list) saves the rifle report as **PDF**, **RTF** or **Word `.docx`**, starting in `data/report/`, just like the entry report. The entry report's print and Save remain separate.
 
-**Rifle photos.** The photos live in `rifles/<name>_<caliber>/photos/`; the rifle
-record keeps `photo` (the primary, shown on the Rifle tab and in the printed rifle report) and `photos`
-(the additional gallery). **Add photo…** in the Photos tab uploads several photos at once (native
-multi-file dialog via `PickFiles`, or a multiple file input in a browser); with no primary yet the first
-uploaded photo becomes the primary. Photos keep their own file name in `photos/`: adding the same
-picture again is treated as already attached (no duplicate file), and a different picture with an
-existing name is refused as a name collision instead of being silently renamed or overwritten. A star
-over a thumbnail makes that photo primary and moves the old primary into the gallery; the small **−**
-over a thumbnail removes it (saving the rifle also deletes the picture file from `photos/`; removing
-the primary promotes the next photo). The Rifle tab shows the primary photo only, as a larger
-preview (up to 360×220 px) — no upload/remove buttons there; clicking it opens the Photos tab.
+**Rifle photos.** The photos live in `rifles/<name>_<caliber>/photos/`; the rifle record keeps `photo` (the primary, shown on the Rifle tab and in the printed rifle report) and `photos` (the additional gallery). **Add photo…** in the Photos tab uploads several photos at once (native multi-file dialog via `PickFiles`, or a multiple file input in a browser); with no primary yet the first uploaded photo becomes the primary. Photos keep their own file name in `photos/`: adding the same picture again is treated as already attached (no duplicate file), and a different picture with an existing name is refused as a name collision instead of being silently renamed or overwritten. 
+A star over a thumbnail makes that photo primary and moves the old primary into the gallery; the small **−** over a thumbnail removes it (saving the rifle also deletes the picture file from `photos/`; removing the primary promotes the next photo). The Rifle tab shows the primary photo only, as a larger preview (up to 360×220 px) — no upload/remove buttons there; clicking it opens the Photos tab.
 
 ### Group · \<target\>
 
@@ -690,47 +462,20 @@ The group computed from the target's holes (holes ticked "counted" only):
 
 Below the cards: the **shot table** — one row per hole: `#`, `time`, `velocity`, `x`, `y`, `ign`, `−`.
 
-- **shot** — the session shot this hole reads: `3` (from the target's first shot) or a linked one
-  (highlighted). **Click a linked number to unlink it**: the hole stays, but reads no shot, so its time
-  and velocity go; click it again to read the target's range once more.
-- **time** and **velocity** are editable. Typing one stores it on that hole (and the hole stops reading
-  the session — the number is yours now).
-- **Hover a shot record** to see a small card with the shot line and the per-shot derivatives below it:
-  **energy**, **power factor**, **speed at target**, **time to target**, **supersonic→transonic** and
-  **spin** — each in the unit chosen for that quantity (energy in J or ft·lb, velocity in fps or m/s,
-  distance in m/yd/ft, …). Energy and power factor are the values the chronograph file itself carries
-  when it has them (Garmin CSV/XLSX), otherwise calculated from the velocity and the target's bullet
-  mass: `energy = ½·m·v²` (mass converted grains → kg), and
-  `power factor = bullet mass (gr) × velocity (fps) / 1000`. A value with no bullet mass and no file
-  value shows `—`. The table itself keeps its compact columns.
-- **Speed at target** is the retained velocity at the target's distance, calculated from the
-  shot's muzzle velocity, the load's **G7** ballistic coefficient (or **G1** when there is no G7; the
-  model used is shown, e.g. `(G7)`), and the day's air density from Conditions (temperature, pressure,
-  humidity; the standard atmosphere 15 °C / 1013.25 hPa / dry is used when they are absent). It
-  integrates the standard G7/G1 Mach-CD drag function as a point-mass over the distance; the drop,
-  crosswind and inclination do not change the speed at these ranges. Without a G1/G7 BC the card shows
-  `at target — (needs G1 or G7 BC)`.
-- **Time to target** is the flight time over the target's distance from the shot's muzzle velocity:
-  the same drag integration when a G7/G1 BC is present, otherwise `distance / muzzle velocity` at
-  constant speed. It shows `time to target — (needs a page distance)` when the page has no distance.
-- **Supersonic→transonic** is where and when the bullet's speed drops to the local speed of sound
-  (Mach 1) from the muzzle, integrating the G7/G1 drag function through the day's air; shown as
-  `supersonic→transonic (Mach 1) <distance> (<time>)`. Without a BC it shows `— (needs G1 or G7 BC)`;
-  a muzzle velocity already at or below Mach 1 is noted as at the muzzle.
-- **Spin** is muzzle rotation in rpm: `velocity (m/s) × 60 / (twist length (mm) / 1000)` from the load's
-  barrel twist (`twistLength_mm`, copied from the rifle or the load file).
-- **Drag a row from Chronograph Mappings onto a row** to make that hole read that shot. **One shot, one hole, one target/plate**: a shot
-  already read by another hole or assigned to another target/plate using the same session is refused
-  with the status bar naming its owner; free it there first.
-- Click the tick (`ign` column) to leave a hole out of the group: the hole turns grey on the page and
-  stops being counted.
+- **shot** — the session shot this hole reads: `3` (from the target's first shot) or a linked one (highlighted). **Click a linked number to unlink it**: the hole stays, but reads no shot, so its time and velocity go; click it again to read the target's range once more.
+- **time** and **velocity** are editable. Typing one stores it on that hole (and the hole stops reading the session — the number is yours now).
+- **Hover a shot record** to see a small card with the shot line and the per-shot derivatives below it: **energy**, **power factor**, **speed at target**, **time to target**, **supersonic→transonic** and **spin** — each in the unit chosen for that quantity (energy in J or ft·lb, velocity in fps or m/s, distance in m/yd/ft, …). Energy and power factor are the values the chronograph file itself carries when it has them (Garmin CSV/XLSX), otherwise calculated from the velocity and the target's bullet mass: `energy = ½·m·v²` (mass converted grains → kg), and `power factor = bullet mass (gr) × velocity (fps) / 1000`. A value with no bullet mass and no file value shows `—`. The table itself keeps its compact columns.
+- **Speed at target** is the retained velocity at the target's distance, calculated from the shot's muzzle velocity, the load's **G7** ballistic coefficient (or **G1** when there is no G7; the model used is shown, e.g. `(G7)`), and the day's air density from Conditions (temperature, pressure, humidity; the standard atmosphere 15 °C / 1013.25 hPa / dry is used when they are absent). It integrates the standard G7/G1 Mach-CD drag function as a point-mass over the distance; the drop, crosswind and inclination do not change the speed at these ranges. Without a G1/G7 BC the card shows `at target — (needs G1 or G7 BC)`.
+- **Time to target** is the flight time over the target's distance from the shot's muzzle velocity: the same drag integration when a G7/G1 BC is present, otherwise `distance / muzzle velocity` at constant speed. It shows `time to target — (needs a page distance)` when the page has no distance.
+- **Supersonic→transonic** is where and when the bullet's speed drops to the local speed of sound (Mach 1) from the muzzle, integrating the G7/G1 drag function through the day's air; shown as `supersonic→transonic (Mach 1) <distance> (<time>)`. Without a BC it shows `— (needs G1 or G7 BC)`; a muzzle velocity already at or below Mach 1 is noted as at the muzzle.
+- **Spin** is muzzle rotation in rpm: `velocity (m/s) × 60 / (twist length (mm) / 1000)` from the load's barrel twist (`twistLength_mm`, copied from the rifle or the load file).
+- **Drag a row from Chronograph Mappings onto a row** to make that hole read that shot. **One shot, one hole, one target/plate**: a shot already read by another hole or assigned to another target/plate using the same session is refused with the status bar naming its owner; free it there first.
+- Click the tick (`ign` column) to leave a hole out of the group: the hole turns grey on the page and stops being counted.
 - `−` deletes the hole; the remaining holes are renumbered.
 
 ### Chronograph (card)
 
-The session's numbers summarised over the speeds **this target actually uses**: one speed per counted
-hole (its linked chronograph shot, or a velocity typed into the hole), with ignored holes left out.
-Empty when the target has no session.
+The session's numbers summarised over the speeds **this target actually uses**: one speed per counted hole (its linked chronograph shot, or a velocity typed into the hole), with ignored holes left out. Empty when the target has no session.
 
 | Row | How it is calculated |
 |:---|:---|
@@ -745,29 +490,13 @@ Empty when the target has no session.
 
 ### Overlay cards (Group and Chronograph)
 
-The two boxes drawn on the page — and included in the exported picture and report when their tick is
-on — show the **Group** values (`shots`, `ES` and angle, `W / H`, `MR`, `POI`, `ATZ`, `CEP`)
-and the **Chronograph** values (`shots`, `average`, `sd (n−1)`, `sd (n)`, `spread`, `tof`, `s-t-s`,
-`spin`). The right-hand Group/Chronograph cards and the report measurement tables show the same
-selected rows as the overlays — all values always stay stored in `logbook.json`. Which values appear
-is set as a default in **Settings ▸ Overlay**
-(a tick box per value, saved in `config.json` as `overlay.group` / `overlay.chrono`). The **(i)**
-beside **Group** and **Chronograph** explains each value; the Group hint includes **ATZ**.
+The two boxes drawn on the page — and included in the exported picture and report when their tick is on — show the **Group** values (`shots`, `ES` and angle, `W / H`, `MR`, `POI`, `ATZ`, `CEP`) and the **Chronograph** values (`shots`, `average`, `sd (n−1)`, `sd (n)`, `spread`, `tof`, `s-t-s`, `spin`). The right-hand Group/Chronograph cards and the report measurement tables show the same selected rows as the overlays — all values always stay stored in `logbook.json`. Which values appear is set as a default in **Settings ▸ Overlay** (a tick box per value, saved in `config.json` as `overlay.group` / `overlay.chrono`). The **(i)** beside **Group** and **Chronograph** explains each value; the Group hint includes **ATZ**.
 
-**A tick mark beside the Group and Chronograph headings** in the right panel shows or hides that
-overlay box on the open target's page. A shown box keeps its stored position and can be dragged
-around the page; its position is pinned per target when the drag ends. The choice is saved in
-`logbook.json` as `target.overlayShow` (both cards are shown when an older record has no flag).
+**A tick mark beside the Group and Chronograph headings** in the right panel shows or hides that overlay box on the open target's page. A shown box keeps its stored position and can be dragged around the page; its position is pinned per target when the drag ends. The choice is saved in `logbook.json` as `target.overlayShow` (both cards are shown when an older record has no flag).
 
-**Right-click the Group or Chronograph box on the right — or its overlay box on the page —** to
-choose the values for the open target only. The choice is saved on that target as
-`target.overlay` (e.g. `{"group":["es","wh"],"chrono":["shots","average"]}`) in the entry's
-`logbook.json`, so the entry carries its own configuration; **Use defaults** there removes the
-override and returns to `config.json`.
+**Right-click the Group or Chronograph box on the right — or its overlay box on the page —** to choose the values for the open target only. The choice is saved on that target as `target.overlay` (e.g. `{"group":["es","wh"],"chrono":["shots","average"]}`) in the entry's `logbook.json`, so the entry carries its own configuration; **Use defaults** there removes the override and returns to `config.json`.
 
-The speeds are stored in m/s and displayed in the chosen velocity unit (`Settings ▸ Units`); the
-statistics are computed on the m/s values, so the unit only changes how they are shown. The report's
-session table prints the same five figures.
+The speeds are stored in m/s and displayed in the chosen velocity unit (`Settings ▸ Units`); the statistics are computed on the m/s values, so the unit only changes how they are shown. The report's session table prints the same five figures.
 
 ---
 
@@ -783,16 +512,9 @@ session table prints the same five figures.
 | **↺ 90°** | rotates the page's photograph 90° left after it was added (or replaced), turning the reference points, aim, holes, number placement and overlay boxes with it. Useful when a portrait/landscape phone photo came in sideways |
 | **Tools ▸ Export ▸ Overlay** | writes the **selected target's** overlay — the page's photograph with that target's marks and the ticked cards — to `output_artefacts/` (`<page>_t<n>_<calibre>_<powder>_<charge>_overlay.png`); needs a page and a target selected, with an aim, holes and a scale. The file appears under Photos with an `export` badge |
 
-`Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group
-circle; the selected target's cards are drawn when their Group/Chronograph ticks are on.
+`Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group circle; the selected target's cards are drawn when their Group/Chronograph ticks are on.
 
-**Every target also carries its number** — the same number the *Target Pages* list shows beside it — in a
-small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows
-the pointer; **click again (or press Enter) to place it**, or **Escape** to put it back where it was. The
-placement is stored as a fraction of the picture, so it is the same in the page, the exported overlay and
-the printed report, and is painted above the overlay cards so a card cannot cover it. Each target in
-the *Target Pages* list has a **№** toggle to remove its number from the page or add it back (`hideNumber`
-in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet's four groups apart.
+**Every target also carries its number** — the same number the *Target Pages* list shows beside it — in a small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows the pointer; **click again (or press Enter) to place it**, or **Escape** to put it back where it was. The placement is stored as a fraction of the picture, so it is the same in the page, the exported overlay and the printed report, and is painted above the overlay cards so a card cannot cover it. Each target in the *Target Pages* list has a **№** toggle to remove its number from the page or add it back (`hideNumber` in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet's four groups apart.
 
 ---
 
@@ -807,67 +529,30 @@ in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet'
 | **Window** | *Report* (⌘R) — the report as a tab · *Minimize* · *Zoom* · *Full Screen* |
 | **Help** | *Getting Started* · *About ShootersLog* · *Open Logbook Folder* |
 
-*Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one
-that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is
-shown. Anything else is refused with the reason. In the Report tab, *Save* (⌘S) writes the report
-as PDF, RTF or Word `.docx` into `data/report/`, while *Save As…* (⇧⌘S) and *Tools ▸ Export ▸
-Entry…* ask for the format and where to save it. *Tools ▸ Export ▸ Rifle…* first lists the rifle
-library, then asks for the format and where to save the chosen rifle's report. While the Rifles
-dialog is open, *Save* saves the rifle, *Print…* prints its report, and *Save As…* opens the format
-choices for the selected rifle. *Tools ▸ Export ▸ Overlay* keeps the selected target's PNG export
-in `output_artefacts/`.
+*Open…* takes a folder: a folder with `logbook.json` in it is one entry; a logbook folder (the one that holds `data/`, or whose own children are entries) is the logbook itself, and its newest entry is shown. Anything else is refused with the reason. In the Report tab, *Save* (⌘S) writes the report as PDF, RTF or Word `.docx` into `data/report/`, while *Save As…* (⇧⌘S) and *Tools ▸ Export ▸ Entry…* ask for the format and where to save it. *Tools ▸ Export ▸ Rifle…* first lists the rifle library, then asks for the format and where to save the chosen rifle's report. While the Rifles dialog is open, *Save* saves the rifle, *Print…* prints its report, and *Save As…* opens the format choices for the selected rifle. *Tools ▸ Export ▸ Overlay* keeps the selected target's PNG export in `output_artefacts/`.
 
-*Tools ▸ Import ▸ Entries…* takes one or more folders that are complete **entry data packs** — a
-directory holding `logbook.json` together with its `source_artefacts/`, `chrono/`, `output_artefacts/`
-and `loads/` folders. On macOS the folder panel allows selecting several entry folders at once; on
-Windows/Linux, or anywhere, you can also point it at a parent folder holding several entry folders.
-Each pack is validated first; a validation failure shows a popup naming the failing field/element
-(e.g. `entry.date: date "…" is not yyyy-mm-dd`). The imported folder is named from the entry's
-date/location/shooter; if that name already exists, a prompt lets you change the shooter or location
-and retry. Sources are untouched and the first imported entry is opened. This is how entries are
-backed up on one computer and restored on another.
+*Tools ▸ Import ▸ Entries…* takes one or more folders that are complete **entry data packs** — a directory holding `logbook.json` together with its `source_artefacts/`, `chrono/`, `output_artefacts/` and `loads/` folders. On macOS the folder panel allows selecting several entry folders at once; on Windows/Linux, or anywhere, you can also point it at a parent folder holding several entry folders.
 
-*Tools ▸ Import ▸ Rifle…* takes one or more rifle data packs (`<name>_<caliber>/` containing
-`rifle.json` and optionally `photos/`) and copies them into `rifles/`.
+Each pack is validated first; a validation failure shows a popup naming the failing field/element (e.g. `entry.date: date "…" is not yyyy-mm-dd`). The imported folder is named from the entry's date/location/shooter; if that name already exists, a prompt lets you change the shooter or location and retry. Sources are untouched and the first imported entry is opened. This is how entries are backed up on one computer and restored on another.
+
+*Tools ▸ Import ▸ Rifle…* takes one or more rifle data packs (`<name>_<caliber>/` containing `rifle.json` and optionally `photos/`) and copies them into `rifles/`.
 
 ---
 
 ## Report (Window ▸ Report)
 
-A tab beside *Logbook* in the title bar, holding the printable report of the open entry. While the
-**Report** tab is showing, **File ▸ Save** (⌘S) and **File ▸ Save As…** (⇧⌘S) first ask for the
-format — **PDF**, **RTF** (with tables and embedded pictures) or **Word document (.docx)** — then
-**Save** writes `data/report/Logbook_<entry>.<ext>` and **Save As…** opens the native save panel
-(starting in `data/report/`) to choose the name and place. **Tools ▸ Export ▸ Entry…** does the same
-from anywhere in the entry view, and **Tools ▸ Export ▸ Rifle…** does it for a rifle chosen from a
-list. **File ▸ Print…** (⌘P) opens the platform's print dialog (with *Save as PDF* as usual). In a
-browser, use the browser's own *File ▸ Print*.
+A tab beside *Logbook* in the title bar, holding the printable report of the open entry. While the **Report** tab is showing, **File ▸ Save** (⌘S) and **File ▸ Save As…** (⇧⌘S) first ask for the format — **PDF**, **RTF** (with tables and embedded pictures) or **Word document (.docx)** — then **Save** writes `data/report/Logbook_<entry>.<ext>` and **Save As…** opens the native save panel (starting in `data/report/`) to choose the name and place. **Tools ▸ Export ▸ Entry…** does the same from anywhere in the entry view, and **Tools ▸ Export ▸ Rifle…** does it for a rifle chosen from a list. **File ▸ Print…** (⌘P) opens the platform's print dialog (with *Save as PDF* as usual). In a browser, use the browser's own *File ▸ Print*.
 
-The heading is **ShootersLog** with the program's icon at the right of the heading line (no date
-— the day is in the table below). The report is rendered into the tab itself rather than into a frame,
-so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
-The paper — size and orientation — is the one chosen in **Settings ▸ Report** (default A4 portrait); the
-print dialog opens on that paper turned the right way. Page breaks are set for it (12 mm margins):
-a target starts a new sheet with its heading and first target together, and **every target is on one
-sheet of its own** — a page of four targets prints as four sheets, each holding that target's load table
-and its picture; no target is split across a page boundary. On a landscape sheet the load table and the
-picture share the row, so one target still fills one sheet.
+The heading is **ShootersLog** with the program's icon at the right of the heading line (no date — the day is in the table below). The report is rendered into the tab itself rather than into a frame, so **Print** prints the whole report — every page, picture and table — across as many sheets as it needs.
+
+The paper — size and orientation — is the one chosen in **Settings ▸ Report** (default A4 portrait); the print dialog opens on that paper turned the right way. Page breaks are set for it (12 mm margins): a target starts a new sheet with its heading and first target together, and **every target is on one sheet of its own** — a page of four targets prints as four sheets, each holding that target's load table and its picture; no target is split across a page boundary. On a landscape sheet the load table and the picture share the row, so one target still fills one sheet.
 
 What it prints, in order:
 
 1. **Entry** — date, shooter, location, coordinates, note.
 2. **Conditions** — temperature, pressure, humidity, wind, direction, inclination.
-3. **For each target** — on paper, its settings (distance, reference, scale, targets, photo),
-   then, for **each target on it**, the rifle and load table followed by **that target's own
-   picture**: the page's photograph carrying its aim, holes and group, its number, and its **two
-   overlay cards** (group and chronograph). A page of four targets is therefore printed four times —
-   once per target — each with its own group and its own cards. A **steel** page has no photo or
-   reference: its heading says `steel / plate` and each plate gets its target/load table only.
-4. **Measurements** (on a new page) — per paper target: the group table (holes, ES, W/H, MR, POI, ATZ,
-   CEP) and, for steel targets, a **shots · hits · misses · hit %** summary instead; then the session
-   table (shots, average, SD n−1, SD n, spread), the **chronograph file** the target reads, and the
-   shot table (#, **shot** in that file, time, velocity, **at target**, **energy**, **PF**, x, y or
-   **hit** on steel, counted).
+3. **For each target** — on paper, its settings (distance, reference, scale, targets, photo), then, for **each target on it**, the rifle and load table followed by **that target's own picture**: the page's photograph carrying its aim, holes and group, its number, and its **two overlay cards** (group and chronograph). A page of four targets is therefore printed four times — once per target — each with its own group and its own cards. A **steel** page has no photo or reference: its heading says `steel / plate` and each plate gets its target/load table only.
+4. **Measurements** (on a new page) — per paper target: the group table (holes, ES, W/H, MR, POI, ATZ, CEP) and, for steel targets, a **shots · hits · misses · hit %** summary instead; then the session table (shots, average, SD n−1, SD n, spread), the **chronograph file** the target reads, and the shot table (#, **shot** in that file, time, velocity, **at target**, **energy**, **PF**, x, y or **hit** on steel, counted).
 
 Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of megabytes.
 
@@ -875,17 +560,9 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ## Settings (ShootersLog ▸ Settings…)
 
-**Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`), **Time format** (`24h` or
-`12h`) and **Log level**. Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date
-format; chronograph times in the Chronograph Mappings list, drag envelope, hover card, time cells and report follow
-the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
+**Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`), **Time format** (`24h` or `12h`) and **Log level**. Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date format; chronograph times in the Chronograph Mappings list, drag envelope, hover card, time cells and report follow the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
 
-**Settings is the one place settings are edited.** Every setting in `config.json` has a field here — the
-file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs,
-Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps
-one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top
-right. *Help ▸ About ShootersLog* shows the version, what the application is for, the author’s contact and
-the Git repository as a clickable link.
+**Settings is the one place settings are edited.** Every setting in `config.json` has a field here — the file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs, Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top right. *Help ▸ About ShootersLog* shows the version, what the application is for, the author’s contact and the Git repository as a clickable link.
 
 | Tab | Fields |
 |:---|:---|
@@ -898,21 +575,13 @@ the Git repository as a clickable link.
 
 ### Units
 
-Each quantity has its own chosen unit (the default); an entry can carry its own units for a value, and a
-target's load can deviate per value again (stored on the target).
+Each quantity has its own chosen unit (the default); an entry can carry its own units for a value, and a target's load can deviate per value again (stored on the target).
 
-In the Settings dialog the fields take half of each row, so a full unit name or program path is
-readable rather than clipped.
+In the Settings dialog the fields take half of each row, so a full unit name or program path is readable rather than clipped.
 
-**Dialogs can be moved.** Drag the **Settings** window by its heading or tab bar, and drag
-the **photo viewer** by the picture itself to anywhere on screen; fields, tabs and buttons still work as
-usual. A dialog opens centred again the next time it is shown. Values are stored in the entry's units in the file and in SI in memory, so switching
-units never changes a number's meaning.
+**Dialogs can be moved.** Drag the **Settings** window by its heading or tab bar, and drag the **photo viewer** by the picture itself to anywhere on screen; fields, tabs and buttons still work as usual. A dialog opens centred again the next time it is shown. Values are stored in the entry's units in the file and in SI in memory, so switching units never changes a number's meaning.
 
-**Right panel.** The right-hand cards and shot table use the full panel width: the card grid
-and label/value columns are constrained with `minmax(0, 1fr)` and `min-width: 0` (including the
-Entry note textarea), so long values or a narrow resizer cannot push the right side of the panel
-past its column/window edge; everything fits inside the panel padding.
+**Right panel.** The right-hand cards and shot table use the full panel width: the card grid and label/value columns are constrained with `minmax(0, 1fr)` and `min-width: 0` (including the Entry note textarea), so long values or a narrow resizer cannot push the right side of the panel past its column/window edge; everything fits inside the panel padding.
 
 | Quantity | Choices | Base |
 |:---|:---|:---|
@@ -935,8 +604,7 @@ past its column/window edge; everything fits inside the panel padding.
 
 ### Interaction log
 
-Each time the program opens it creates a new `<logbook root>/logs/logbook_<datetime>.log` file (the
-`logs/` folder is ignored by git). Every interaction is timestamped and tagged with its level.
+Each time the program opens it creates a new `<logbook root>/logs/logbook_<datetime>.log` file (the `logs/` folder is ignored by git). Every interaction is timestamped and tagged with its level.
 
 **Levels: error, info, debug, trace (severity order).**
 
@@ -945,11 +613,7 @@ Each time the program opens it creates a new `<logbook root>/logs/logbook_<datet
 - **debug** — HTTP request details, autosaves (`PUT /api/entry/…`), config/library reads, menu actions.
 - **trace** — request URIs/content lengths, UI button clicks and field changes.
 
-**Settings ▸ Behaviour ▸ Log level** lets the user select one of the four levels (`config.json`
-`logLevel`, default `info`); the current log file path is shown beneath it. Changing the level while
-the program runs applies immediately on *Save*, writes the change line with the new level, and then
-continues logging at the new level. The current log file path is also returned by `/api/config`. The
-page posts UI events to `/api/log` (level-filtered by the server).
+**Settings ▸ Behaviour ▸ Log level** lets the user select one of the four levels (`config.json` `logLevel`, default `info`); the current log file path is shown beneath it. Changing the level while the program runs applies immediately on *Save*, writes the change line with the new level, and then continues logging at the new level. The current log file path is also returned by `/api/config`. The page posts UI events to `/api/log` (level-filtered by the server).
 
 ---
 
@@ -982,15 +646,9 @@ page posts UI events to `/api/log` (level-filtered by the server).
     └── ../Makefile                 arm64 / linux / win / run
 ```
 
-Keeping the records in `data/` and the program in `app/` means the two never mix: `data/` is what
-you back up or move to another machine, `app/` is what you replace when there is a new version. The
-root itself holds the settings (`config.json`), the derived index (`index.json` with `entries` and `rifles`), the rifle library (`rifles/`)
-and its `photos/` folder), the launcher and the documents. On first start in an empty folder the root
-is bootstrapped: `config.json`, `index.json` (`{"entries":[],"rifles":[]}`), `data/` (with
-`data/report/` for saved report PDFs) and `rifles/` are created.
+Keeping the records in `data/` and the program in `app/` means the two never mix: `data/` is what you back up or move to another machine, `app/` is what you replace when there is a new version. The root itself holds the settings (`config.json`), the derived index (`index.json` with `entries` and `rifles`), the rifle library (`rifles/`) and its `photos/` folder), the launcher and the documents. On first start in an empty folder the root is bootstrapped: `config.json`, `index.json` (`{"entries":[],"rifles":[]}`), `data/` (with `data/report/` for saved report PDFs) and `rifles/` are created.
 
-**`index.json`** stays in the root (not in `data/`) and is derived: written on every save, never
-edited by hand, rebuilt when missing.
+**`index.json`** stays in the root (not in `data/`) and is derived: written on every save, never edited by hand, rebuilt when missing.
 
 **`logbook.json`** holds the entry in the units it was measured in:
 
@@ -1029,12 +687,9 @@ edited by hand, rebuilt when missing.
 }
 ```
 
-Pixels (`aim`, `reference.from/to`) and card placements (`panel`, `panelChrono`) are stored as they are
-— pixels and fractions of the picture — never converted with the units.
+Pixels (`aim`, `reference.from/to`) and card placements (`panel`, `panelChrono`) are stored as they are — pixels and fractions of the picture — never converted with the units.
 
-A steel target has `"kind": "steel"` and no measurement photo/reference/scale; a plate's optional
-visualization picture is `"visual": "photos/…"` on its target and its `impacts` are shot rows
-with `datasetShot` and `"hit": true` (omitted = miss), for example:
+A steel target has `"kind": "steel"` and no measurement photo/reference/scale; a plate's optional visualization picture is `"visual": "photos/…"` on its target and its `impacts` are shot rows with `datasetShot` and `"hit": true` (omitted = miss), for example:
 
 ```json
 { "id": "P-…", "label": "300 m", "distance_m": 300, "kind": "steel",
@@ -1044,18 +699,13 @@ with `datasetShot` and `"hit": true` (omitted = miss), for example:
                   { "n": 2, "x_mm": 0, "y_mm": 0, "dataset": "D-…", "datasetShot": 2 } ] } ] }
 ```
 
-A paper target's holes follow its default session (`"dataset"` on the target + `"firstShot"`), or a
-hole can name its own `"dataset"` and `"datasetShot"` when linked from another chronograph file.
-Steel plate rows always carry their own `"dataset"` and `"datasetShot"`, so one plate can mix files.
+A paper target's holes follow its default session (`"dataset"` on the target + `"firstShot"`), or a hole can name its own `"dataset"` and `"datasetShot"` when linked from another chronograph file. Steel plate rows always carry their own `"dataset"` and `"datasetShot"`, so one plate can mix files.
 
-The plate `visual` path is relative to the entry; the file lives in `data/<entry>/photos/` and is
-only a visual reference. Older `shotPlaces[].visual` root-photos references are migrated onto the
-first plate on startup.
+The plate `visual` path is relative to the entry; the file lives in `data/<entry>/photos/` and is only a visual reference. Older `shotPlaces[].visual` root-photos references are migrated onto the first plate on startup.
 
 ### rifles/
 
-`rifles/` sits at the logbook root beside `config.json` and `index.json`. It is the **rifle library**
-managed by **File ▸ Rifles…** (the library dialog):
+`rifles/` sits at the logbook root beside `config.json` and `index.json`. It is the **rifle library** managed by **File ▸ Rifles…** (the library dialog):
 
 ```json
 {
@@ -1118,19 +768,9 @@ managed by **File ▸ Rifles…** (the library dialog):
 | `created_at`, `modified_at` | timestamps: created when added, modified on every profile save |
 | `shotCount`, `shotCountUpdatedAt`, `shotUsage` | cached shoot history from the **Report** tab: total counted shots, when it was last updated, one row per entry (`entryId`, `dir`, `date`, `location`, `shots`). Only changed by **Update** / **Count (reset)** |
 
-**File ▸ Rifles… functionality.** The library dialog has the rifle list on the left with **+** (new) and
-**−** (delete, with confirmation; entries keep the values already copied to them); picking a name shows
-the tabs **Rifle · Barrel & Action · Trigger, Sights & Muzzle · Registration · Photos · Report**. Every
-measured field has the Settings default unit and its own unit dropdown; the dialog can be resized by
-the bottom-right tab; **Save** writes to `rifles.json` (atomic, directly — no external service), **Close**
-asks before discarding unsaved edits. **Photos** manages the whole gallery with multiple upload, the star
-to choose the primary/favourite and the small **−** to remove; the **Report** tab caches the per-entry
-shoot history (**Update** adds only entries not yet reflected, only counted holes are counted; **Count
-(reset)** clears and scans `index.json` plus every `logbook.json` again) and holds **Print rifle report**,
-which prints the rifle's information and its history (total shots and entry count in the top summary,
-newest entry first). The **Load** card's top dropdown copies a rifle's basics into the entry, its
-**rifle** label and **↗** button reopen the linked rifle's profile, and **×** unlinks the profile
-while keeping the copied values.
+**File ▸ Rifles… functionality.** The library dialog has the rifle list on the left with **+** (new) and **−** (delete, with confirmation; entries keep the values already copied to them); picking a name shows the tabs **Rifle · Barrel & Action · Trigger, Sights & Muzzle · Registration · Photos · Report**. 
+Every measured field has the Settings default unit and its own unit dropdown; the dialog can be resized by the bottom-right tab; **Save** writes to `rifles.json` (atomic, directly — no external service), **Close** asks before discarding unsaved edits.
+**Photos** manages the whole gallery with multiple upload, the star to choose the primary/favourite and the small **−** to remove; the **Report** tab caches the per-entry shoot history (**Update** adds only entries not yet reflected, only counted holes are counted; **Count (reset)** clears and scans `index.json` plus every `logbook.json` again) and holds **Print rifle report**, which prints the rifle's information and its history (total shots and entry count in the top summary, newest entry first). The **Load** card's top dropdown copies a rifle's basics into the entry, its **rifle** label and **↗** button reopen the linked rifle's profile, and **×** unlinks the profile while keeping the copied values.
 
 ---
 
@@ -1144,31 +784,23 @@ while keeping the copied values.
 | Labradar — `*.csv` | Report export |
 | MagnetoSpeed — `.CSV` | one session per series in the file |
 
-The same session saved as a CSV, an XLSX and a FIT file is **one session with three files**: the
-richest reading is kept as the primary (the one the targets read), the others are listed as alternate
-encodings and clicking them changes nothing. (The FIT carries no energy or power factor; where the file
-gives none, the logbook calculates them from the velocity and the target's bullet mass.)
+The same session saved as a CSV, an XLSX and a FIT file is **one session with three files**: the richest reading is kept as the primary (the one the targets read), the others are listed as alternate encodings and clicking them changes nothing. 
+(The FIT carries no energy or power factor; where the file gives none, the logbook calculates them from the velocity and the target's bullet mass.)
 
-Each paper target reads a **slice** of its default session: `firstShot` plus one shot per hole. A
-new paper target on a page starts where the previous ones ended. A hole can explicitly linked to a
-record from any chronograph file (`impact.dataset` + `datasetShot`), so one target may mix files;
-steel plates store their own dataset on each selected shot row. Clicking a Chronograph File just
-chooses which session's shots the **Chronograph Mappings** list shows (the file is not exclusive to a
-target/page; it can serve any number of them), and an empty paper target takes the clicked file as
-its default slice.
+Each paper target reads a **slice** of its default session: `firstShot` plus one shot per hole. 
+A new paper target on a page starts where the previous ones ended. A hole can explicitly linked to a record from any chronograph file (`impact.dataset` + `datasetShot`), so one target may mix files; steel plates store their own dataset on each selected shot row. 
+Clicking a Chronograph File just chooses which session's shots the **Chronograph Mappings** list shows (the file is not exclusive to a target/page; it can serve any number of them), and an empty paper target takes the clicked file as its default slice.
 
 ---
 
 ## Interactions worth knowing
 
 - **A page's photo picker** opens the platform's panel (the browser version cannot read a path).
-- **Cards on the page** are dragged by their body; positions are fractions of the picture, so they
-  survive a resize.
+- **Cards on the page** are dragged by their body; positions are fractions of the picture, so they survive a resize.
 - **Rename** a page or a target by double-clicking it in the sidebar.
 - **⌘S** commits the field you are in before saving — you never have to click away first.
 - **Every change saves itself**; the status bar says what happened last.
-- A question always appears as a dialog in the window (not a system alert), with the consequence
-  spelled out and the verb on the button.
+- A question always appears as a dialog in the window (not a system alert), with the consequence spelled out and the verb on the button.
 
 ---
 
@@ -1180,9 +812,7 @@ go test ./...
 go vet ./...
 ```
 
-The chronograph readers are tested against Garmin (CSV, XLSX, FIT), MagnetoSpeed and Labradar fixtures
-in `testdata/`; the store against the document format (units, panels, sessions, index); the group
-statistics against vectors; the renderer against a page of several targets.
+The chronograph readers are tested against Garmin (CSV, XLSX, FIT), MagnetoSpeed and Labradar fixtures in `testdata/`; the store against the document format (units, panels, sessions, index); the group statistics against vectors; the renderer against a page of several targets.
 
 ---
 *End of Document*

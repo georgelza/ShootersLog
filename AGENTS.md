@@ -38,7 +38,7 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   check and, where the logic is testable, a Go test.
 - **Formatting.** Run `gofmt -w` on changed Go files; match the existing Allman-like/Go style and
   the page's existing JS/CSS conventions. Never reformat untouched code in the same change.
-- **Version.** The application version lives in `VERSION ?= 0.22.0` at the top of the root
+- **Version.** The application version lives in `VERSION ?= 0.22.1` at the top of the root
   `Makefile` and is passed with `-ldflags "-X main.version=$(VERSION)"`; keep `app/wails.json`
   `productVersion` in step if the version changes.
 - **UI stays usable.** Readable labels, consistent capitalisation, clickable **(i)** hints for
@@ -108,9 +108,10 @@ make deploy           # build all three platforms and package into deploy/
 
 - **Units and settings.** `config.json` keys include `units` (length, velocity, energy, angular, atz,
   diameter, mass, charge, coal, headspace, volume, temperature, pressure, wind, direction),
-  `loads.roots/extensions/maxDepth`, `apps.<program>.home/.binary` (ChamberSim, GRT, QuickLoad),
-  `dataSources` (active source per projectiles/calibers/propellants plus explicit ChamberSim data,
-  GRT projectiles XML and GRT SQLite paths), `report.pageSize/orientation`,
+  `loads.roots/extensions/maxDepth`, `apps.<program>.home/.binary` (ChamberSim, GRT, GMP, QuickLoad),
+  `dataSources` (active source per projectiles/calibers/propellants — `auto`/`chambersim`/`grt`/`gmp`/`none`
+  — plus explicit ChamberSim data, GRT projectiles XML/SQLite and `gmpData` paths; Auto order is
+  ChamberSim, GRT, GMP), `report.pageSize/orientation`,
   `overlay.group/chrono` (default overlay rows), `referenceLength_mm/Unit`, `zoomStep`, `wheelZoom`,
   `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat`, `logLevel` (`error`/`info`/`debug`/`trace`),
   `welcomeSeen` (first-run Getting Started dialog dismissed) and `listen`. Per-target unit
@@ -154,8 +155,16 @@ make deploy           # build all three platforms and package into deploy/
   `.csrload`/`.grtload`/`.dat`/`.slload` show as a link while unchanged; it reveals the stored file
   in Finder (`open -R`) / File Explorer (`/select,`) / `xdg-open` folder on Linux (in-page browser
   fallback only in devserver). Editing clears the path and shows plain `manual` with no link.
-  `Tools ▸ Open ▸ ChamberSim/GRT/QuickLoad` are greyed until Home and Binary are configured and
-  open a referenced `.csrload`/`.grtload`/`.dat` automatically. QuickLOAD is Windows-only:
+  `Tools ▸ Open ▸ ChamberSim/GRT/GMP/QuickLoad` are greyed until Home and Binary are configured and
+  open a referenced `.csrload`/`.grtload`/`.dat` automatically. GMP (GRT Multi Platform) has its own
+  `apps.gmp` home + binary and uses the same `.grtload` files as GRT: Tools ▸ Open ▸ GMP sends source
+  `gmp`; `.grtload` without an explicit source still defaults to GRT. GMP's XML Database
+  (`caliber.xml`/`projectile.xml`/`propellant.xml`, GRT's own schema) is a load-data source: read
+  from `<user>/Database` first (edited DB, standard user config folder or `UserData` next to a
+  portable GMP), then the user's own XML entries, then the shipped `<program>/Database` — on macOS
+  `GRTMultiPlatform.app/Contents/MacOS/Database` when GMP Home/Binary points at the bundle or its
+  executable. `dataSources.gmpData` can point straight at that folder/bundle; `.app` files are read
+  directly as folders. QuickLOAD is Windows-only:
   `QLOADFW.EXE` is its binary, typically under `C:\Program Files (x86)\QuickLOAD`, with shared data
   under `C:\Users\Public\Documents\QuickLOAD\data` (`bullets` `.bul`, `powders` `.pro`,
   `calibers` `.vol`) or the program folder on older versions; Settings ▸ Programs shows these paths.
@@ -178,6 +187,16 @@ make deploy           # build all three platforms and package into deploy/
   HIT/MISS (`hit`) and later linked by dragging a
   Chronograph Mappings row onto it; a row's `−` deletes it without touching chrono files, and
   unlinked steel rows still count as shots/hits/misses in the cards and report (no chrono readings).
+- **Settings ▸ Programs layout.** Programs is a subtab bar (**ChamberSim**, **GRT**, **GMP**, **QuickLoad**,
+  **User Config**) with a green tick on a program tab when that program has Home + Binary or a data
+  path configured (refreshed live). Each program tab owns its Home folder, Program/binary and data
+  fields (ChamberSim data folder; GRT projectiles folder + GRT plain SQLite database; GMP data
+  folder; QuickLoad has none); the auto-crawl explanations are clickable (i) hints beside the field
+  labels, not placeholders. User Config holds the Projectiles/Calibers/Propellants active-source
+  selectors. Folder Browse… panels set Wails `TreatPackagesAsDirectories: true` so macOS `.app`
+  bundles can be entered, and `folderDialogStart()` opens an `.app`/executable starting path at
+  `Contents/MacOS` (e.g. to select `GRTMultiPlatform.app/Contents/MacOS/Database`); data-path
+  Browse uses the program's Binary/Home as fallback start when the field is blank.
 - **Tests.** Existing suites: `internal/config`, `internal/store` (entries, rifles, units), `internal/chrono`,
   `internal/loadfile`, `internal/groupmath`, `internal/render` (cards, overlays), `internal/httpserver`
   (derive, trajectory, loads, rotation) and root `app_test.go`. Run all of them before committing.

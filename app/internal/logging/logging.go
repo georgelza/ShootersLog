@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   logging
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   logging.go
 //   Created               :   20 Dec 2026
 //   Revised               :   20 Dec 2026 @ 13:45

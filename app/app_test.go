@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   app_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   What the Open panel can be pointed at: an entry, a logbook, or neither.
 //
@@ -37,7 +37,7 @@ import (
 
 func TestProgramConfiguredForToolsOpen(t *testing.T) {
 	a := &App{config: config.Default()}
-	for _, role := range []string{"chambersim", "grt", "quickload"} {
+	for _, role := range []string{"chambersim", "grt", "gmp", "quickload"} {
 		if a.programConfigured(role) {
 			t.Errorf("%s should not be configured by default", role)
 		}
@@ -49,6 +49,14 @@ func TestProgramConfiguredForToolsOpen(t *testing.T) {
 	a.config.Apps.GRT = config.Program{Home: "grt"}
 	if a.programConfigured("grt") {
 		t.Error("grt without binary should be greyed out")
+	}
+	a.config.Apps.GMP = config.Program{Home: "gmp", Binary: "GMP.exe"}
+	if !a.programConfigured("gmp") {
+		t.Error("gmp with home and binary should be configured")
+	}
+	a.config.Apps.GMP = config.Program{Home: "gmp"}
+	if a.programConfigured("gmp") {
+		t.Error("gmp without binary should be greyed out")
 	}
 }
 
@@ -91,6 +99,31 @@ func TestDialogStart(t *testing.T) {
 	}
 	if got := a.dialogStart(""); got != root {
 		t.Errorf("empty start = %q, want root %q", got, root)
+	}
+}
+
+// A folder Browse… panel pointed at a macOS .app bundle starts inside its Contents/MacOS folder
+// (where bundled data such as GRTMultiPlatform.app/Contents/MacOS/Database lives).
+func TestFolderDialogStartOpensAppContents(t *testing.T) {
+	root := t.TempDir()
+	a := &App{root: root}
+	app := filepath.Join(root, "GRTMultiPlatform.app")
+	macOS := filepath.Join(app, "Contents", "MacOS")
+	if err := os.MkdirAll(filepath.Join(macOS, "Database"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.folderDialogStart(app); got != macOS {
+		t.Errorf("folderDialogStart(.app) = %q, want %q", got, macOS)
+	}
+	bin := filepath.Join(macOS, "GRTMultiPlatform")
+	if err := os.WriteFile(bin, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.folderDialogStart(bin); got != macOS {
+		t.Errorf("folderDialogStart(exe in app) = %q, want %q", got, macOS)
+	}
+	if got := a.folderDialogStart(filepath.Join(macOS, "Database")); got != filepath.Join(macOS, "Database") {
+		t.Errorf("folderDialogStart(Database) = %q, want itself", got)
 	}
 }
 

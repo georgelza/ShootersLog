@@ -5,15 +5,16 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   sources.go
 //   Created               :   20 Dec 2026
-//   Revised               :   20 Dec 2026 @ 12:00
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   Where the load-data libraries (projectiles, calibers, propellants) come from: the active source
 //   chosen in Settings, read from ChamberSim's JSON folders, GRT's projectiles/calibers XML
-//   folders or GRT's SQLite database. When no source is readable the library is empty and the page
-//   keeps the manual entry boxes.
+//   folders or GRT's SQLite database, or GMP's Database/user XML files (including inside a macOS
+//   .app bundle). When no source is readable the library is empty and the page keeps the manual
+//   entry boxes.
 //
 //   Functions/Types:
 //       type grtVar struct
@@ -31,6 +32,15 @@
 //       func loadGRTDBProjectiles()
 //       func loadGRTDBPropellants()
 //       func loadGRTDBCalibers()
+//       func (Server) gmpProgramBase()
+//       func gmpBundleMacOSDir()
+//       func gmpPathDirs()
+//       func (Server) gmpUserRoots()
+//       func (Server) gmpSourcesFor()
+//       func loadGMPRecords()
+//       func (Server) loadGMPProjectiles()
+//       func (Server) loadGMPCalibers()
+//       func (Server) loadGMPPropellants()
 //       func isPlainSQLite()
 //
 //   License:
@@ -110,6 +120,8 @@ func (s *Server) activeSource(which string) string {
 		return "chambersim"
 	case "grt":
 		return "grt"
+	case "gmp":
+		return "gmp"
 	case "none", "manual":
 		return "none"
 	default:
@@ -144,6 +156,12 @@ func (s *Server) projectileLibrary() BulletLibrary {
 			return BulletLibrary{Source: source, Projectiles: recs}
 		}
 	}
+	if choice == "auto" || choice == "gmp" {
+		recs, source := s.loadGMPProjectiles()
+		if len(recs) > 0 {
+			return BulletLibrary{Source: source, Projectiles: recs}
+		}
+	}
 	return lib
 }
 
@@ -173,6 +191,12 @@ func (s *Server) caliberLibrary() CaliberLibrary {
 			return CaliberLibrary{Source: source, Calibers: recs}
 		}
 	}
+	if choice == "auto" || choice == "gmp" {
+		recs, source := s.loadGMPCalibers()
+		if len(recs) > 0 {
+			return CaliberLibrary{Source: source, Calibers: recs}
+		}
+	}
 	return lib
 }
 
@@ -198,6 +222,12 @@ func (s *Server) propellantLibrary() PropellantLibrary {
 	}
 	if choice == "auto" || choice == "grt" {
 		recs, source := s.loadGRTPropellants()
+		if len(recs) > 0 {
+			return PropellantLibrary{Source: source, Propellants: recs}
+		}
+	}
+	if choice == "auto" || choice == "gmp" {
+		recs, source := s.loadGMPPropellants()
 		if len(recs) > 0 {
 			return PropellantLibrary{Source: source, Propellants: recs}
 		}
@@ -586,6 +616,270 @@ func (s *Server) grtSQLiteCandidates() []string {
 	}
 	out = append(out, plain...)
 	return out
+}
+
+// ---- GMP (GRT Multi Platform) -------------------------------------------------------------
+//
+// GMP stores its library as GRT's own XML files: Database/{caliber,projectile,propellant}.xml.
+// On macOS the shipped Database is inside GRTMultiPlatform.app/Contents/MacOS/Database; on Windows
+// and Linux it sits next to the program. The user's own XML entries live in GMP's per-user folder
+// (os.UserConfigDir()/GRTMultiPlatform: %APPDATA% on Windows, ~/.config on Linux,
+// ~/Library/Application Support on macOS) or a UserData folder next to a portable GMP. If the user
+// has edited the database in GMP (Extras ▸ Edit database), GMP uses <user>/Database instead of the
+// shipped one, so that copy is read first.
+
+// gmpProgramBase is GMP's program folder. A macOS .app bundle (Home or Binary pointing at the
+// bundle, or anywhere inside it) resolves to its Contents/MacOS folder, where GMP keeps Database.
+func (s *Server) gmpProgramBase() string {
+	if s.Config == nil {
+		return ""
+	}
+	root := ""
+	if s.Store != nil {
+		root = s.Store.Root
+	}
+	fromPath := func(path string) string {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			path = filepath.Dir(path)
+		}
+		return gmpBundleMacOSDir(path)
+	}
+	if home := strings.TrimSpace(s.Config.Apps.GMP.Home); home != "" {
+		return fromPath(expandPath(home, root))
+	}
+	if bin := strings.TrimSpace(s.Config.Apps.GMP.Binary); bin != "" {
+		b := expandPath(bin, root)
+		if info, err := os.Stat(b); err == nil && info.IsDir() {
+			return gmpBundleMacOSDir(b)
+		}
+		if filepath.IsAbs(b) || strings.ContainsAny(bin, `/\`) || strings.HasPrefix(bin, "~") {
+			return gmpBundleMacOSDir(filepath.Dir(b))
+		}
+	}
+	return ""
+}
+
+// gmpBundleMacOSDir maps a macOS .app bundle (or a folder inside it) to its Contents/MacOS folder;
+// any other folder is returned cleaned.
+func gmpBundleMacOSDir(dir string) string {
+	clean := filepath.Clean(dir)
+	slash := filepath.ToSlash(clean)
+	low := strings.ToLower(slash)
+	if strings.HasSuffix(low, ".app") {
+		return filepath.Join(clean, "Contents", "MacOS")
+	}
+	if idx := strings.Index(low, ".app/"); idx >= 0 {
+		appRoot := clean[:idx+4]
+		return filepath.Join(appRoot, "Contents", "MacOS")
+	}
+	return clean
+}
+
+// gmpPathDirs turns an explicit GMP data/user path (possibly a .app bundle or inside one) into the
+// folders to try: <path>/Database before <path> itself, and for a bundle Contents/MacOS/Database
+// before Contents/MacOS.
+func gmpPathDirs(path string) []string {
+	if path == "" {
+		return nil
+	}
+	if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		path = filepath.Dir(path)
+	}
+	clean := filepath.Clean(path)
+	slash := filepath.ToSlash(clean)
+	low := strings.ToLower(slash)
+	var appRoot string
+	if strings.HasSuffix(low, ".app") {
+		appRoot = clean
+	} else if idx := strings.Index(low, ".app/"); idx >= 0 {
+		appRoot = clean[:idx+4]
+	}
+	if appRoot != "" {
+		macOS := filepath.Join(appRoot, "Contents", "MacOS")
+		return []string{filepath.Join(macOS, "Database"), macOS}
+	}
+	return []string{filepath.Join(clean, "Database"), clean}
+}
+
+// gmpUserRoots are the per-user GMP folders: the standard user config folder plus a portable
+// UserData folder next to the program (or next to a macOS .app bundle).
+func (s *Server) gmpUserRoots() []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(dir string) {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			return
+		}
+		dir = filepath.Clean(dir)
+		if !seen[dir] {
+			seen[dir] = true
+			out = append(out, dir)
+		}
+	}
+	if s.gmpConfigDir != nil {
+		add(s.gmpConfigDir())
+	} else if base, err := os.UserConfigDir(); err == nil && strings.TrimSpace(base) != "" {
+		add(filepath.Join(base, "GRTMultiPlatform"))
+	}
+	if base := s.gmpProgramBase(); base != "" {
+		add(filepath.Join(base, "UserData"))
+		slash := filepath.ToSlash(base)
+		if strings.HasSuffix(strings.ToLower(slash), "contents/macos") {
+			appRoot := filepath.Dir(filepath.Dir(base))
+			add(filepath.Join(filepath.Dir(appRoot), "UserData"))
+			add(filepath.Join(appRoot, "UserData"))
+		}
+	}
+	return out
+}
+
+type gmpSources struct {
+	explicit    []string
+	userDB      []string
+	userEntries []string
+	shipped     []string
+}
+
+// gmpSourcesFor builds GMP's search order. An explicit dataSources.gmpData folder overrides the
+// database (and may point straight at GRTMultiPlatform.app/Contents/MacOS/Database); otherwise the
+// user's edited <user>/Database is tried before the shipped Database, with the user's own XML
+// entries always included.
+func (s *Server) gmpSourcesFor() gmpSources {
+	var src gmpSources
+	root := ""
+	if s.Store != nil {
+		root = s.Store.Root
+	}
+	roots := s.gmpUserRoots()
+	dedupe := func(list []string) []string {
+		out := []string{}
+		seen := map[string]bool{}
+		for _, d := range list {
+			if d == "" {
+				continue
+			}
+			d = filepath.Clean(d)
+			key := strings.ToLower(d)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, d)
+		}
+		return out
+	}
+	if s.Config != nil {
+		if explicit := strings.TrimSpace(s.Config.DataSources.GMPData); explicit != "" {
+			src.explicit = dedupe(gmpPathDirs(expandPath(explicit, root)))
+		}
+	}
+	if len(src.explicit) == 0 && s.Config != nil && strings.TrimSpace(s.Config.DataSources.GMPData) == "" {
+		for _, r := range roots {
+			src.userDB = append(src.userDB, filepath.Join(r, "Database"))
+		}
+		src.userDB = dedupe(src.userDB)
+		base := s.gmpProgramBase()
+		if base != "" {
+			src.shipped = dedupe([]string{filepath.Join(base, "Database"), base})
+		}
+	}
+	src.userEntries = dedupe(roots)
+	return src
+}
+
+// loadGMPRecords reads every candidate directory accepted by load, keeping the first occurrence of
+// each full-content record and returning the directories that contributed.
+func loadGMPRecords[T any](src gmpSources, load func(string) []T, key func(T) string) ([]T, string) {
+	out := []T{}
+	found := []string{}
+	seenDir := map[string]bool{}
+	seenRec := map[string]bool{}
+	try := func(dir string) bool {
+		if dir == "" {
+			return false
+		}
+		clean := filepath.Clean(dir)
+		if seenDir[strings.ToLower(clean)] {
+			return false
+		}
+		seenDir[strings.ToLower(clean)] = true
+		recs := load(clean)
+		if len(recs) == 0 {
+			return false
+		}
+		found = append(found, clean)
+		for _, r := range recs {
+			k := key(r)
+			if seenRec[k] {
+				continue
+			}
+			seenRec[k] = true
+			out = append(out, r)
+		}
+		return true
+	}
+	if len(src.explicit) > 0 {
+		for _, d := range src.explicit {
+			try(d)
+		}
+		for _, d := range src.userEntries {
+			try(d)
+		}
+	} else {
+		userDBFound := false
+		for _, d := range src.userDB {
+			if try(d) {
+				userDBFound = true
+			}
+		}
+		for _, d := range src.userEntries {
+			try(d)
+		}
+		if !userDBFound {
+			for _, d := range src.shipped {
+				try(d)
+			}
+		}
+	}
+	return out, strings.Join(found, "; ")
+}
+
+func (s *Server) loadGMPProjectiles() ([]BulletRecord, string) {
+	recs, source := loadGMPRecords(s.gmpSourcesFor(),
+		func(dir string) []BulletRecord { return loadProjectilesDir(dir, true) }, bulletKey)
+	for i := range recs {
+		recs[i].Source = "GMP projectiles"
+	}
+	sort.SliceStable(recs, func(i, j int) bool {
+		a := strings.ToLower(recs[i].MName + " " + recs[i].PName)
+		b := strings.ToLower(recs[j].MName + " " + recs[j].PName)
+		return a < b
+	})
+	return recs, source
+}
+
+func (s *Server) loadGMPCalibers() ([]CaliberRecord, string) {
+	recs, source := loadGMPRecords(s.gmpSourcesFor(),
+		func(dir string) []CaliberRecord { return loadCalibersDir(dir, true) }, caliberKey)
+	sort.SliceStable(recs, func(i, j int) bool {
+		return strings.ToLower(recs[i].CIPName) < strings.ToLower(recs[j].CIPName)
+	})
+	return recs, source
+}
+
+func (s *Server) loadGMPPropellants() ([]model.PowderData, string) {
+	recs, source := loadGMPRecords(s.gmpSourcesFor(),
+		func(dir string) []model.PowderData { return loadPropellantsDir(dir, true) }, powderKey)
+	for i := range recs {
+		recs[i].Source = "GMP propellants"
+	}
+	sort.SliceStable(recs, func(i, j int) bool {
+		a := strings.ToLower(recs[i].MName + " " + recs[i].PName)
+		b := strings.ToLower(recs[j].MName + " " + recs[j].PName)
+		return a < b
+	})
+	return recs, source
 }
 
 // loadGRTProjectiles follows the GRT order: the live SQLite database (when running) or the

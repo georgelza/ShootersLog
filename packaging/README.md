@@ -63,7 +63,7 @@ Notes:
   (`packaging/Dockerfile.linux`: Go 1.26 + GTK 3 + WebKitGTK 4.0, image
   `shooterslog-linux-builder`). On a Linux host `make linux` builds natively.
 - Windows cross-builds from macOS; the macOS build produces an arm64 `.app` bundle.
-- The version comes from `VERSION ?= 0.22.0` in `Makefile` (passed to the binary as
+- The version comes from `VERSION ?= 0.22.1` in `Makefile` (passed to the binary as
   `-X main.version=...`).
 - To run the app directly against a logbook folder:
   `./run.sh` (this folder) or `./run.sh -root ~/shoots` (another folder); on Windows run

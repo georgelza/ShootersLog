@@ -3446,7 +3446,7 @@ fields and unit overrides.
 
 #### 16.4.56 Programs as home + binary, GRT data sources, active library selection
 
-- **Programs Settings** holds two fields per program (`ChamberSim`, `GRT`, `QuickLoad`), each
+- **Programs Settings** holds two fields per program (`ChamberSim`, `GRT`, `GMP`, `QuickLoad`), each
   with a **Browse…** button: **Home folder** (folder panel; the data base) and **Program / binary**
   (file panel for a `.app`, executable or shell script; the program may live outside Home, so its
   full path is kept as the binary pointer while Home stays the data base).
@@ -3514,7 +3514,7 @@ fields and unit overrides.
 
 - **Tools menus.** `Tools` now has matching **Import**, **Export** and **Open** submenus: `Tools ▸
   Import ▸ Entries… / Rifle… / Load…`, `Tools ▸ Export ▸ Entry… / Rifle… / Load… / Overlay`, and
-  `Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad` (the Open items are disabled until that program has
+  `Tools ▸ Open ▸ ChamberSim / GRT / GMP / QuickLoad` (the Open items are disabled until that program has
   both Home folder and Program/binary in Settings; the menu is rebuilt when settings change). The
   two Load actions use the selected target/plate: Import ▸ Load… opens the same
   `.csrload/.grtload/.dat/.slload` picker as the old Load button, and Export ▸ Load… saves the right-hand
@@ -3539,7 +3539,7 @@ fields and unit overrides.
 - **Load card file controls moved to Tools.** The right-hand Load card no longer carries Load… /
   Save… / Open in… buttons. **Tools ▸ Import ▸ Load…** opens the load picker for the selected
   target/plate (same as the old Load button); **Tools ▸ Export ▸ Load…** saves the current Load card
-  as `.slload`; **Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad** opens the current load file (or
+  as `.slload`; **Tools ▸ Open ▸ ChamberSim / GRT / GMP / QuickLoad** opens the current load file (or
   launches the program) and is greyed out until that program has both Home folder and
   Program/binary set in Settings (menu rebuilt when settings change). The card's **load source**
   shows only the original file extension (`.csrload`, `.grtload`, `.dat` or `.slload`) as a link when the
@@ -3646,6 +3646,84 @@ fields and unit overrides.
   unlinked rows: they count as shots/hits/misses in the Steel card and report but contribute no
   chronograph readings; `TestSteelUnlinkedShotsWithoutChronograph` covers the round-trip, derive
   view and report.
+
+#### 16.4.60 GMP (GRT Multi Platform) program
+
+- **New Internal Ballistics App: GMP (GRT Multi Platform).** Settings ▸ Programs gains a **GMP**
+  section with its own **Home folder** and **Program / binary** fields (`apps.gmp` in `config.json`,
+  migrated from a legacy command string like the other programs). Its (i) hint explains that GMP is
+  the cross-platform GRT companion and uses the same `.grtload` load files as GRT. Default binary
+  discovery looks for `GMP.exe`, `GMP`/`gmp`, `GMP.app` and `GMP.AppImage`; the program may live
+  outside Home.
+- **Opening `.grtload` in GMP.** Tools ▸ Open now has **ChamberSim / GRT / GMP / QuickLoad**, with GMP
+  greyed until both its Home and Binary are set (`programConfigured("gmp")`). The page sends
+  `source: "gmp"` to `POST /api/open`; `programRoleForLoad` recognises `gmp` and `programForRole`
+  returns `apps.gmp` with label `GMP`, so the current `.grtload` path is passed to the GMP binary
+  (macOS `.app` bundles via `open -a`, Linux/Windows directly). A `.grtload` with no explicit source
+  still defaults to GRT; GMP is chosen explicitly from the menu.
+- **Tests.** `config_test.go` covers the `gmp` legacy/object migration; `app_test.go` covers the
+  GMP menu-enabled check; `loads_test.go` covers `GMP` binary discovery, `openInProgram("gmp", …)`
+  and the `gmp` role regardless of extension.
+
+#### 16.4.61 GMP XML data source
+
+- **Active source.** `dataSources.projectiles` / `calibers` / `propellants` accept `gmp` as well as
+  `auto`, `chambersim`, `grt` and `none`; Auto tries ChamberSim, then GRT, then GMP. Settings ▸
+  Programs shows **GMP (GRT Multi Platform)** in each source picker and adds **GMP data folder**
+  (`dataSources.gmpData`, trimmed and optional). Only the active source is read; GMP records are
+  converted from XML into the same JSON records served by `/api/projectiles`, `/api/calibers` and
+  `/api/propellants`.
+- **Where GMP keeps its XML.** The shipped database is `Database/{caliber,projectile,propellant}.xml`
+  in GRT's own XML schema. On Windows/Linux it is the `Database` folder next to the program; on macOS
+  it is `GRTMultiPlatform.app/Contents/MacOS/Database` (`.app` bundles are ordinary folders, read
+  directly). `gmpProgramBase()` resolves GMP Home/Binary whether they point at the `.app` bundle, a
+  folder inside it, or the executable in `Contents/MacOS`. The user's own entries are XML files in
+  GMP's per-user folder (`os.UserConfigDir()/GRTMultiPlatform`: `%APPDATA%` on Windows,
+  `~/.config` on Linux, `~/Library/Application Support` on macOS) or `UserData` next to a portable
+  GMP. If GMP's database was edited (Extras ▸ Edit database), `<user>/Database` is read before the
+  shipped Database and replaces it when it has records; the user's own XML entries are included
+  alongside. `dataSources.gmpData` (or an `.app`/`Database` path inside the bundle) overrides the
+  database folders for the GMP source. `findNamedDir` still skips `.app` bundles for the generic
+  crawl; GMP uses its own resolver so bundle paths work.
+- **Tests.** `sources_test.go` (`TestGMPSourcesFromAppBundleUserAndExplicit`,
+  `writeGMPXMLDir`) covers shipped `.app/Contents/MacOS/Database` from both Binary and `.app` Home,
+  Auto fallback, edited user Database precedence + user XML entries, portable `UserData`, and
+  explicit `gmpData` pointing at the bundle or its Database folder; `config_test.go` covers `gmp`
+  source normalisation and `gmpData` trimming. The real local
+  `GRTMultiPlatform.app/Contents/MacOS/Database` parses into 7,765 projectiles, 596 calibers and 232
+  propellants.
+
+#### 16.4.62 Settings ▸ Programs subtabs and per-program data fields
+
+- **Programs subtabs.** Settings ▸ Programs is split into **ChamberSim**, **GRT**, **GMP**,
+  **QuickLoad** and **User Config** subtabs (`prefs-subtabs` inside the Programs pane), so the growing
+  set of fields fits without overflowing vertically. Each program subtab contains its **Home folder**,
+  **Program / binary** and data fields: ChamberSim data folder; GRT projectiles folder and GRT plain
+  SQLite database; GMP data folder; QuickLoad has only its program fields. **User Config** holds the
+  active Projectiles / Calibers / Propellants source selectors (Auto → ChamberSim, GRT, GMP; Manual
+  only).
+- **Hints moved to (i).** `prefsRow`/`prefsPath` accept a hint text rendered as the standard
+  clickable **(i)** beside the field label (`span.with-hint`), so the `blank = crawl the … base for
+  …` explanations are no longer in the input placeholders; those path placeholders are blank.
+- **Configuration ticks.** Program tabs carry a green **✓** when that program has Home + Binary set
+  or a data path filled (ChamberSim data folder; GRT projectiles/SQLite; GMP data folder; Home/binary
+  for QuickLoad), refreshed live on input/change and on source changes; tooltip states what is
+  configured.
+- **Tests/UI.** Verified in the browser page: subtabs switch panes, each data path lives in its
+  program tab, `(i)` hints open beside labels, and ticks appear for configured programs.
+
+#### 16.4.63 Browsing inside macOS .app bundles for data folders
+
+- **Folder Browse… can enter `.app` packages.** `App.PickPath("folder", …)` passes Wails
+  `OpenDialogOptions.TreatPackagesAsDirectories: true` to `OpenDirectoryDialog`, so the macOS
+  `NSOpenPanel` shows `GRTMultiPlatform.app` as a directory the user can open and select
+  `Contents/MacOS/Database` (previously packages were treated as files).
+- **Useful starting folder.** `folderDialogStart()` maps an `.app` bundle (or an executable inside
+  it) to `Contents/MacOS`; the data-path Browse buttons (`ChamberSim data folder`, `GRT projectiles
+  folder`, `GRT plain SQLite database`, `GMP data folder`) pass the program's configured Binary/Home
+  as fallback start when the field is blank/shortcut. Test: `TestFolderDialogStartOpensAppContents`.
+  The current `gmpData` in `config.json` was corrected from `GMP/Loads` to
+  `GMP/GRTMultiPlatform.app/Contents/MacOS/Database`.
 
 #### 16.5 Settings and units
 

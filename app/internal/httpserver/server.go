@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
 //
@@ -68,7 +68,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.0"
+	Version   = "0.22.1"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -162,6 +162,9 @@ type Server struct {
 	Config *config.Config
 	// grtRunning is a test hook for GRT's running-process check; nil uses the OS probe.
 	grtRunning func() bool
+	// gmpConfigDir is a test hook for GMP's per-user folder (GRTMultiPlatform); nil uses
+	// os.UserConfigDir()/GRTMultiPlatform. Returning "" disables the standard user folder.
+	gmpConfigDir func() string
 	// OnConfigChange is called after /api/config has saved new settings (the window uses it to
 	// refresh menu items such as Tools ▸ Open).
 	OnConfigChange func(*config.Config)

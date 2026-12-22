@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   config
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   config_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   Writing config.json from the preferences screen: a bad save leaves the good file alone.
 //
@@ -230,6 +230,7 @@ func TestLegacyProgramStringsMigrateToHomeAndBinary(t *testing.T) {
   "apps": {
     "chambersim": "open ChamberSim-Reloaded/build/debug/ChamberSimReloaded.app",
     "grt": "grt_win",
+    "gmp": "GMP.exe",
     "quickload": "QuickLoad.exe"
   }
 }`
@@ -250,6 +251,9 @@ func TestLegacyProgramStringsMigrateToHomeAndBinary(t *testing.T) {
 	if cfg.Apps.QuickLoad.Home != "" || cfg.Apps.QuickLoad.Binary != "QuickLoad.exe" {
 		t.Errorf("quickload migration = %+v", cfg.Apps.QuickLoad)
 	}
+	if cfg.Apps.GMP.Home != "" || cfg.Apps.GMP.Binary != "GMP.exe" {
+		t.Errorf("gmp migration = %+v", cfg.Apps.GMP)
+	}
 	if err := cfg.Save(root); err != nil {
 		t.Fatal(err)
 	}
@@ -268,13 +272,15 @@ func TestProgramObjectsAndDataSourceChoices(t *testing.T) {
 	root := t.TempDir()
 	text := `{
   "apps": {
-    "grt": { "home": "../grt_win", "binary": "GordonsReloadingTool.exe" }
+    "grt": { "home": "../grt_win", "binary": "GordonsReloadingTool.exe" },
+    "gmp": { "home": "../gmp", "binary": "GMP" }
   },
   "dataSources": {
     "projectiles": "grt",
     "calibers": "bogus",
     "propellants": "",
     "grtSQLite": " ../grt_win/GordonsReloadingTool.plain.db ",
+    "gmpData": " /Applications/GRTMultiPlatform.app/Contents/MacOS/Database ",
     "grtProjectiles": "",
     "chambersim": ""
   }
@@ -289,6 +295,9 @@ func TestProgramObjectsAndDataSourceChoices(t *testing.T) {
 	if cfg.Apps.GRT.Home != "../grt_win" || cfg.Apps.GRT.Binary != "GordonsReloadingTool.exe" {
 		t.Errorf("program object = %+v", cfg.Apps.GRT)
 	}
+	if cfg.Apps.GMP.Home != "../gmp" || cfg.Apps.GMP.Binary != "GMP" {
+		t.Errorf("gmp program object = %+v", cfg.Apps.GMP)
+	}
 	if cfg.DataSources.Projectiles != "grt" {
 		t.Errorf("projectiles source = %q", cfg.DataSources.Projectiles)
 	}
@@ -297,5 +306,23 @@ func TestProgramObjectsAndDataSourceChoices(t *testing.T) {
 	}
 	if cfg.DataSources.GRTSQLite != "../grt_win/GordonsReloadingTool.plain.db" {
 		t.Errorf("grt SQLite path was not trimmed: %q", cfg.DataSources.GRTSQLite)
+	}
+	if cfg.DataSources.GMPData != "/Applications/GRTMultiPlatform.app/Contents/MacOS/Database" {
+		t.Errorf("gmp data path was not trimmed: %q", cfg.DataSources.GMPData)
+	}
+}
+
+// GMP is a valid active data source and normalises case like the other choices.
+func TestGMPSourceNormalization(t *testing.T) {
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"dataSources":{"projectiles":"GMP","calibers":"gmp","propellants":"bogus"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DataSources.Projectiles != "gmp" || cfg.DataSources.Calibers != "gmp" || cfg.DataSources.Propellants != "auto" {
+		t.Errorf("sources = %+v", cfg.DataSources)
 	}
 }

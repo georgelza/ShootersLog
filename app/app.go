@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   app.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   What the window can be asked for: open a logbook or one entry, save a copy, place a target's number.
 //
@@ -44,6 +44,7 @@
 //       func (App) loadDialogStart()
 //       func (App) SaveLoad()
 //       func (App) dialogStart()
+//       func (App) folderDialogStart()
 //       func (App) PickPath()
 //
 //   License:
@@ -770,9 +771,25 @@ func (a *App) dialogStart(start string) string {
 	return a.root
 }
 
+// folderDialogStart is dialogStart for folder panels: a macOS .app bundle (or its executable) is
+// opened in Contents/MacOS, where bundled data folders such as GRTMultiPlatform.app/Contents/
+// MacOS/Database live.
+func (a *App) folderDialogStart(start string) string {
+	dir := a.dialogStart(start)
+	if info, err := os.Stat(dir); err == nil && info.IsDir() &&
+		strings.HasSuffix(strings.ToLower(filepath.Clean(dir)), ".app") {
+		macOS := filepath.Join(dir, "Contents", "MacOS")
+		if st, err := os.Stat(macOS); err == nil && st.IsDir() {
+			return macOS
+		}
+	}
+	return dir
+}
+
 // PickPath opens the platform's panel for a Settings path: "folder" chooses a folder,
 // "program" chooses any file (an executable, shell script or macOS .app bundle), and "sqlite"
-// chooses a database file. The chosen absolute path is returned and stored unchanged.
+// chooses a database file. The chosen absolute path is returned and stored unchanged. Folder
+// panels treat macOS .app packages as directories so bundled data folders can be reached.
 func (a *App) PickPath(kind, start string) (string, error) {
 	if a.ctx == nil {
 		return "", fmt.Errorf("no window")
@@ -781,8 +798,9 @@ func (a *App) PickPath(kind, start string) (string, error) {
 	switch kind {
 	case "folder":
 		return wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
-			Title:            "Choose a folder",
-			DefaultDirectory: dir,
+			Title:                      "Choose a folder",
+			DefaultDirectory:           a.folderDialogStart(start),
+			TreatPackagesAsDirectories: true,
 		})
 	case "program":
 		return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{

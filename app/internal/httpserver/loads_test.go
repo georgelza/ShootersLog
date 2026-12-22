@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   loads_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   The command line built for opening a load, including the fallback when the platform refuses the first form.
 //
@@ -16,6 +16,8 @@
 //       func TestSplitCommand()
 //       func TestRunCommandReportsFailure()
 //       func TestPropellantLibraryFromChamberSimData()
+//       func TestResolveProgramBinary()
+//       func TestOpenInProgramUsesConfiguredProgram()
 //
 //   License:
 //       See <project root>/License.md
@@ -293,6 +295,14 @@ func TestResolveProgramBinary(t *testing.T) {
 	if err := os.WriteFile(qlExe, []byte("exe"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	gmpHome := filepath.Join(tmp, "gmp")
+	if err := os.MkdirAll(gmpHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gmpExe := filepath.Join(gmpHome, "GMP")
+	if err := os.WriteFile(gmpExe, []byte("exe"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	srv := &Server{Store: store.New(root), Config: config.Default()}
 
 	if got := srv.resolveProgramBinary("grt", config.Program{Home: grtHome, Binary: "GordonsReloadingTool.exe"}); got != exe {
@@ -306,6 +316,9 @@ func TestResolveProgramBinary(t *testing.T) {
 	}
 	if got := srv.resolveProgramBinary("quickload", config.Program{Home: qlHome}); got != qlExe {
 		t.Errorf("QuickLOAD QLOADFW.EXE discovery = %q, want %q", got, qlExe)
+	}
+	if got := srv.resolveProgramBinary("gmp", config.Program{Home: gmpHome}); got != gmpExe {
+		t.Errorf("GMP binary discovery = %q, want %q", got, gmpExe)
 	}
 	if got := srv.resolveProgramBinary("grt", config.Program{Binary: "GordonsReloadingTool"}); got != "GordonsReloadingTool" {
 		t.Errorf("bare binary should stay for PATH lookup, got %q", got)
@@ -334,8 +347,17 @@ func TestOpenInProgramUsesConfiguredProgram(t *testing.T) {
 	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	gmpHome := filepath.Join(tmp, "gmp")
+	if err := os.MkdirAll(gmpHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gmpScript := filepath.Join(gmpHome, "GMP")
+	if err := os.WriteFile(gmpScript, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	cfg := config.Default()
 	cfg.Apps.GRT = config.Program{Home: grtHome, Binary: "GordonsReloadingTool"}
+	cfg.Apps.GMP = config.Program{Home: gmpHome, Binary: "GMP"}
 	srv := &Server{Store: store.New(root), Config: cfg}
 
 	note, err := srv.openInProgram("grt", filepath.Join(tmp, "sample.grtload"))
@@ -344,6 +366,13 @@ func TestOpenInProgramUsesConfiguredProgram(t *testing.T) {
 	}
 	if !strings.Contains(note, "GRT opened sample.grtload") {
 		t.Errorf("note = %q", note)
+	}
+	note, err = srv.openInProgram("gmp", filepath.Join(tmp, "sample.grtload"))
+	if err != nil {
+		t.Fatalf("openInProgram(gmp): %v", err)
+	}
+	if !strings.Contains(note, "GMP opened sample.grtload") {
+		t.Errorf("GMP note = %q", note)
 	}
 	if _, err := srv.openInProgram("quickload", ""); err == nil || !strings.Contains(err.Error(), "QuickLoad") {
 		t.Errorf("unconfigured QuickLoad should fail with its name, got %v", err)
@@ -357,6 +386,10 @@ func TestOpenInProgramUsesConfiguredProgram(t *testing.T) {
 		{"a.grtload", "manual", "grt"},
 		{"a.bin", "manual", "chambersim"},
 	}
+	roles = append(roles,
+		struct{ path, source, want string }{"a.grtload", "gmp", "gmp"},
+		struct{ path, source, want string }{"any.bin", "gmp", "gmp"},
+	)
 	for _, c := range roles {
 		if got := programRoleForLoad(c.path, c.source); got != c.want {
 			t.Errorf("programRoleForLoad(%q, %q) = %q, want %q", c.path, c.source, got, c.want)

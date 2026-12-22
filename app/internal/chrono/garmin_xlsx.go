@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   chrono
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   garmin_xlsx.go
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20

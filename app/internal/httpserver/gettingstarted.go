@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   gettingstarted.go
 //   Created               :   20 Dec 2026
 //   Revised               :   20 Dec 2026 @ 21:30

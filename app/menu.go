@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   menu.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   The menu bar: ShootersLog, File, Edit, Tools, Window and Help.
 //
@@ -50,6 +50,8 @@ func (a *App) programConfigured(role string) bool {
 		p = cfg.Apps.ChamberSim
 	case "grt":
 		p = cfg.Apps.GRT
+	case "gmp":
+		p = cfg.Apps.GMP
 	case "quickload":
 		p = cfg.Apps.QuickLoad
 	default:
@@ -131,6 +133,7 @@ func (a *App) menu() *menu.Menu {
 	openMenu := menu.NewMenuFromItems(
 		a.openMenuItem("ChamberSim", "chambersim", "open-chambersim"),
 		a.openMenuItem("GRT", "grt", "open-grt"),
+		a.openMenuItem("GMP", "gmp", "open-gmp"),
 		a.openMenuItem("QuickLoad", "quickload", "open-quickload"),
 	)
 	tools := menu.NewMenuFromItems(

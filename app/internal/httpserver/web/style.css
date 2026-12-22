@@ -597,6 +597,13 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 }
 .prefs-pane .prefs-check { grid-template-columns: minmax(160px, 1fr) auto; }
 .prefs-pane .prefs-check input[type="checkbox"] { width: 17px; height: 17px; min-height: 0; justify-self: end; cursor: pointer; }
+/* Programs subtabs: ChamberSim / GRT / GMP / QuickLoad / User Config */
+.prefs-subtabs { margin: 0 0 8px; padding-bottom: 4px; flex-wrap: wrap; }
+.prefs-subpane { display: grid; gap: 8px; align-content: start; }
+.prefs-subpane[hidden] { display: none; }
+.prefs-subtabs .tab .tab-tick { color: var(--good); font-weight: 700; margin-left: 2px; }
+.prefs-subtabs .tab .tab-tick[hidden] { display: none; }
+
 
 /* the per-target overlay chooser (right-click a Group/Chronograph box) */
 .overlay-choose { display: grid; gap: 8px; margin: 12px 0 4px; }

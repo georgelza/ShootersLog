@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   sources_test.go
 //   Created               :   20 Dec 2026
-//   Revised               :   20 Dec 2026 @ 12:00
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   GRT XML and SQLite library readers, source selection and the manual fallback when no library
 //   is readable.
@@ -31,6 +31,7 @@ package httpserver
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -678,5 +679,188 @@ func TestGRTSQLiteResolutionOrder(t *testing.T) {
 	lib = srv.projectileLibrary()
 	if len(lib.Projectiles) != 1 || lib.Projectiles[0].MName != "Explicit Bullet" || lib.Source != "GRT database: "+explicit {
 		t.Errorf("explicit SQLite: %+v", lib)
+	}
+}
+
+// writeGMPXMLDir writes GMP's GRT-format XML files (the same tables GRT reads and writes) into dir.
+func writeGMPXMLDir(t *testing.T, dir, tag string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bullet := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<GordonsReloadingTool><projectilefile>
+  <var name="mname" value="%s%%20Maker" />
+  <var name="pname" value="%s%%20Bullet" />
+  <var name="caliber" value=".264" />
+  <var name="gdia" value="6.71" />
+  <var name="glen" value="34" />
+  <var name="gmass" value="140" />
+  <var name="g1bc" value="0.5" />
+</projectilefile></GordonsReloadingTool>`, tag, tag)
+	caliber := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<GordonsReloadingTool><caliberfile>
+  <var name="cipname" value="%s%%20Creedmoor" />
+  <var name="altname" value="" />
+  <var name="c_F" value="6.5" />
+  <var name="c_Z" value="6.71" />
+  <var name="G1" value="6.72" />
+</caliberfile></GordonsReloadingTool>`, tag)
+	propellant := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<GordonsReloadingTool><propellantfile>
+  <var name="mname" value="%s%%20Powder" />
+  <var name="pname" value="%s%%201" />
+  <var name="pcd" value="950" />
+  <var name="pc" value="1580" />
+  <var name="Qex" value="3900" />
+</propellantfile></GordonsReloadingTool>`, tag, tag)
+	for name, text := range map[string]string{
+		"projectile.xml": bullet,
+		"caliber.xml":    caliber,
+		"propellant.xml": propellant,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// GMP data is read from GRTMultiPlatform.app/Contents/MacOS/Database (whether GMP is configured by
+// its .app/home or its binary), with the user's own XML entries and edited Database taking
+// precedence, and an explicit gmpData path pointing inside the .app or at a data folder.
+func TestGMPSourcesFromAppBundleUserAndExplicit(t *testing.T) {
+	tmp := t.TempDir()
+	root := filepath.Join(tmp, "logbook")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(tmp, "GRTMultiPlatform.app")
+	macOS := filepath.Join(app, "Contents", "MacOS")
+	shipped := filepath.Join(macOS, "Database")
+	writeGMPXMLDir(t, shipped, "Shipped")
+	bin := filepath.Join(macOS, "GRTMultiPlatform")
+	if err := os.WriteFile(bin, []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	cleanUser := filepath.Join(tmp, "empty-user")
+	if err := os.MkdirAll(cleanUser, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Apps.GMP = config.Program{Binary: bin}
+	cfg.DataSources.Projectiles = "gmp"
+	cfg.DataSources.Calibers = "gmp"
+	cfg.DataSources.Propellants = "gmp"
+	srv := &Server{Store: store.New(root), Config: cfg, gmpConfigDir: func() string { return cleanUser }}
+
+	lib := srv.projectileLibrary()
+	if len(lib.Projectiles) != 1 || lib.Projectiles[0].MName != "Shipped Maker" ||
+		lib.Projectiles[0].PName != "Shipped Bullet" || lib.Projectiles[0].Source != "GMP projectiles" ||
+		lib.Source != shipped {
+		t.Errorf("GMP shipped projectiles = %+v", lib)
+	}
+	if cal := srv.caliberLibrary(); len(cal.Calibers) != 1 || cal.Calibers[0].CIPName != "Shipped Creedmoor" || cal.Source != shipped {
+		t.Errorf("GMP shipped calibers = %+v", cal)
+	}
+	if prop := srv.propellantLibrary(); len(prop.Propellants) != 1 || prop.Propellants[0].MName != "Shipped Powder" ||
+		prop.Propellants[0].Source != "GMP propellants" || prop.Source != shipped {
+		t.Errorf("GMP shipped propellants = %+v", prop)
+	}
+
+	// Home pointing at the .app bundle (not Contents/MacOS) resolves the same Database folder.
+	cfg.Apps.GMP = config.Program{Home: app}
+	if lib := srv.projectileLibrary(); len(lib.Projectiles) != 1 || lib.Projectiles[0].MName != "Shipped Maker" {
+		t.Errorf("GMP .app Home projectiles = %+v", lib)
+	}
+
+	// Auto falls through to GMP when ChamberSim and GRT are not readable.
+	cfg.DataSources.ChamberSim = filepath.Join(tmp, "no-chambersim")
+	cfg.DataSources.Projectiles = "auto"
+	cfg.DataSources.Calibers = "auto"
+	cfg.DataSources.Propellants = "auto"
+	if lib := srv.projectileLibrary(); len(lib.Projectiles) != 1 || lib.Projectiles[0].MName != "Shipped Maker" {
+		t.Errorf("auto fallback to GMP projectiles = %+v", lib)
+	}
+
+	// The user's edited Database is read first, user root XML entries are included, and the
+	// shipped Database is not mixed in when the edited copy has records.
+	userRoot := filepath.Join(tmp, "GRTMultiPlatform")
+	writeGMPXMLDir(t, filepath.Join(userRoot, "Database"), "Edited")
+	userXML := `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<GordonsReloadingTool><projectilefile>
+  <var name="mname" value="User%20Maker" />
+  <var name="pname" value="User%20Bullet" />
+  <var name="caliber" value=".308" />
+  <var name="gdia" value="7.82" />
+  <var name="gmass" value="168" />
+</projectilefile></GordonsReloadingTool>`
+	if err := os.WriteFile(filepath.Join(userRoot, "projectile.xml"), []byte(userXML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	userSrv := &Server{Store: store.New(root), Config: cfg, gmpConfigDir: func() string { return userRoot }}
+	lib = userSrv.projectileLibrary()
+	if len(lib.Projectiles) != 2 {
+		t.Fatalf("GMP user projectiles = %d, want Edited + User: %+v", len(lib.Projectiles), lib.Projectiles)
+	}
+	foundEdited, foundUser := false, false
+	for _, r := range lib.Projectiles {
+		switch r.MName {
+		case "Edited Maker":
+			foundEdited = true
+		case "User Maker":
+			foundUser = true
+		case "Shipped Maker":
+			t.Errorf("shipped Database should not be read when the edited Database exists: %+v", r)
+		}
+	}
+	if !foundEdited || !foundUser {
+		t.Errorf("missing edited/user records: %+v", lib.Projectiles)
+	}
+	if cal := userSrv.caliberLibrary(); len(cal.Calibers) != 1 || cal.Calibers[0].CIPName != "Edited Creedmoor" {
+		t.Errorf("GMP edited calibers = %+v", cal)
+	}
+	if prop := userSrv.propellantLibrary(); len(prop.Propellants) != 1 || prop.Propellants[0].MName != "Edited Powder" {
+		t.Errorf("GMP edited propellants = %+v", prop)
+	}
+
+	// A portable UserData folder next to the program is also read.
+	portable := filepath.Join(macOS, "UserData")
+	if err := os.MkdirAll(portable, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	portableXML := strings.ReplaceAll(strings.ReplaceAll(userXML, "User%20Maker", "Portable%20Maker"), "User%20Bullet", "Portable%20Bullet")
+	if err := os.WriteFile(filepath.Join(portable, "projectile.xml"), []byte(portableXML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if lib := srv.projectileLibrary(); len(lib.Projectiles) != 2 {
+		t.Errorf("portable UserData projectile not found: %+v", lib.Projectiles)
+	} else {
+		found := false
+		for _, r := range lib.Projectiles {
+			if r.MName == "Portable Maker" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("portable UserData projectile missing: %+v", lib.Projectiles)
+		}
+	}
+
+	// Explicit gmpData points at the .app/... location (bundle or its Database folder) and works
+	// even without GMP Home/Binary configured.
+	explicitRoot := filepath.Join(tmp, "explicit-GMP")
+	explicitApp := filepath.Join(explicitRoot, "GRTMultiPlatform.app")
+	explicitDB := filepath.Join(explicitApp, "Contents", "MacOS", "Database")
+	writeGMPXMLDir(t, explicitDB, "Explicit")
+	for _, explicitPath := range []string{explicitApp, explicitDB} {
+		cfg.Apps.GMP = config.Program{}
+		cfg.DataSources.GMPData = explicitPath
+		cfg.DataSources.Projectiles = "gmp"
+		srvExplicit := &Server{Store: store.New(root), Config: cfg, gmpConfigDir: func() string { return cleanUser }}
+		if lib := srvExplicit.projectileLibrary(); len(lib.Projectiles) != 1 ||
+			lib.Projectiles[0].MName != "Explicit Maker" || lib.Source != explicitDB {
+			t.Errorf("explicit GMP data %q: %+v", explicitPath, lib)
+		}
 	}
 }

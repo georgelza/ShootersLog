@@ -5,14 +5,15 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   programs.go
 //   Created               :   20 Dec 2026
-//   Revised               :   20 Dec 2026 @ 12:00
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   Launching a load file in the program that made it: the program's folder and binary come from
-//   Settings (apps.chambersim, apps.grt, apps.quickload), and .app bundles on macOS are opened
-//   through LaunchServices so an already-running copy comes to the front.
+//   Settings (apps.chambersim, apps.grt, apps.gmp, apps.quickload), and .app bundles on macOS are
+//   opened through LaunchServices so an already-running copy comes to the front. GMP (GRT Multi
+//   Platform) reads the same .grtload files as GRT and is selected explicitly with source "gmp".
 //
 //   Functions/Types:
 //       func programRoleForLoad()
@@ -38,11 +39,12 @@ import (
 	"logbook/internal/config"
 )
 
-// programRoleForLoad picks the program from the load's source when it is one of the three known
+// programRoleForLoad picks the program from the load's source when it is one of the known
 // reloading tools, otherwise from its extension, otherwise ChamberSim (the original default).
+// A .grtload defaults to GRT; GMP is chosen explicitly by sending source "gmp".
 func programRoleForLoad(path, source string) string {
 	switch strings.ToLower(strings.TrimSpace(source)) {
-	case "chambersim", "grt", "quickload":
+	case "chambersim", "grt", "gmp", "quickload":
 		return strings.ToLower(strings.TrimSpace(source))
 	}
 	switch strings.ToLower(filepath.Ext(path)) {
@@ -68,6 +70,11 @@ func defaultBinaryNames(role string) []string {
 		return []string{
 			"GordonsReloadingTool.exe", "GordonsReloadingTool", "GordonsReloadingTool.AppImage",
 		}
+	case "gmp":
+		return []string{
+			"GRTMultiPlatform.app", "GRTMultiPlatform.exe", "GRTMultiPlatform", "grtmultiplatform",
+			"GMP.exe", "gmp.exe", "GMP", "gmp", "GMP.app", "GRTMultiPlatform.AppImage", "GMP.AppImage", "gmp.AppImage",
+		}
 	case "quickload":
 		return []string{"QLOADFW.EXE", "qloadfw.exe", "QuickLoad.exe", "QuickLoad", "quickload"}
 	}
@@ -80,6 +87,8 @@ func programRoleKeyword(role string) string {
 		return "chambersim"
 	case "grt":
 		return "gordonsreloadingtool"
+	case "gmp":
+		return "grtmultiplatform"
 	case "quickload":
 		return "qload"
 	}
@@ -96,6 +105,8 @@ func (s *Server) programForRole(role string) (config.Program, string, bool) {
 		return s.Config.Apps.ChamberSim, "ChamberSim", true
 	case "grt":
 		return s.Config.Apps.GRT, "GRT", true
+	case "gmp":
+		return s.Config.Apps.GMP, "GMP", true
 	case "quickload":
 		return s.Config.Apps.QuickLoad, "QuickLoad", true
 	}

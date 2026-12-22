@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   config
-//   Version               :   0.22.0
+//   Version               :   0.22.1
 //   File                  :   config.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   22 Dec 2026 @ 16:40
 //
 //   config.json: the logbook root, the chosen units, the load folders and the programs to launch.
 //
@@ -49,7 +49,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.0"
+	Version   = "0.22.1"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -129,17 +129,20 @@ type Config struct {
 	Apps struct {
 		ChamberSim Program `json:"chambersim"`
 		GRT        Program `json:"grt"`
+		GMP        Program `json:"gmp"`
 		QuickLoad  Program `json:"quickload"`
 	} `json:"apps"`
 
-	// DataSources chooses where the load-data libraries come from. ChamberSim, GRTProjectiles and
-	// GRTSQLite are optional explicit folders/files; when blank they are found from the program's
-	// Home folder. Projectiles, Calibers and Propellants choose the active source for each library:
-	// "auto" (first readable, ChamberSim then GRT), "chambersim", "grt" or "none" (manual fields).
+	// DataSources chooses where the load-data libraries come from. ChamberSim, GRTProjectiles,
+	// GRTSQLite and GMPData are optional explicit folders/files; when blank they are found from the
+	// program's Home/Binary folder (or GMP's standard user-data folder). Projectiles, Calibers and
+	// Propellants choose the active source for each library: "auto" (first readable, ChamberSim, then
+	// GRT, then GMP), "chambersim", "grt", "gmp" or "none" (manual fields).
 	DataSources struct {
 		ChamberSim     string `json:"chambersim"`
 		GRTProjectiles string `json:"grtProjectiles"`
 		GRTSQLite      string `json:"grtSQLite"`
+		GMPData        string `json:"gmpData"`
 		Projectiles    string `json:"projectiles"`
 		Calibers       string `json:"calibers"`
 		Propellants    string `json:"propellants"`
@@ -387,12 +390,15 @@ func (c *Config) normalizeDataSources() {
 	c.DataSources.ChamberSim = strings.TrimSpace(c.DataSources.ChamberSim)
 	c.DataSources.GRTProjectiles = strings.TrimSpace(c.DataSources.GRTProjectiles)
 	c.DataSources.GRTSQLite = strings.TrimSpace(c.DataSources.GRTSQLite)
+	c.DataSources.GMPData = strings.TrimSpace(c.DataSources.GMPData)
 	norm := func(s string) string {
 		switch strings.ToLower(strings.TrimSpace(s)) {
 		case "chambersim":
 			return "chambersim"
 		case "grt":
 			return "grt"
+		case "gmp":
+			return "gmp"
 		case "none", "manual":
 			return "none"
 		default:
@@ -408,6 +414,7 @@ func (c *Config) normalizeDataSources() {
 func (c *Config) migrateApps(root string) {
 	migrateProgram(&c.Apps.ChamberSim, root)
 	migrateProgram(&c.Apps.GRT, root)
+	migrateProgram(&c.Apps.GMP, root)
 	migrateProgram(&c.Apps.QuickLoad, root)
 }
 
@@ -575,6 +582,7 @@ func (c *Config) Save(root string) error {
 	c.ensureLoadExtensions()
 	migrateProgram(&c.Apps.ChamberSim, root)
 	migrateProgram(&c.Apps.GRT, root)
+	migrateProgram(&c.Apps.GMP, root)
 	migrateProgram(&c.Apps.QuickLoad, root)
 	c.normalizeDataSources()
 	if err := os.MkdirAll(root, 0o755); err != nil {

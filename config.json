@@ -39,8 +39,12 @@
       "binary": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/build/debug/ChamberSimReloaded.app"
     },
     "grt": {
-      "home": "",
-      "binary": ""
+      "home": "/Users/george/Desktop/MyDocs/ballistics/grt_win",
+      "binary": "/Users/george/Desktop/MyDocs/ballistics/grt_win/GordonsReloadingTool.exe"
+    },
+    "gmp": {
+      "home": "/Users/george/Desktop/MyDocs/ballistics/GMP",
+      "binary": "/Users/george/Desktop/MyDocs/ballistics/GMP/GRTMultiPlatform.app"
     },
     "quickload": {
       "home": "",
@@ -48,12 +52,13 @@
     }
   },
   "dataSources": {
-    "chambersim": "",
-    "grtProjectiles": "",
+    "chambersim": "/Users/george/Desktop/MyDocs/ballistics/ChamberSim-Reloaded/loads",
+    "grtProjectiles": "/Users/george/Desktop/MyDocs/ballistics/grt_win/projectiles",
     "grtSQLite": "/Users/george/Desktop/MyDocs/ballistics/grt_win/GordonsReloadingTool.plain.db",
-    "projectiles": "grt",
-    "calibers": "grt",
-    "propellants": "grt"
+    "gmpData": "/Users/george/Desktop/MyDocs/ballistics/GMP/GRTMultiPlatform.app/Contents/MacOS/Database",
+    "projectiles": "gmp",
+    "calibers": "gmp",
+    "propellants": "gmp"
   },
   "report": {
     "pageSize": "A4",

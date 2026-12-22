@@ -597,6 +597,7 @@ async function bindWindow() {
     if (action === 'import-load') { await importLoadFromMenu(); return; }
     if (action === 'open-chambersim') { await openLoadInProgram('chambersim'); return; }
     if (action === 'open-grt') { await openLoadInProgram('grt'); return; }
+    if (action === 'open-gmp') { await openLoadInProgram('gmp'); return; }
     if (action === 'open-quickload') { await openLoadInProgram('quickload'); return; }
     if (action === 'print') { await printCurrent(); return; }
     if (action === 'save-as') {
@@ -1089,11 +1090,16 @@ function commitFocusedField() {
 // grouped by what the values change. The units are the biggest part of the file, so they are a group
 // here rather than a second screen that could drift from it. Save writes config.json through the API
 // and the page redraws with the new units.
-function prefsRow(box, label, control) {
+function prefsRow(box, label, control, hintText = '') {
   const row = document.createElement('label');
   row.className = 'unit-row';
   const name = document.createElement('span');
-  name.textContent = label;
+  if (hintText) {
+    name.className = 'with-hint';
+    name.append(document.createTextNode(label), hintButton(hintText, `About ${label}`));
+  } else {
+    name.textContent = label;
+  }
   row.append(name, control);
   box.appendChild(row);
   return control;
@@ -1111,7 +1117,7 @@ function prefsText(box, label, value, set, placeholder = '') {
 // prefsPath is a text field with a Browse… button. In the window it opens the platform's folder or
 // file panel (the chosen absolute path is kept as-is); in a browser or for relative/~ paths the
 // field still accepts typed text.
-function prefsPath(box, label, value, set, kind, placeholder = '') {
+function prefsPath(box, label, value, set, kind, placeholder = '', hintText = '', fallbackStart = '') {
   const wrap = document.createElement('div');
   wrap.className = 'prefs-path';
   const input = document.createElement('input');
@@ -1131,7 +1137,8 @@ function prefsPath(box, label, value, set, kind, placeholder = '') {
     const native = napi();
     if (native && typeof native.PickPath === 'function') {
       try {
-        const chosen = await native.PickPath(kind, input.value);
+        const start = input.value || fallbackStart || '';
+        const chosen = await native.PickPath(kind, start);
         if (chosen) commit(chosen);
       } catch (err) { setHint('could not choose a path: ' + (err?.message || err)); }
       return;
@@ -1146,7 +1153,7 @@ function prefsPath(box, label, value, set, kind, placeholder = '') {
     setHint('browsing is only available in the desktop window — type the path');
   };
   wrap.append(input, btn);
-  return prefsRow(box, label, wrap);
+  return prefsRow(box, label, wrap, hintText);
 }
 
 function prefsNumber(box, label, value, set, step = 'any') {
@@ -1308,44 +1315,135 @@ function openSettings(page = 'logbook') {
     if (p.binary == null) p.binary = '';
     return p;
   };
-  const programRows = (key, title, hint, binHint, homeHint = 'base folder searched for data files; the program may live elsewhere') => {
-    prefsHeading(programs, title, hint);
-    const p = programCfg(key);
-    prefsPath(programs, 'Home folder', p.home, (v) => { p.home = v; }, 'folder', homeHint);
-    prefsPath(programs, 'Program / binary', p.binary, (v) => { p.binary = v; }, 'program', binHint);
+  const filled = (v) => String(v ?? '').trim() !== '';
+
+  // Programs is split into subtabs so each program's scope and data folders sit together without
+  // running out of vertical space; User Config chooses which data sources are active.
+  const programTabs = document.createElement('div');
+  programTabs.className = 'prefs-subtabs tabs';
+  programTabs.id = 'programs-tabs';
+  programs.appendChild(programTabs);
+  const programPanes = {};
+  const addProgramTab = (key, title) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tab';
+    btn.dataset.prog = key;
+    btn.append(document.createTextNode(title));
+    const tick = document.createElement('span');
+    tick.className = 'tab-tick';
+    tick.textContent = '✓';
+    tick.hidden = true;
+    btn.appendChild(tick);
+    programTabs.appendChild(btn);
+    const pane = document.createElement('section');
+    pane.className = 'prefs-subpane';
+    pane.dataset.prog = key;
+    pane.hidden = true;
+    programs.appendChild(pane);
+    programPanes[key] = pane;
+    return pane;
   };
-  programRows('chambersim', 'ChamberSim',
-    'The base folder under which ChamberSim\'s data files live (auto-crawled for projectiles, calibers and propellants — JSON or XML) and its program: a macOS .app bundle, executable or shell script. The program may be outside the base folder; browse to its full path here and keep the base folder as Home. Used for Open in ChamberSim.',
-    'ChamberSimReloaded.app, chambersim-reloaded or a script');
-  programRows('grt', 'GRT',
-    'The base folder under which GRT\'s data files live (auto-crawled for projectiles/calibers XML or JSON and the SQLite database) and its program, which may be a .exe, binary or script outside that folder. Used for Open in GRT.',
-    'GordonsReloadingTool.exe, GordonsReloadingTool or a script');
-  programRows('quickload', 'QuickLoad',
-    'QuickLOAD is a Windows program, usually installed in C:\\Program Files (x86)\\QuickLOAD (older versions: C:\\Program Files\\QuickLOAD). That folder holds QLOADFW.EXE, QLOADFW.INI and the manual (ql_eng.pdf); put it in Home folder and QLOADFW.EXE (or its full path) in Program / binary. Shared QuickLOAD data on modern Windows lives in C:\\Users\\Public\\Documents\\QuickLOAD\\data (bullets *.bul, powders *.pro, calibers *.vol); older versions keep the data under the program folder. Saved loads are .dat files where Save put them (often the QuickLOAD folder, a Load data folder or the Public Documents QuickLOAD folder); QLOADFW.INI names the last load (labfil) and recent ones (recent0-8). Used for Open in QuickLoad.',
-    'QLOADFW.EXE or a script',
-    'C:\\Program Files (x86)\\QuickLOAD or the QuickLOAD data folder');
+  const showProgramTab = (key) => {
+    programTabs.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.prog === key));
+    programs.querySelectorAll(':scope > .prefs-subpane').forEach((p) => { p.hidden = p.dataset.prog !== key; });
+    el('prefs-body').scrollTop = 0;
+  };
+  programTabs.addEventListener('click', (ev) => {
+    const tab = ev.target.closest('.tab');
+    if (tab) showProgramTab(tab.dataset.prog);
+  });
 
   const ds = cfg.dataSources || (cfg.dataSources = {});
   if (!ds.projectiles) ds.projectiles = 'auto';
   if (!ds.calibers) ds.calibers = 'auto';
   if (!ds.propellants) ds.propellants = 'auto';
+
+  const programRows = (pane, key, title, hint, binHint, homeHint = 'base folder searched for data files; the program may live elsewhere') => {
+    prefsHeading(pane, title, hint);
+    const p = programCfg(key);
+    prefsPath(pane, 'Home folder', p.home, (v) => { p.home = v; }, 'folder', homeHint);
+    prefsPath(pane, 'Program / binary', p.binary, (v) => { p.binary = v; }, 'program', binHint);
+  };
+
+  const chamberPane = addProgramTab('chambersim', 'ChamberSim');
+  programRows(chamberPane, 'chambersim', 'ChamberSim',
+    'The base folder under which ChamberSim\'s data files live (auto-crawled for projectiles, calibers and propellants — JSON or XML) and its program: a macOS .app bundle, executable or shell script. The program may be outside the base folder; browse to its full path here and keep the base folder as Home. Used for Open in ChamberSim.',
+    'ChamberSimReloaded.app, chambersim-reloaded or a script');
+  prefsPath(chamberPane, 'ChamberSim data folder', ds.chambersim, (v) => { ds.chambersim = v; }, 'folder', '',
+    'blank = crawl the ChamberSim base for projectiles/calibers/propellants (JSON or XML)',
+    programCfg('chambersim').binary || programCfg('chambersim').home);
+
+  const grtPane = addProgramTab('grt', 'GRT');
+  programRows(grtPane, 'grt', 'GRT',
+    'The base folder under which GRT\'s data files live (auto-crawled for projectiles/calibers XML or JSON and the SQLite database) and its program, which may be a .exe, binary or script outside that folder. Used for Open in GRT.',
+    'GordonsReloadingTool.exe, GordonsReloadingTool or a script');
+  prefsPath(grtPane, 'GRT projectiles folder', ds.grtProjectiles, (v) => { ds.grtProjectiles = v; }, 'folder', '',
+    'blank = crawl the GRT base for projectiles (XML or JSON)',
+    programCfg('grt').binary || programCfg('grt').home);
+  prefsPath(grtPane, 'GRT plain SQLite database', ds.grtSQLite, (v) => { ds.grtSQLite = v; }, 'sqlite', '',
+    'blank = live DB while GRT runs, else GordonsReloadingTool.plain.db under the GRT base',
+    programCfg('grt').binary || programCfg('grt').home);
+
+  const gmpPane = addProgramTab('gmp', 'GMP');
+  programRows(gmpPane, 'gmp', 'GMP',
+    'GMP (GRT Multi Platform) is the cross-platform GRT companion and uses the same .grtload load files as GRT. Home folder is GMP\'s base folder and Program / binary is the GMP executable, macOS .app bundle (e.g. GRTMultiPlatform.app) or script (the program may live outside Home). Used for Tools ▸ Open ▸ GMP, which opens the current .grtload load in GMP, and as a load-data source (its Database folder holds GRT-format caliber/projectile/propellant XML files).',
+    'GRTMultiPlatform.app, GRTMultiPlatform, GMP or a script',
+    'GMP base folder — the program may live elsewhere');
+  prefsPath(gmpPane, 'GMP data folder', ds.gmpData, (v) => { ds.gmpData = v; }, 'folder', '',
+    'blank = GMP user Database + program Database; point at GRTMultiPlatform.app/Contents/MacOS/Database or a GMP data folder',
+    programCfg('gmp').binary || programCfg('gmp').home);
+
+  const qlPane = addProgramTab('quickload', 'QuickLoad');
+  programRows(qlPane, 'quickload', 'QuickLoad',
+    'QuickLOAD is a Windows program, usually installed in C:\\Program Files (x86)\\QuickLOAD (older versions: C:\\Program Files\\QuickLOAD). That folder holds QLOADFW.EXE, QLOADFW.INI and the manual (ql_eng.pdf); put it in Home folder and QLOADFW.EXE (or its full path) in Program / binary. Shared QuickLOAD data on modern Windows lives in C:\\Users\\Public\\Documents\\QuickLOAD\\data (bullets *.bul, powders *.pro, calibers *.vol); older versions keep the data under the program folder. Saved loads are .dat files where Save put them (often the QuickLOAD folder, a Load data folder or the Public Documents QuickLOAD folder); QLOADFW.INI names the last load (labfil) and recent ones (recent0-8). Used for Open in QuickLoad.',
+    'QLOADFW.EXE or a script',
+    'C:\\Program Files (x86)\\QuickLOAD or the QuickLOAD data folder');
+
+  const userPane = addProgramTab('userconfig', 'User Config');
   const sourceOptions = [
-    ['auto', 'Auto (ChamberSim, then GRT)'],
+    ['auto', 'Auto (ChamberSim, then GRT, then GMP)'],
     ['chambersim', 'ChamberSim'],
     ['grt', 'GRT'],
+    ['gmp', 'GMP (GRT Multi Platform)'],
     ['none', 'Manual only'],
   ];
-  prefsHeading(programs, 'Load data sources',
-    'Choose the active source for each library; only that source is read, so the same bullet does not appear twice. Auto uses ChamberSim when data is readable, otherwise GRT. Blank paths are found by crawling each program\'s Home folder (and nearby ancestors): projectiles/calibers/propellants folders holding JSON or XML, and GRT SQLite databases wherever they sit under the base. For GRT, the live GordonsReloadingTool.db is tried when GRT is running, then GordonsReloadingTool.plain.db, then the projectiles/calibers folders. If nothing is readable the Load card fields stay manual entry boxes.');
-  prefsChoice(programs, 'Projectiles source', ds.projectiles, sourceOptions, (v) => { ds.projectiles = v; });
-  prefsChoice(programs, 'Calibers source', ds.calibers, sourceOptions, (v) => { ds.calibers = v; });
-  prefsChoice(programs, 'Propellants source', ds.propellants, sourceOptions, (v) => { ds.propellants = v; });
-  prefsPath(programs, 'ChamberSim data folder', ds.chambersim, (v) => { ds.chambersim = v; }, 'folder',
-    'blank = crawl the ChamberSim base for projectiles/calibers/propellants (JSON or XML)');
-  prefsPath(programs, 'GRT projectiles folder', ds.grtProjectiles, (v) => { ds.grtProjectiles = v; }, 'folder',
-    'blank = crawl the GRT base for projectiles (XML or JSON)');
-  prefsPath(programs, 'GRT plain SQLite database', ds.grtSQLite, (v) => { ds.grtSQLite = v; }, 'sqlite',
-    'blank = live DB while GRT runs, else GordonsReloadingTool.plain.db under the GRT base');
+  prefsHeading(userPane, 'Load data sources',
+    'Choose the active source for each library; only that source is read, so the same bullet does not appear twice. Auto uses ChamberSim when data is readable, then GRT, then GMP. Blank paths are found by crawling each program\'s Home folder (and nearby ancestors): projectiles/calibers/propellants folders holding JSON or XML, and GRT SQLite databases wherever they sit under the base. For GRT, the live GordonsReloadingTool.db is tried when GRT is running, then GordonsReloadingTool.plain.db, then the projectiles/calibers folders. For GMP, the XML files (caliber/projectile/propellant) are read from the edited Database in the GMP user folder first, then the shipped GRTMultiPlatform.app/Contents/MacOS/Database (or Database next to the program on Windows/Linux), plus the user\'s own entries in the GRTMultiPlatform user folder (or UserData next to a portable GMP). If nothing is readable the Load card fields stay manual entry boxes.');
+  prefsChoice(userPane, 'Projectiles source', ds.projectiles, sourceOptions, (v) => { ds.projectiles = v; refreshProgramTicks(); });
+  prefsChoice(userPane, 'Calibers source', ds.calibers, sourceOptions, (v) => { ds.calibers = v; refreshProgramTicks(); });
+  prefsChoice(userPane, 'Propellants source', ds.propellants, sourceOptions, (v) => { ds.propellants = v; refreshProgramTicks(); });
+
+  // a tick beside a program tab shows it has something configured: Home + binary for Open in…,
+  // or a data path for the data sources.
+  const programHasData = (key) => {
+    if (key === 'chambersim') return filled(ds.chambersim);
+    if (key === 'grt') return filled(ds.grtProjectiles) || filled(ds.grtSQLite);
+    if (key === 'gmp') return filled(ds.gmpData);
+    return false;
+  };
+  const programReady = (key) => {
+    const p = programCfg(key);
+    return filled(p.home) && filled(p.binary);
+  };
+  function refreshProgramTicks() {
+    for (const key of ['chambersim', 'grt', 'gmp', 'quickload']) {
+      const btn = programTabs.querySelector(`button[data-prog="${key}"]`);
+      const tick = btn?.querySelector('.tab-tick');
+      if (!tick) continue;
+      const ready = programReady(key);
+      const data = programHasData(key);
+      tick.hidden = !(ready || data);
+      btn.title = ready && data ? 'Program and data path configured'
+        : ready ? 'Program configured'
+        : data ? 'Data path configured'
+        : 'Not configured';
+    }
+  }
+  programs.addEventListener('change', refreshProgramTicks);
+  programs.addEventListener('input', refreshProgramTicks);
+  refreshProgramTicks();
+  showProgramTab('chambersim');
 
   const behaviour = prefsPane(box, 'behaviour');
   prefsMeasure(behaviour, 'Reference length', cfg.referenceLength_mm, cfg.referenceLengthUnit === 'in' ? 'in' : 'mm',
@@ -3648,11 +3746,11 @@ el('steel-visual-file').onchange = async (ev) => {
   } catch (err) { setHint('could not add the visual: ' + err.message); }
 };
 
-// Tools ▸ Open ▸ ChamberSim / GRT / QuickLoad: open the selected target's load file in that program,
+// Tools ▸ Open ▸ ChamberSim / GRT / GMP / QuickLoad: open the selected target's load file in that program,
 // or launch the program when no load file is set.
 async function openLoadInProgram(role) {
   const L = currentTarget()?.load;
-  const label = role === 'grt' ? 'GRT' : role === 'quickload' ? 'QuickLoad' : 'ChamberSim';
+  const label = ({ grt: 'GRT', gmp: 'GMP', quickload: 'QuickLoad', chambersim: 'ChamberSim' })[role] || role;
   // .slload belongs to ShootersLog; just launch the external program when that is the current load
   const path = L?.path && !/\.slload$/i.test(L.path) ? L.path : '';
   try {
@@ -4952,7 +5050,7 @@ function renderLoad() {
     text('caliber', () => t.caliber, (v) => { t.caliber = v; });
   }
   // bullet make/model/mass: dropdowns from the active projectile library when it has records
-  // (ChamberSim JSON, GRT projectiles XML or GRT SQLite); otherwise plain manual entries.
+  // (ChamberSim JSON, GRT/GMP XML or GRT SQLite); otherwise plain manual entries.
   if (!bulletLibrary().length) {
     text('bullet make', () => L.bulletMake, (v) => { L.bulletMake = v; }, touch);
     num('bullet diameter', 'diameter',
@@ -5844,7 +5942,7 @@ async function loadPropellants() {
   } catch { state.propellants = []; state.propellantSource = ''; }
 }
 
-// loadProjectiles reads the active projectile library (ChamberSim JSON, GRT projectiles XML or
+// loadProjectiles reads the active projectile library (ChamberSim JSON, GRT/GMP XML or
 // GRT SQLite). No readable library just leaves the bullet fields as manual entries.
 async function loadProjectiles() {
   try {

@@ -14,6 +14,25 @@ words.
 - For a Quick Start, see [Getting_started.md](Getting_started.md)
 - Design and the decisions behind it: [logbook.md](logbook.md)
 
+## Integrations
+
+ShootersLog works alongside the internal-ballistics programs used to build and develop loads. Each
+integration can contribute:
+
+- **load development / load files** — import a load via **Tools ▸ Import ▸ Load…** into a target or
+  plate, open the current load in that program via **Tools ▸ Open ▸ …**, and keep the real-world
+  result beside the solver's prediction;
+- **library data for the Load section** — select it in **Settings ▸ Programs ▸ User Config** as the
+  active source for **Calibers**, **Projectiles** and **Propellants** (the values populate the Load
+  card's dropdowns and can be snapshotted into a load).
+
+| Integration | What it contributes to ShootersLog | Links |
+|:---|:---|:---|
+| **ChamberSim Reloaded** | `.csrload` load files, open-in-ChamberSim, and JSON libraries for calibers, projectiles and propellants | [GitHub repository](https://github.com/Schildkroet/ChamberSim-Reloaded) |
+| **Gordon's Reloading Tool (GRT)** | `.grtload` load files, open-in-GRT, and SQLite/XML libraries for calibers, projectiles and propellants | [Product home page](https://grtools.de/) · [Documentation](https://grtools.de/doku.php?id=grtools:en:doku:start) |
+| **GMP (GRT Multi Platform)** | same `.grtload` load files as GRT, open-in-GMP, and the XML `Database` (`caliber.xml`, `projectile.xml`, `propellant.xml`) plus the user's own entries as libraries for calibers, projectiles and propellants | [GitHub repository](https://github.com/XquiziT-Arms/GRTMultiPlatform) |
+| **QuickLOAD** | `.dat` saved load files imported into the Load section and open-in-QuickLoad (its `.bul`/`.pro`/`.vol` databases are not read as library sources) | [Product page](https://www.neconos.com/quickload-ballistic-prediction-software/) |
+
 The logbook folder is two things side by side, so the root stays small and readable:
 
 ```
@@ -157,18 +176,18 @@ are the same contents ready to inspect or run directly.)
 Most of the information on the left bar is input/source, **most, not all ;)** of the information on the right is output/results.
 
 ```
-┌ title bar ──────────────────────────────────────────────────────────────────────────────────┐
-│ Logbook         │ Logbook · Report ×                │ …entry name… │[Report] [Settings…] │
-├ sidebar (left) ─┬ canvas (middle) ──────────────────┬ cards (right)─────────────────────────┤
-│ Entry           │ toolbar: Look · Set reference ·   │ Entry                                 │
-│ Target     │ Point of aim · Mark impact ·      │ Conditions                            │
-│ Target Pages    │ zoom − % + Fit wheel · rotate ↺90°│ Page                                  │
-│ Photos          │                                   │ Load                                  │ 
-│ Chronograph File(s) │                                   │ Group                                 │
-│ Chronograph Mappings │ the photograph of the page        │ Chronograph                           │
-├─────────────────┴───────────────────────────────────┴───────────────────────────────────────┤
-│ status bar: the last thing that happened                                                    │
-└─────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ title bar ────────────────────────────────────────────────────────────────────────────────────┐
+│ Logbook             │ Logbook · Report ×                │ …entry name… │[Report] [Settings…]  │
+├ sidebar (left) ─────┬ canvas (middle) ──────────────────┬ cards (right)───────────────────────┤
+│ Entry               │ toolbar: Look · Set reference ·   │ Entry                               │
+│ Target              │ Point of aim · Mark impact ·      │ Conditions                          │
+│ Target Pages        │ zoom − % + Fit wheel · rotate ↺90°│ Page                                │
+│ Photos              │                                   │ Load                                │ 
+│ Chronograph File(s) │                                   │ Group                               │
+│ Chronograph Mappings│ the photograph of the page        │ Chronograph                         │
+├─────────────────────┴───────────────────────────────────┴─────────────────────────────────────┤
+│ status bar: the last thing that happened                                                      │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it);
@@ -490,7 +509,7 @@ From a QuickLOAD `.dat` saved load (plain `name=value` lines in Latin-1/Windows-
 **Load data libraries come from one active source per category.** Settings ▸ Programs holds the
 program base folders and binaries (with Browse… buttons) and the **Load data sources**: the active
 source for **Projectiles**, **Calibers** and **Propellants** (`Auto`, `ChamberSim`, `GRT`,
-`GMP (GRT Multi Platform)` or `Manual only`), plus optional explicit paths for ChamberSim's data
+[GMP (GRT Multi Platform)](https://github.com/XquiziT-Arms/GRTMultiPlatform/blob/master/README.md) or `Manual only`), plus optional explicit paths for ChamberSim's data
 folder, GRT's projectiles XML/JSON folder, GRT's plain SQLite database and **GMP's data folder**. The program/binary may be a `.app`, executable or shell
 script and may live outside the Home folder: a full binary path stays the launch pointer while Home
 is the base folder searched for data. Blank paths are found by **crawling the Home folder** (and

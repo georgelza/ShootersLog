@@ -262,14 +262,18 @@ el('ask-input').addEventListener('keydown', (ev) => {
 // A new entry is a new day: date, range, shooter. The pages come after.
 async function newEntry() {
   const dialog = el('new-entry');
-  el('new-entry-date').value = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const dateInput = el('new-entry-date');
+  dateInput.placeholder = datePref();
+  dateInput.value = fmtDate(today);
   el('new-entry-location').value = '';
   el('new-entry-shooter').value = state.cfg?.shooter || '';
   const answer = await new Promise((resolve) => {
     const end = () => {
       dialog.removeEventListener('close', end);
       resolve(dialog.returnValue === 'create' ? {
-        date: el('new-entry-date').value.trim(),
+        date: dateInput.value.trim(),
         location: el('new-entry-location').value.trim(),
         shooter: el('new-entry-shooter').value.trim(),
       } : null);
@@ -284,6 +288,13 @@ async function newEntry() {
     setHint('an entry needs a date, a location and a shooter');
     return;
   }
+  const isoDate = parseDateValue(answer.date);
+  if (!isoDate) {
+    setHint(`date should look like ${datePref()}`);
+    await showMessage('Invalid date', `Enter the date as ${datePref()}, for example ${fmtDate(today)}.`);
+    return;
+  }
+  answer.date = isoDate;
   const res = await api('/api/entry', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(answer),
   });
@@ -1460,6 +1471,14 @@ function openSettings(page = 'logbook') {
   prefsChoice(behaviour, 'Group basis', cfg.groupBasis || 'centre',
     [['centre', 'the group’s centre'], ['aim', 'the point of aim']],
     (v) => { cfg.groupBasis = v; });
+  prefsChoice(behaviour, 'Entry order', cfg.entrySort || 'date_desc',
+    [['date_desc', 'Date — newest first'],
+     ['date_asc', 'Date — oldest first'],
+     ['location_asc_date_desc', 'Location A–Z, then date newest first'],
+     ['location_asc_date_asc', 'Location A–Z, then date oldest first'],
+     ['location_desc_date_desc', 'Location Z–A, then date newest first'],
+     ['location_desc_date_asc', 'Location Z–A, then date oldest first']],
+    (v) => { cfg.entrySort = v; });
   prefsChoice(behaviour, 'Date format', cfg.dateFormat === 'mm/dd/yyyy' ? 'mm/dd/yyyy' : 'dd/mm/yyyy',
     [['dd/mm/yyyy', 'dd/mm/yyyy'], ['mm/dd/yyyy', 'mm/dd/yyyy']],
     (v) => { cfg.dateFormat = v; });
@@ -3651,6 +3670,25 @@ async function askTargetDistance(kind) {
   }
 }
 
+// askTargetLabel asks for the new target page's name after the distance and before the photo
+// picker. The default is <target number> - <distance> - <free comment>, with the comment to be
+// typed after the final dash; an unchanged trailing dash is trimmed.
+async function askTargetLabel(kind, dist, number) {
+  const def = `${number} - ${dist} m - `;
+  for (;;) {
+    const input = await askText(kind === 'steel' ? 'Target label' : 'Target page label',
+      kind === 'steel'
+        ? 'Name this target: <target number> - <distance> - <free comment>'
+        : 'Name this target page: <target number> - <distance> - <free comment>',
+      def, 'Continue');
+    if (input == null) return null;
+    const raw = String(input).trim();
+    const label = raw.replace(/\s*-\s*$/, '').trim();
+    if (label) return label;
+    await showMessage('Invalid label', 'Give this target a label, for example 1 - 100 m - practice.');
+  }
+}
+
 el('btn-add-place').onclick = async () => {
   if (!state.doc) {
     await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target.');
@@ -3660,9 +3698,12 @@ el('btn-add-place').onclick = async () => {
   if (!kind) return;
   const dist = await askTargetDistance(kind);
   if (dist == null) return;
+  const number = (state.doc.entry.shotPlaces?.length || 0) + 1;
+  const label = await askTargetLabel(kind, dist, number);
+  if (label == null) return;
   const place = {
     id: newId('P'),
-    label: `${dist} m`, distance_m: dist, kind, photo: '', photoOriginalName: '',
+    label, distance_m: dist, kind, photo: '', photoOriginalName: '',
     reference: {}, pxPerMm: 0, targets: [],
   };
   state.doc.entry.shotPlaces = state.doc.entry.shotPlaces || [];
@@ -4153,16 +4194,18 @@ async function renamePlace(p) {
 async function openRenameEntry() {
   const e = state.doc?.entry;
   if (!e) { setHint('open an entry first'); return; }
-  el('rename-date').value = e.date || '';
+  const dateInput = el('rename-date');
+  dateInput.placeholder = datePref();
+  dateInput.value = fmtDate(e.date);
   el('rename-location').value = e.location?.name || '';
   el('rename-shooter').value = e.shooter || '';
   await previewRename();
   el('rename-entry').showModal();
 }
 
-function renameBody() {
+function renameBody(isoDate = parseDateValue(el('rename-date').value)) {
   return JSON.stringify({
-    date: el('rename-date').value.trim(),
+    date: isoDate || '',
     location: el('rename-location').value.trim(),
     shooter: el('rename-shooter').value.trim(),
   });
@@ -4170,9 +4213,14 @@ function renameBody() {
 
 async function previewRename() {
   const box = el('rename-preview');
+  const isoDate = parseDateValue(el('rename-date').value);
+  if (!isoDate) {
+    box.textContent = `date should look like ${datePref()}`;
+    return;
+  }
   try {
     const want = await api('/api/entry-rename/' + encodeURIComponent(state.dir) + '?preview=1', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: renameBody(),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: renameBody(isoDate),
     });
     box.textContent = want.dir === state.dir
       ? `directory stays ${state.dir}`
@@ -4186,9 +4234,15 @@ for (const id of ['rename-date', 'rename-location', 'rename-shooter']) {
 
 el('rename-entry').addEventListener('close', async () => {
   if (el('rename-entry').returnValue !== 'save') return;
+  const isoDate = parseDateValue(el('rename-date').value);
+  if (!isoDate) {
+    setHint(`date should look like ${datePref()}`);
+    await showMessage('Invalid date', `Enter the date as ${datePref()}.`);
+    return;
+  }
   try {
     const res = await api('/api/entry-rename/' + encodeURIComponent(state.dir), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: renameBody(),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: renameBody(isoDate),
     });
     state.dir = res.dir;
     await loadEntries();

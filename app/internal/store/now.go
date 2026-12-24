@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   store
-//   Version               :   0.22.1
+//   Version               :   0.22.2
 //   File                  :   now.go
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20

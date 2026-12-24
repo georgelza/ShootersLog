@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   config
-//   Version               :   0.22.1
+//   Version               :   0.22.2
 //   File                  :   config.go
 //   Created               :   14 Dec 2026
-//   Revised               :   22 Dec 2026 @ 16:40
+//   Revised               :   24 Dec 2026 @ 10:45
 //
 //   config.json: the logbook root, the chosen units, the load folders and the programs to launch.
 //
@@ -49,7 +49,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.1"
+	Version   = "0.22.2"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -173,6 +173,9 @@ type Config struct {
 	// DateFormat is how dates are shown: "dd/mm/yyyy" or "mm/dd/yyyy". TimeFormat is "24h" or "12h".
 	DateFormat string `json:"dateFormat"`
 	TimeFormat string `json:"timeFormat"`
+	// EntrySort is the order of the Entry list: "date_desc" (newest first, the default),
+	// "date_asc", or location_asc/location_desc followed by _date_desc/_date_asc.
+	EntrySort string `json:"entrySort"`
 	// LogLevel is the minimum level written to logs/logbook_<datetime>.log: "error", "info",
 	// "debug" or "trace". Changing it in Settings applies immediately.
 	LogLevel string `json:"logLevel"`
@@ -275,6 +278,7 @@ func Default() *Config {
 		GroupBasis:           "centre",
 		DateFormat:           "dd/mm/yyyy",
 		TimeFormat:           "24h",
+		EntrySort:            "date_desc",
 		LogLevel:             "info",
 		Listen:               "127.0.0.1:0",
 	}
@@ -350,6 +354,8 @@ func Load(root string) (*Config, error) {
 	if c.TimeFormat != "12h" {
 		c.TimeFormat = "24h"
 	}
+	c.normalizeEntrySort()
+	c.normalizeEntrySort()
 	c.normalizeLogLevel()
 	c.ensureLoadExtensions()
 	c.migrateApps(root)
@@ -374,6 +380,17 @@ func (c *Config) ensureLoadExtensions() {
 		if !found {
 			c.Loads.Extensions = append(c.Loads.Extensions, want)
 		}
+	}
+}
+
+// normalizeEntrySort keeps the Entry-list ordering to one of the supported choices.
+func (c *Config) normalizeEntrySort() {
+	switch c.EntrySort {
+	case "date_desc", "date_asc",
+		"location_asc_date_desc", "location_asc_date_asc",
+		"location_desc_date_desc", "location_desc_date_asc":
+	default:
+		c.EntrySort = "date_desc"
 	}
 }
 
@@ -578,6 +595,7 @@ func migrateProgram(p *Program, root string) {
 func (c *Config) Save(root string) error {
 	// A legacy program value that arrived through the API (not Load) has nowhere to be written in
 	// the two-field form; migrate it first so a save never silently drops it.
+	c.normalizeEntrySort()
 	c.normalizeLogLevel()
 	c.ensureLoadExtensions()
 	migrateProgram(&c.Apps.ChamberSim, root)

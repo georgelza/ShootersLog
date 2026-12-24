@@ -110,7 +110,7 @@
       "pages": [
         {
           "id": "P-d4044647",
-          "label": "Barrel Break In (25 m)",
+          "label": "1. Barrel Break In (25 m)",
           "distance_m": 25,
           "photo": "source_artefacts/P-d4044647.jpg",
           "targets": [
@@ -152,8 +152,21 @@
           ]
         },
         {
+          "id": "P-7286a088",
+          "label": "2. Rifle Zero 100 m (No Copy of paper target)",
+          "distance_m": 100,
+          "targets": [
+            {
+              "id": "T-23d2b622",
+              "label": "Plate 1",
+              "caliber": "300 PRC",
+              "holes": 5
+            }
+          ]
+        },
+        {
           "id": "P-d403549e",
-          "label": "Load Dev 1 100 m",
+          "label": "3. Load Dev 100 m",
           "distance_m": 100,
           "targets": [
             {
@@ -201,8 +214,511 @@
           ]
         }
       ],
-      "targets": 12,
+      "targets": 13,
+      "holes": 35
+    },
+    {
+      "dir": "09122026_JBay_Vlakteplaas_GLeonard",
+      "date": "2026-12-09",
+      "location": "JBay Vlakteplaas",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-bbb08e40",
+          "label": "1 - 50 m",
+          "distance_m": 50,
+          "photo": "source_artefacts/P-bbb08e40.jpg",
+          "targets": [
+            {
+              "id": "T-032d8ebf",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
+        },
+        {
+          "id": "P-b85bdd03",
+          "label": "2 - 50 m",
+          "distance_m": 50,
+          "photo": "source_artefacts/P-b85bdd03.jpg",
+          "targets": [
+            {
+              "id": "T-9e0bf302",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5,
+              "dataset": "3234b7c0-3cef-41e4-a3da-e62e2eeccf78"
+            }
+          ]
+        },
+        {
+          "id": "P-39f403c5",
+          "label": "3 - 50 m",
+          "distance_m": 50,
+          "photo": "source_artefacts/P-39f403c5.jpg",
+          "targets": [
+            {
+              "id": "T-e9f8590c",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5,
+              "dataset": "057d77a0-135b-494e-a204-9ee5d253e8f2"
+            }
+          ]
+        },
+        {
+          "id": "P-15a10346",
+          "label": "4 - 50 m",
+          "distance_m": 50,
+          "photo": "source_artefacts/P-15a10346.jpg",
+          "targets": [
+            {
+              "id": "T-4709e1de",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5,
+              "dataset": "5b45bd47-b67b-42ee-b43c-fe4cf7ba7afd"
+            }
+          ]
+        },
+        {
+          "id": "P-9bfc3210",
+          "label": "5 - 100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-9bfc3210.jpg",
+          "targets": [
+            {
+              "id": "T-d85670ab",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5,
+              "dataset": "992c9b7b-318f-417d-b97b-2e3cba1b5ebb"
+            }
+          ]
+        },
+        {
+          "id": "P-b80962b1",
+          "label": "6 - 200 m",
+          "distance_m": 200,
+          "photo": "source_artefacts/P-b80962b1.jpg",
+          "targets": [
+            {
+              "id": "T-68724271",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5,
+              "dataset": "19b1251a-39ec-452a-a452-f3d91c686b28"
+            }
+          ]
+        }
+      ],
+      "targets": 6,
       "holes": 30
+    },
+    {
+      "dir": "31102026_CMH_GLeonard",
+      "date": "2026-10-31",
+      "location": "CMH",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-2d447297",
+          "label": "1-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-2d447297.png",
+          "targets": []
+        },
+        {
+          "id": "P-dc98805c",
+          "label": "2-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-dc98805c.png",
+          "targets": []
+        },
+        {
+          "id": "P-2505e280",
+          "label": "3-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-2505e280.png",
+          "targets": []
+        },
+        {
+          "id": "P-c60ab541",
+          "label": "4-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-c60ab541.png",
+          "targets": []
+        },
+        {
+          "id": "P-21ed9d99",
+          "label": "5-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-21ed9d99.png",
+          "targets": []
+        },
+        {
+          "id": "P-34c17504",
+          "label": "6-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-34c17504.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "17102026_CMH_GLeonard",
+      "date": "2026-10-17",
+      "location": "CMH",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-a9977ca2",
+          "label": "1-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-a9977ca2.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-79fccfa8",
+          "label": "2-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-79fccfa8.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-9639c799",
+          "label": "3-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-9639c799.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-5b3dc5a2",
+          "label": "4-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-5b3dc5a2.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-f1f67b53",
+          "label": "5-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-f1f67b53.jpg",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "11072026_CMH_GLeonard",
+      "date": "2026-07-11",
+      "location": "CMH",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-363413a9",
+          "label": "1-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-363413a9.png",
+          "targets": []
+        },
+        {
+          "id": "P-b145fee1",
+          "label": "2-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-b145fee1.png",
+          "targets": []
+        },
+        {
+          "id": "P-2d8728c7",
+          "label": "3-200 m",
+          "distance_m": 200,
+          "photo": "source_artefacts/P-2d8728c7.png",
+          "targets": []
+        },
+        {
+          "id": "P-617aebdb",
+          "label": "4-200 m",
+          "distance_m": 200,
+          "photo": "source_artefacts/P-617aebdb.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "05072026_CMH_GLeonard",
+      "date": "2026-07-05",
+      "location": "CMH",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-32262181",
+          "label": "1-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-32262181.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-e912ef5a",
+          "label": "2-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-e912ef5a.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-a96971d7",
+          "label": "3-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-a96971d7.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-ca98cf27",
+          "label": "4-200 m",
+          "distance_m": 200,
+          "photo": "source_artefacts/P-ca98cf27.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-419b9a03",
+          "label": "5-200 m",
+          "distance_m": 200,
+          "photo": "source_artefacts/P-419b9a03.jpg",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "25012026_CMH_GLeonard",
+      "date": "2026-01-25",
+      "location": "CMH",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-d23c4ae5",
+          "label": "1-25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-d23c4ae5.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-c4deb80c",
+          "label": "2-100 m",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-c4deb80c.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-446fac03",
+          "label": "3-100M",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-446fac03.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-4afd32eb",
+          "label": "4-100M",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-4afd32eb.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-7767c24a",
+          "label": "5-100M",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-7767c24a.jpg",
+          "targets": []
+        },
+        {
+          "id": "P-c572a183",
+          "label": "6-100M",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-c572a183.jpg",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "30122025_JBay_Range_GLeonard",
+      "date": "2025-12-30",
+      "location": "JBay Range",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-02d72dfc",
+          "label": "1-25 m - Zero",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-02d72dfc.png",
+          "targets": []
+        },
+        {
+          "id": "P-1cba4e9f",
+          "label": "2-25 m - Zero",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-1cba4e9f.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "12112025_Ozzies_Range_GLeonard",
+      "date": "2025-11-12",
+      "location": "Ozzies Range",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-ad274256",
+          "label": "1 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-ad274256.png",
+          "targets": []
+        },
+        {
+          "id": "P-388bfee8",
+          "label": "2 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-388bfee8.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "25102025_Ozzies_Range_GLeonard",
+      "date": "2025-10-25",
+      "location": "Ozzies Range",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-272fdc94",
+          "label": "1 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-272fdc94.png",
+          "targets": []
+        },
+        {
+          "id": "P-e0bf8b38",
+          "label": "2 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-e0bf8b38.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "20092025_Ozzies_Range_GLeonard",
+      "date": "2025-09-20",
+      "location": "Ozzies Range",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-b847516a",
+          "label": "1 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-b847516a.png",
+          "targets": []
+        },
+        {
+          "id": "P-770b5202",
+          "label": "2 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-770b5202.png",
+          "targets": []
+        },
+        {
+          "id": "P-40b75c4c",
+          "label": "3  - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-40b75c4c.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "14042025_Ozzies_Range_GLeonard",
+      "date": "2025-04-14",
+      "location": "Ozzies Range",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-67a6876e",
+          "label": "1 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-67a6876e.png",
+          "targets": []
+        },
+        {
+          "id": "P-d509e1c5",
+          "label": "2 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-d509e1c5.png",
+          "targets": []
+        },
+        {
+          "id": "P-07d7e15e",
+          "label": "3 - 25 m",
+          "distance_m": 25,
+          "photo": "source_artefacts/P-07d7e15e.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
+    },
+    {
+      "dir": "25102024_JBay_Range_GLeonard",
+      "date": "2024-10-25",
+      "location": "JBay Range",
+      "shooter": "GLeonard",
+      "pages": [
+        {
+          "id": "P-366be5a8",
+          "label": "1-100 m - 300PRC",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-366be5a8.png",
+          "targets": []
+        },
+        {
+          "id": "P-9d8e0682",
+          "label": "2-100 m - 300PRC",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-9d8e0682.png",
+          "targets": []
+        },
+        {
+          "id": "P-fa6fe920",
+          "label": "3-100 m - 300PRC",
+          "distance_m": 100,
+          "photo": "source_artefacts/P-fa6fe920.png",
+          "targets": []
+        },
+        {
+          "id": "P-ef7163e2",
+          "label": "4-50 m - RPR .22",
+          "distance_m": 50,
+          "photo": "source_artefacts/P-ef7163e2.png",
+          "targets": []
+        }
+      ],
+      "targets": 0,
+      "holes": 0
     }
   ],
   "rifles": [

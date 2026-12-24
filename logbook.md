@@ -3725,6 +3725,28 @@ fields and unit overrides.
   The current `gmpData` in `config.json` was corrected from `GMP/Loads` to
   `GMP/GRTMultiPlatform.app/Contents/MacOS/Database`.
 
+#### 16.4.64 Entry dialogs follow the configured date format (v0.22.2)
+
+- The **New entry** and **Rename entry** dialogs no longer use a native `<input type="date">`
+  (whose displayed order follows the OS/browser locale and ignored `dateFormat`). Both are text
+  fields showing and accepting the configured `dd/mm/yyyy` or `mm/dd/yyyy` format; the new entry
+  prefills today's date formatted through `fmtDate()`, and both validate with `parseDateValue()`
+  before sending the ISO `yyyy-mm-dd` date to the API. Placeholders show the active format.
+
+#### 16.4.65 Entry list ordering and target-page label prompt
+
+- **Entry order setting.** `config.json` gains `entrySort` (default `date_desc`, normalized in
+  `Config.Load`/`Save`): `date_desc`, `date_asc`, `location_asc_date_desc`,
+  `location_asc_date_asc`, `location_desc_date_desc`, `location_desc_date_asc`. Settings ▸ Behaviour
+  ▸ **Entry order** selects it; the Settings Save refreshes the list. `GET /api/entries` runs
+  `sortEntrySummaries()` (case-insensitive trimmed location; equal keys fall back to entry
+  directory). Test: `TestEntryOrderSorting`, `TestEntrySortDefaultAndNormalization`.
+- **Target page label before the photo.** `+` beside Target now asks kind → distance → **Target page
+  label** (steel: **Target label**) prefilled `<target number> - <distance> m - ` where target number
+  is the next top-level target number; the free comment is typed after the final dash (an unchanged
+  trailing dash is trimmed). Only after this prompt does the paper picker open for the page photo;
+  steel creates Plate 1 as before. The label is stored as `shotPlaces[].label`.
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

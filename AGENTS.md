@@ -38,7 +38,7 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   check and, where the logic is testable, a Go test.
 - **Formatting.** Run `gofmt -w` on changed Go files; match the existing Allman-like/Go style and
   the page's existing JS/CSS conventions. Never reformat untouched code in the same change.
-- **Version.** The application version lives in `VERSION ?= 0.22.1` at the top of the root
+- **Version.** The application version lives in `VERSION ?= 0.22.2` at the top of the root
   `Makefile` and is passed with `-ldflags "-X main.version=$(VERSION)"`; keep `app/wails.json`
   `productVersion` in step if the version changes.
 - **UI stays usable.** Readable labels, consistent capitalisation, clickable **(i)** hints for
@@ -113,7 +113,8 @@ make deploy           # build all three platforms and package into deploy/
   — plus explicit ChamberSim data, GRT projectiles XML/SQLite and `gmpData` paths; Auto order is
   ChamberSim, GRT, GMP), `report.pageSize/orientation`,
   `overlay.group/chrono` (default overlay rows), `referenceLength_mm/Unit`, `zoomStep`, `wheelZoom`,
-  `statisticsConvention`, `groupBasis`, `dateFormat`, `timeFormat`, `logLevel` (`error`/`info`/`debug`/`trace`),
+  `statisticsConvention`, `groupBasis`, `entrySort` (`date_desc`/`date_asc`/`location_*_date_*`),
+  `dateFormat`, `timeFormat`, `logLevel` (`error`/`info`/`debug`/`trace`),
   `welcomeSeen` (first-run Getting Started dialog dismissed) and `listen`. Per-target unit
   deviations live in `target.units`; per-target overlay overrides live in `target.overlay` and
   `target.overlayShow`.
@@ -193,7 +194,11 @@ make deploy           # build all three platforms and package into deploy/
   fields (ChamberSim data folder; GRT projectiles folder + GRT plain SQLite database; GMP data
   folder; QuickLoad has none); the auto-crawl explanations are clickable (i) hints beside the field
   labels, not placeholders. User Config holds the Projectiles/Calibers/Propellants active-source
-  selectors. Folder Browse… panels set Wails `TreatPackagesAsDirectories: true` so macOS `.app`
+  selectors. Entry dialogs (New entry/Rename entry) use text Date fields formatted by the
+  `dateFormat` setting rather than native `<input type="date">`. The `/api/entries` list is sorted
+  by `entrySort` (`sortEntrySummaries`: date asc/desc or location asc/desc + date asc/desc). The
+  Target `+` flow asks kind → distance → target-page label (default `<number> - <distance> m - `,
+  trailing dash trimmed) before the paper photo picker. Folder Browse… panels set Wails `TreatPackagesAsDirectories: true` so macOS `.app`
   bundles can be entered, and `folderDialogStart()` opens an `.app`/executable starting path at
   `Contents/MacOS` (e.g. to select `GRTMultiPlatform.app/Contents/MacOS/Database`); data-path
   Browse uses the program's Binary/Home as fallback start when the field is blank.

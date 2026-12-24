@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.1
+//   Version               :   0.22.2
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
-//   Revised               :   22 Dec 2026 @ 16:40
+//   Revised               :   24 Dec 2026 @ 10:45
 //
 //   The HTTP API and the page it serves: the document as JSON, photos, chronograph files, export and report.
 //
@@ -68,7 +68,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.1"
+	Version   = "0.22.2"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -307,6 +307,11 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		mode := ""
+		if s.Config != nil {
+			mode = s.Config.EntrySort
+		}
+		sortEntrySummaries(list, mode)
 		writeJSON(w, list)
 	})
 

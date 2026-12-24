@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   config
-//   Version               :   0.22.1
+//   Version               :   0.22.2
 //   File                  :   config_test.go
 //   Created               :   14 Dec 2026
 //   Revised               :   22 Dec 2026 @ 16:40
@@ -188,6 +188,28 @@ func TestWelcomeSeenDefaultsFalseAndPersists(t *testing.T) {
 	}
 	if !cfg.WelcomeSeen {
 		t.Error("welcomeSeen true should persist")
+	}
+}
+
+// EntrySort defaults to newest date first and only accepts the supported orderings.
+func TestEntrySortDefaultAndNormalization(t *testing.T) {
+	if Default().EntrySort != "date_desc" {
+		t.Errorf("default entrySort = %q, want date_desc", Default().EntrySort)
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"entrySort":"location_desc_date_asc"}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil || cfg.EntrySort != "location_desc_date_asc" {
+		t.Errorf("saved entrySort = %q, err %v", cfg.EntrySort, err)
+	}
+	if err := SaveText(root, []byte(`{"entrySort":"bogus"}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load(root)
+	if err != nil || cfg.EntrySort != "date_desc" {
+		t.Errorf("invalid entrySort should fall back to date_desc, got %q, err %v", cfg.EntrySort, err)
 	}
 }
 

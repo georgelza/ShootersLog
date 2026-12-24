@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   loadfile
-//   Version               :   0.22.1
+//   Version               :   0.22.2
 //   File                  :   quickload.go
 //   Created               :   20 Dec 2026
 //   Revised               :   20 Dec 2026 @ 17:00

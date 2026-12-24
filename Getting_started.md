@@ -6,7 +6,7 @@ A quick path from an empty logbook to your first results.
 
 2. **Create your first Entry.** Click **+** beside **Entry** (or **File ▸ New Entry**) and enter the date, location and shooter.
 
-3. **Add a Target.** Click **+** beside **Target**, choose **Paper target** or **Steel / plate**, then enter the distance in metres. For a paper target, choose the page photo when prompted. Beneath a paper Target you now have **Target Pages** — use **+** to add another aim on that sheet, set the reference length, point of aim and mark each impact. Beneath a steel Target you have **Plates** — use **+** to add another plate.
+3. **Add a Target.** Click **+** beside **Target**, choose **Paper target** or **Steel / plate**, then enter the distance in metres, then give the target page its label (prefilled `<number> - <distance> m - `; add a comment after the last dash if you like). For a paper target, choose the page photo when prompted. Beneath a paper Target you now have **Target Pages** — use **+** to add another aim on that sheet, set the reference length, point of aim and mark each impact. Beneath a steel Target you have **Plates** — use **+** to add another plate.
 
 4. **Import chronograph files (optional).** Click **+** beside **Chronograph Files** to add CSV, XLSX or FIT files from Garmin, LabRadar or MagnetoSpeed. Their shots appear under **Chronograph Mappings**. ShootersLog also works without a chronograph: paper holes are marked on the page, and steel plates can record shots with the **+** on the **Steel** card or above the shot table.
 

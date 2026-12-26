@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   app_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   22 Dec 2026 @ 16:40
+//   Revised               :   25 Dec 2026 @ 16:30
 //
 //   What the Open panel can be pointed at: an entry, a logbook, or neither.
 //
@@ -17,6 +17,7 @@
 //       func TestRevealLoadRefusesMissingFile()
 //       func TestDialogStart()
 //       func TestClassifyFolder()
+//       func TestBrowserInvocation()
 //
 //   License:
 //       See <project root>/License.md
@@ -57,6 +58,34 @@ func TestProgramConfiguredForToolsOpen(t *testing.T) {
 	a.config.Apps.GMP = config.Program{Home: "gmp"}
 	if a.programConfigured("gmp") {
 		t.Error("gmp without binary should be greyed out")
+	}
+}
+
+// The configured browser app becomes the platform command that opens a web link; blank uses the
+// platform default.
+func TestBrowserInvocation(t *testing.T) {
+	url := "https://maps.google.com/?q=1,2"
+	cases := []struct {
+		goos, browser, wantName string
+		wantArgs                []string
+	}{
+		{"darwin", "", "open", []string{url}},
+		{"darwin", "Safari", "open", []string{"-a", "Safari", url}},
+		{"darwin", "Google Chrome", "open", []string{"-a", "Google Chrome", url}},
+		{"darwin", "/Applications/Google Chrome.app", "open", []string{"-a", "/Applications/Google Chrome.app", url}},
+		{"darwin", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", []string{url}},
+		{"windows", "", "rundll32", []string{"url.dll,FileProtocolHandler", url}},
+		{"windows", `C:\Program Files\Google\Chrome\Application\chrome.exe`, `C:\Program Files\Google\Chrome\Application\chrome.exe`, []string{url}},
+		{"windows", "chrome.exe", "chrome.exe", []string{url}},
+		{"windows", "firefox", "cmd", []string{"/c", "start", "", "firefox", url}},
+		{"linux", "", "xdg-open", []string{url}},
+		{"linux", "firefox", "firefox", []string{url}},
+	}
+	for _, c := range cases {
+		name, args := browserInvocation(c.goos, c.browser, url)
+		if name != c.wantName || strings.Join(args, "|") != strings.Join(c.wantArgs, "|") {
+			t.Errorf("%s %q -> %q %q, want %q %q", c.goos, c.browser, name, args, c.wantName, c.wantArgs)
+		}
 	}
 }
 

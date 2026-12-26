@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   chrono
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   garmin_xlsx.go
 //   Created               :   14 Dec 2026
-//   Revised               :   16 Dec 2026 @ 14:20
+//   Revised               :   25 Dec 2026 @ 15:07
 //
 //   The Garmin Xero XLSX reader: one session per sheet, read without a spreadsheet library.
 //
@@ -17,6 +17,8 @@
 //       type xlsxSST struct
 //       type siText struct
 //       func parseGarminXLSX()
+//       func xlsxColumn()
+//       func garminHeaderRow()
 //       func readZip()
 //
 //   License:
@@ -101,31 +103,61 @@ func parseGarminXLSX(data []byte, name string) ([]model.Dataset, error) {
 		return nil, errf("xlsx: %v", err)
 	}
 
-	// Grid of strings.
+	// Grid of strings, with every cell placed at its column from the cell reference (A, B, C...).
+	// Some Xero exports omit row 1 entirely or leave it blank, so rows are found by their content
+	// below rather than by their position in the sheet.
 	var grid [][]string
 	for _, row := range sh.Rows {
 		var cells []string
-		for _, c := range row.Cells {
+		for k, c := range row.Cells {
 			v := c.V
 			if c.Type == "s" {
 				if idx, ok := atof(v); ok && int(idx) < len(shared) && idx >= 0 {
 					v = shared[int(idx)]
 				}
 			}
-			cells = append(cells, strings.TrimSpace(v))
+			j := xlsxColumn(c.Ref)
+			if j < 0 {
+				j = k
+			}
+			for len(cells) <= j {
+				cells = append(cells, "")
+			}
+			cells[j] = strings.TrimSpace(v)
 		}
 		grid = append(grid, cells)
 	}
-	if len(grid) < 3 {
+	if len(grid) < 2 {
 		return nil, errf("xlsx: too few rows")
 	}
 
-	ds := model.Dataset{Format: "garmin-xero/xlsx", Name: strings.Join(grid[0], " ")}
+	// The header row is the one carrying "#" and "Speed (...)"; it is usually row 2 but can be
+	// row 1 when the export has no title row at all.
+	headerRow := garminHeaderRow(grid)
+	if headerRow < 0 {
+		return nil, errf("xlsx: no shot header row")
+	}
+
+	// A title row above the header names the session; a blank title (or none at all) falls back
+	// to the file name.
+	ds := model.Dataset{Format: "garmin-xero/xlsx"}
+	for i := 0; i < headerRow; i++ {
+		var title []string
+		for _, c := range grid[i] {
+			if c != "" {
+				title = append(title, c)
+			}
+		}
+		if len(title) > 0 {
+			ds.Name = strings.Join(title, " ")
+			break
+		}
+	}
 	if ds.Name == "" {
 		ds.Name = strings.TrimSuffix(name, ".xlsx")
 	}
 
-	header := grid[1]
+	header := grid[headerRow]
 	col := map[string]int{}
 	unit := "fps"
 	for j, h := range header {
@@ -142,7 +174,7 @@ func parseGarminXLSX(data []byte, name string) ([]model.Dataset, error) {
 		}
 	}
 
-	for _, row := range grid[2:] {
+	for _, row := range grid[headerRow+1:] {
 		if len(row) == 0 {
 			continue
 		}
@@ -196,6 +228,49 @@ func parseGarminXLSX(data []byte, name string) ([]model.Dataset, error) {
 		ds.Summary.SDConvent = "population"
 	}
 	return []model.Dataset{ds}, nil
+}
+
+// xlsxColumn turns a cell reference such as "B12" into its zero-based column (1); -1 when the
+// reference is empty or unreadable.
+func xlsxColumn(ref string) int {
+	col := 0
+	seen := false
+	for _, r := range strings.ToUpper(strings.TrimSpace(ref)) {
+		if r < 'A' || r > 'Z' {
+			break
+		}
+		col = col*26 + int(r-'A'+1)
+		seen = true
+	}
+	if !seen {
+		return -1
+	}
+	return col - 1
+}
+
+// garminHeaderRow finds the row with the Xero's shot-table headings ("#" and a "Speed (...)"
+// column), wherever the export puts it.
+func garminHeaderRow(grid [][]string) int {
+	best := -1
+	for i, row := range grid {
+		hash, speed := false, false
+		for _, c := range row {
+			k := strings.ToLower(strings.TrimSpace(c))
+			if k == "#" {
+				hash = true
+			}
+			if strings.HasPrefix(k, "speed") {
+				speed = true
+			}
+		}
+		if hash && speed {
+			return i
+		}
+		if speed && best < 0 {
+			best = i
+		}
+	}
+	return best
 }
 
 func readZip(f *zip.File) ([]byte, error) {

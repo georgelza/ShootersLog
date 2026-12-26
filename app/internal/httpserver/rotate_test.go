@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   rotate_test.go
 //   Created               :   17 Dec 2026
 //   Revised               :   17 Dec 2026

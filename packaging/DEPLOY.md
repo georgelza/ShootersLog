@@ -1,13 +1,14 @@
 # ShootersLog — deployment packages
 
 Each package contains the built application for one platform, the documentation (`README.md`,
-`logbook.md`, `License.md`) and a clean default `config.json`.
+`logbook.md`, `License.md`) and a clean default `config.json`. The package names include the
+version, here `@VERSION@`.
 
 | Package | Contents | Run |
 |:---|:---|:---|
-| `shooterslog-macos-arm64.zip`   | `shooterslog.app/` (Apple silicon) | double-click `shooterslog.app` |
-| `shooterslog-windows-amd64.zip` | `shooterslog.exe` | double-click `shooterslog.exe` |
-| `shooterslog-linux-amd64.zip`   | `shooterslog` (amd64) | double-click (or run) `shooterslog` |
+| `shooterslog-macos-arm64-@VERSION@.zip`   | `shooterslog.app/` (Apple silicon) | double-click `shooterslog.app` |
+| `shooterslog-windows-amd64-@VERSION@.zip` | `shooterslog.exe` | double-click `shooterslog.exe` |
+| `shooterslog-linux-amd64-@VERSION@.zip`   | `shooterslog` (amd64) | double-click (or run) `shooterslog` |
 
 ## Deploying into a folder (the logbook root)
 

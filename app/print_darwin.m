@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   print_darwin.m
 //   Created               :   15 Dec 2026
 //   Revised               :   15 Dec 2026 @ 10:05

@@ -38,9 +38,11 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   check and, where the logic is testable, a Go test.
 - **Formatting.** Run `gofmt -w` on changed Go files; match the existing Allman-like/Go style and
   the page's existing JS/CSS conventions. Never reformat untouched code in the same change.
-- **Version.** The application version lives in `VERSION ?= 0.22.2` at the top of the root
+- **Version.** The application version lives in `VERSION ?= 0.22.7` at the top of the root
   `Makefile` and is passed with `-ldflags "-X main.version=$(VERSION)"`; keep `app/wails.json`
-  `productVersion` in step if the version changes.
+  `productVersion` in step if the version changes. `make deploy` also passes it to
+  `packaging/package.sh`, so packages and unpacked folders are named
+  `shooterslog-<platform>-<arch>-<version>` (e.g. `shooterslog-linux-amd64-0.22.7.zip`).
 - **UI stays usable.** Readable labels, consistent capitalisation, clickable **(i)** hints for
   non-obvious fields, visible actions, and settings remembered in `config.json` (or per target in
   `logbook.json` when the choice is target-specific, such as overlay rows/visibility). Update
@@ -67,8 +69,8 @@ make deploy           # build all three platforms and package into deploy/
   `WAILS_VERSION=...`), Xcode Command Line Tools on macOS, GTK3/WebKitGTK packages on Linux, and
   WebView2 guidance on Windows. See `packaging/README.md`.
 - `make deploy` builds macOS arm64, Linux amd64 and Windows amd64, then runs
-  `packaging/package.sh`, which writes zips, unpacked folders, `SHA256SUMS` and the deployment guide
-  (`deploy/README.md`, generated from `packaging/DEPLOY.md`) to `deploy/`.
+  `packaging/package.sh`, which writes versioned zips and unpacked folders, `SHA256SUMS` and the
+  deployment guide (`deploy/README.md`, generated from `packaging/DEPLOY.md`) to `deploy/`.
 - The development browser server is `make dev` or `cd app && go run ./cmd/devserver -root ..`; it is
   never compiled into the production app/CLI. The production CLI subcommands are `ls`, `new`,
   `init`, `import`, `check`, `defaults` and `version` (`serve` is refused with a pointer to
@@ -98,7 +100,7 @@ make deploy           # build all three platforms and package into deploy/
 ├── logs/                 per-run interaction logs logbook_<datetime>.log (ignored)
 ├── loads/                reusable ShootersLog .slload definitions (ignored)
 ├── rifles/<name>_<caliber>/  rifle.json + photos/ (ignored)
-├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, loads/, photos/
+├── data/<entry>/         entries: logbook.json, source_artefacts/, output_artefacts/, chrono/, kestrel/, loads/, photos/
 ├── packaging/            prepare.sh, package.sh, Dockerfile.linux, README.md, DEPLOY.md
 ├── deploy/               generated deployment packages (ignored)
 ├── Makefile · README.md · Getting_started.md · logbook.md · License.md · run.sh
@@ -106,16 +108,32 @@ make deploy           # build all three platforms and package into deploy/
 
 ## Domain notes
 
-- **Units and settings.** `config.json` keys include `units` (length, velocity, energy, angular, atz,
-  diameter, mass, charge, coal, headspace, volume, temperature, pressure, wind, direction),
-  `loads.roots/extensions/maxDepth`, `apps.<program>.home/.binary` (ChamberSim, GRT, GMP, QuickLoad),
+- **Units and settings.** `config.json` keys include `units` (altitude, length, velocity, energy,
+  angular, atz, diameter, mass, charge, coal, headspace, volume, temperature, pressure, wind,
+  direction), `units` (ordered as the right-hand unit pickers: Entry altitude → Conditions →
+  Target Page → Load → Group/Chronograph; volume choices use 6 decimals so 50.74 gr stays 50.74;
+  altitude is displayed in m/ft but stored in metres as `entry.location.altitude_m`), `loads.roots/extensions/maxDepth`, `apps.<program>.home/.binary` (ChamberSim, GRT, GMP, QuickLoad),
   `dataSources` (active source per projectiles/calibers/propellants — `auto`/`chambersim`/`grt`/`gmp`/`none`
   — plus explicit ChamberSim data, GRT projectiles XML/SQLite and `gmpData` paths; Auto order is
   ChamberSim, GRT, GMP), `report.pageSize/orientation`,
   `overlay.group/chrono` (default overlay rows), `referenceLength_mm/Unit`, `zoomStep`, `wheelZoom`,
-  `statisticsConvention`, `groupBasis`, `entrySort` (`date_desc`/`date_asc`/`location_*_date_*`),
-  `dateFormat`, `timeFormat`, `logLevel` (`error`/`info`/`debug`/`trace`),
-  `welcomeSeen` (first-run Getting Started dialog dismissed) and `listen`. Per-target unit
+  `statisticsConvention`, `groupBasis`, `entrySort` (`date_desc`/`date_asc`/`location_*_date_*`), `hints`
+  (default true; guided New entry/dialog and next-step hints), `browser` (browser app name/path for
+  web links such as the Entry Lat / long map link; blank = system default), `weatherDevices`
+  (kestrel/calypso/vortex lists of `{date, model, version}` change history; applied readings record
+  the version in effect on the entry date as `conditions.weatherSource`), `dateFormat`, `timeFormat`,
+  `logLevel` (`error`/`info`/`debug`/`trace`),
+  `welcomeSeen` (first-run Getting Started dialog dismissed) and `listen`.
+  Conditions hold `temperature_C`, `airPressure_hpa`, `humidity_percent`, `wind_mps`,
+  `windDirection_deg`, `windReference`, `shootingDirection_deg` and `inclination_deg`; the Entry
+  location holds `latitude`, `longitude` and `altitude_m` (metres above sea level), with
+  `GET /api/elevation?lat=&lon=` looking the height up from Open-Meteo and
+  `GET /api/weather?lat=&lon=&date=&time=` filling Conditions from Open-Meteo's historical
+  archive (forecast fallback). Environmental logs live in `data/<entry>/kestrel/`,
+  `data/<entry>/calypso/` and `data/<entry>/vortex/` and are parsed by `internal/kestrel`;
+  `/api/kestrel-files/`, `/api/kestrel/`, `/api/kestrel-path/` and `/api/kestrel-file/` list,
+  read/upload, import and remove them (the `device` query/body field selects kestrel, calypso or
+  vortex; default kestrel). Per-target unit
   deviations live in `target.units`; per-target overlay overrides live in `target.overlay` and
   `target.overlayShow`.
 - **Derived vs stored.** Energy, power factor, target velocity, time of flight, supersonic→transonic
@@ -181,8 +199,9 @@ make deploy           # build all three platforms and package into deploy/
   black in dark mode / black on white in light mode. It is shown once:
   `config.json` `welcomeSeen` (false/absent) opens it on startup and closing saves
   `welcomeSeen: true`; `Help ▸ Getting Started` reopens it on demand. The sidebar's top fold is
-  **Target**/**Targets** (one distance, paper or steel); beneath a paper Target the next fold is
-  **Target Page**/**Target Pages**, beneath a steel Target it is **Plate**/**Plates**. A steel plate
+  **Target Page**/**Target Pages** (one distance, paper or steel); beneath a paper Target Page the
+  next fold is **Target on Page**/**Targets on Page**, beneath a steel Target Page it is
+  **Plate**/**Plates**. A steel plate
   can record shots without chrono data: the **+** in the **Steel · Plate** card heading (above the
   Chronograph card) or the **+** above the shot table appends an unlinked row (`datasetShot: -1`, no dataset) that can be toggled
   HIT/MISS (`hit`) and later linked by dragging a
@@ -198,7 +217,11 @@ make deploy           # build all three platforms and package into deploy/
   `dateFormat` setting rather than native `<input type="date">`. The `/api/entries` list is sorted
   by `entrySort` (`sortEntrySummaries`: date asc/desc or location asc/desc + date asc/desc). The
   Target `+` flow asks kind → distance → target-page label (default `<number> - <distance> m - `,
-  trailing dash trimmed) before the paper photo picker. Folder Browse… panels set Wails `TreatPackagesAsDirectories: true` so macOS `.app`
+  trailing dash trimmed) before the paper photo picker. Sidebar naming: top fold is **Target Page** /
+  **Target Pages**; beneath a paper page is **Target on Page** / **Targets on Page**; beneath a steel
+  page is **Plate** / **Plates**. With `hints` enabled the New entry dialog shows per-field hints and
+  a What-next guide (Target Page, Rifle, Load/copy, Reference, Targets on Page), and status hints
+  follow entry/page/target/photo steps. Folder Browse… panels set Wails `TreatPackagesAsDirectories: true` so macOS `.app`
   bundles can be entered, and `folderDialogStart()` opens an `.app`/executable starting path at
   `Contents/MacOS` (e.g. to select `GRTMultiPlatform.app/Contents/MacOS/Database`); data-path
   Browse uses the program's Binary/Home as fallback start when the field is blank.

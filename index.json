@@ -153,7 +153,7 @@
         },
         {
           "id": "P-7286a088",
-          "label": "2. Rifle Zero 100 m (No Copy of paper target)",
+          "label": "2. Rifle Zero 100 m - (No Copy of paper target)",
           "distance_m": 100,
           "targets": [
             {
@@ -166,7 +166,7 @@
         },
         {
           "id": "P-d403549e",
-          "label": "3. Load Dev 100 m",
+          "label": "3. Load Dev 100 m - (No Copy of paper target)",
           "distance_m": 100,
           "targets": [
             {
@@ -324,49 +324,141 @@
       "pages": [
         {
           "id": "P-2d447297",
-          "label": "1-100 m",
-          "distance_m": 100,
+          "label": "1-200 m",
+          "distance_m": 200,
           "photo": "source_artefacts/P-2d447297.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-41482914",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-ab570e3e",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-43269b77",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-12e0941d",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-09ea3c3b",
+              "label": "Target 5",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            }
+          ]
         },
         {
           "id": "P-dc98805c",
-          "label": "2-100 m",
-          "distance_m": 100,
+          "label": "2-200 m",
+          "distance_m": 200,
           "photo": "source_artefacts/P-dc98805c.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-284a88a9",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1,
+              "dataset": "562cddcb-7358-4903-b49f-e1ab2999aaee"
+            },
+            {
+              "id": "T-0a0e7d2c",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-2a842f7e",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-10f97893",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-f011709c",
+              "label": "Target 5",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1,
+              "dataset": "6781ba0e-1a75-476c-92c3-a20c437a1844"
+            }
+          ]
         },
         {
           "id": "P-2505e280",
-          "label": "3-100 m",
-          "distance_m": 100,
+          "label": "3-200 m",
+          "distance_m": 200,
           "photo": "source_artefacts/P-2505e280.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-c94ae594",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-c60ab541",
-          "label": "4-100 m",
-          "distance_m": 100,
+          "label": "4-200 m",
+          "distance_m": 200,
           "photo": "source_artefacts/P-c60ab541.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-a7c89c1a",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-21ed9d99",
-          "label": "5-100 m",
-          "distance_m": 100,
+          "label": "5-200 m",
+          "distance_m": 200,
           "photo": "source_artefacts/P-21ed9d99.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-c8341d7f",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 4
+            }
+          ]
         },
         {
           "id": "P-34c17504",
-          "label": "6-100 m",
-          "distance_m": 100,
+          "label": "6-200 m",
+          "distance_m": 200,
           "photo": "source_artefacts/P-34c17504.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-e03182e1",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 14,
+      "holes": 29
     },
     {
       "dir": "17102026_CMH_GLeonard",
@@ -379,39 +471,110 @@
           "label": "1-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-a9977ca2.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-7ea46851",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-a3e56ab8",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-61498ec0",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            }
+          ]
         },
         {
           "id": "P-79fccfa8",
           "label": "2-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-79fccfa8.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-794df807",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-0554a3d5",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-786b05c4",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            }
+          ]
         },
         {
           "id": "P-9639c799",
           "label": "3-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-9639c799.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-920208a0",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-31fb2271",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-b2bf0284",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            }
+          ]
         },
         {
           "id": "P-5b3dc5a2",
           "label": "4-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-5b3dc5a2.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-d1a9280d",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-f1f67b53",
           "label": "5-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-f1f67b53.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-13ef153f",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 11,
+      "holes": 19
     },
     {
       "dir": "11072026_CMH_GLeonard",
@@ -424,32 +587,66 @@
           "label": "1-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-363413a9.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-5ce4de5d",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-cea2ee6b",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-b145fee1",
           "label": "2-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-b145fee1.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-e98983a7",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-2d8728c7",
           "label": "3-200 m",
           "distance_m": 200,
           "photo": "source_artefacts/P-2d8728c7.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-283fcecd",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-617aebdb",
           "label": "4-200 m",
           "distance_m": 200,
           "photo": "source_artefacts/P-617aebdb.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-dcc51d15",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 5,
+      "holes": 25
     },
     {
       "dir": "05072026_CMH_GLeonard",
@@ -462,39 +659,92 @@
           "label": "1-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-32262181.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-8f72930e",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-fb731a0d",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-e912ef5a",
           "label": "2-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-e912ef5a.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-06588f14",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-307a232b",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-a96971d7",
           "label": "3-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-a96971d7.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-6659d67f",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-e6f9d6b2",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-ca98cf27",
           "label": "4-200 m",
           "distance_m": 200,
           "photo": "source_artefacts/P-ca98cf27.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-21390cdc",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-419b9a03",
           "label": "5-200 m",
           "distance_m": 200,
           "photo": "source_artefacts/P-419b9a03.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-92170e6f",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 8,
+      "holes": 40
     },
     {
       "dir": "25012026_CMH_GLeonard",
@@ -507,46 +757,142 @@
           "label": "1-25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-d23c4ae5.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-97152540",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-c4deb80c",
           "label": "2-100 m",
           "distance_m": 100,
           "photo": "source_artefacts/P-c4deb80c.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-9f89beb8",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-446fac03",
           "label": "3-100M",
           "distance_m": 100,
           "photo": "source_artefacts/P-446fac03.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-3d5e5e9e",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            }
+          ]
         },
         {
           "id": "P-4afd32eb",
           "label": "4-100M",
           "distance_m": 100,
           "photo": "source_artefacts/P-4afd32eb.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-98d37504",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-b412cfa5",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-fe20ed35",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 3
+            },
+            {
+              "id": "T-abf94144",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            }
+          ]
         },
         {
           "id": "P-7767c24a",
           "label": "5-100M",
           "distance_m": 100,
           "photo": "source_artefacts/P-7767c24a.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-37990ec7",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 3
+            },
+            {
+              "id": "T-b5e3e0a5",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-aba70c1c",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-d71c8f75",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 3
+            }
+          ]
         },
         {
           "id": "P-c572a183",
           "label": "6-100M",
           "distance_m": 100,
           "photo": "source_artefacts/P-c572a183.jpg",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-c557741f",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-7a382775",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-36aeaab1",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 1
+            },
+            {
+              "id": "T-b0a4d8ac",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 15,
+      "holes": 47
     },
     {
       "dir": "30122025_JBay_Range_GLeonard",
@@ -559,18 +905,32 @@
           "label": "1-25 m - Zero",
           "distance_m": 25,
           "photo": "source_artefacts/P-02d72dfc.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-e5c7d3fd",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 9
+            }
+          ]
         },
         {
           "id": "P-1cba4e9f",
           "label": "2-25 m - Zero",
           "distance_m": 25,
           "photo": "source_artefacts/P-1cba4e9f.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-40b9fbe4",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 2,
+      "holes": 14
     },
     {
       "dir": "12112025_Ozzies_Range_GLeonard",
@@ -583,18 +943,68 @@
           "label": "1 - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-ad274256.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-d43cc941",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-3866d247",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-937f0f3d",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-c14ab977",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            }
+          ]
         },
         {
           "id": "P-388bfee8",
           "label": "2 - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-388bfee8.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-57725198",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-66f86a04",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-0372bea2",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-208fdc5d",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 8,
+      "holes": 16
     },
     {
       "dir": "25102025_Ozzies_Range_GLeonard",
@@ -607,18 +1017,68 @@
           "label": "1 - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-272fdc94.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-7fb9fe53",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-959e4c63",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-7362e0e4",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-d6970662",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            }
+          ]
         },
         {
           "id": "P-e0bf8b38",
           "label": "2 - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-e0bf8b38.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-bd11de2e",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-a6cb6864",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-cd4d1d19",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            },
+            {
+              "id": "T-5f45689f",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 2
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 8,
+      "holes": 16
     },
     {
       "dir": "20092025_Ozzies_Range_GLeonard",
@@ -631,25 +1091,94 @@
           "label": "1 - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-b847516a.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-03add81e",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-a44890f0",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-ff99fd3c",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-fd58a237",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-770b5202",
           "label": "2 - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-770b5202.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-43972e3e",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-869ab14d",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-ce5fb42e",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-6c301709",
+              "label": "Target 4",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-40b75c4c",
           "label": "3  - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-40b75c4c.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-e8e66c68",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-17e46e16",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-7c04742f",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 11,
+      "holes": 55
     },
     {
       "dir": "14042025_Ozzies_Range_GLeonard",
@@ -662,25 +1191,76 @@
           "label": "1 - 25 m",
           "distance_m": 25,
           "photo": "source_artefacts/P-67a6876e.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-c2ee5cd6",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-e8d451d7",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-355fac69",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
-          "id": "P-d509e1c5",
+          "id": "P-9df7f0d4",
           "label": "2 - 25 m",
           "distance_m": 25,
-          "photo": "source_artefacts/P-d509e1c5.png",
-          "targets": []
+          "photo": "source_artefacts/P-9df7f0d4.png",
+          "targets": [
+            {
+              "id": "T-cb34b976",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-ec6a1c60",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-f85825cd",
+              "label": "Target 3",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            }
+          ]
         },
         {
-          "id": "P-07d7e15e",
+          "id": "P-e128978b",
           "label": "3 - 25 m",
           "distance_m": 25,
-          "photo": "source_artefacts/P-07d7e15e.png",
-          "targets": []
+          "photo": "source_artefacts/P-e128978b.png",
+          "targets": [
+            {
+              "id": "T-edb8c9e5",
+              "label": "Target 1",
+              "caliber": "6.5 Creedmoor",
+              "holes": 5
+            },
+            {
+              "id": "T-361050a0",
+              "label": "Target 2",
+              "caliber": "6.5 Creedmoor",
+              "holes": 4
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 8,
+      "holes": 39
     },
     {
       "dir": "25102024_JBay_Range_GLeonard",
@@ -693,36 +1273,112 @@
           "label": "1-100 m - 300PRC",
           "distance_m": 100,
           "photo": "source_artefacts/P-366be5a8.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-42c08600",
+              "label": "Target 1",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            },
+            {
+              "id": "T-5abc8b22",
+              "label": "Target 2",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            },
+            {
+              "id": "T-9c91ddb0",
+              "label": "Target 3",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            },
+            {
+              "id": "T-4f12613f",
+              "label": "Target 4",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            },
+            {
+              "id": "T-6d2dd840",
+              "label": "Target 5",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            }
+          ]
         },
         {
           "id": "P-9d8e0682",
           "label": "2-100 m - 300PRC",
           "distance_m": 100,
           "photo": "source_artefacts/P-9d8e0682.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-0b48af6c",
+              "label": "Target 1",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 5
+            }
+          ]
         },
         {
           "id": "P-fa6fe920",
           "label": "3-100 m - 300PRC",
           "distance_m": 100,
           "photo": "source_artefacts/P-fa6fe920.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-b89d733b",
+              "label": "Target 1",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            },
+            {
+              "id": "T-729d0df6",
+              "label": "Target 2",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 2
+            },
+            {
+              "id": "T-6763edf1",
+              "label": "Target 3",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            },
+            {
+              "id": "T-02cb0b2f",
+              "label": "Target 4",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            },
+            {
+              "id": "T-5dbbd800",
+              "label": "Target 5",
+              "caliber": ".300 Precision Rifle Cartridge",
+              "holes": 1
+            }
+          ]
         },
         {
           "id": "P-ef7163e2",
-          "label": "4-50 m - RPR .22",
-          "distance_m": 50,
+          "label": "4-25 m - RPR .22",
+          "distance_m": 25,
           "photo": "source_artefacts/P-ef7163e2.png",
-          "targets": []
+          "targets": [
+            {
+              "id": "T-2820d243",
+              "label": "Target 1",
+              "holes": 0
+            }
+          ]
         }
       ],
-      "targets": 0,
-      "holes": 0
+      "targets": 12,
+      "holes": 16
     }
   ],
   "rifles": [
     "Emirates_300_PRC",
+    "HOWA_-_300PRC_-_GW_Gen_6_300_Precision_Rifle_Cartridge",
     "Krico_.22_22_Long",
     "Savage_30-06_Springfield",
     "Tika_6.5_Creedmoor"

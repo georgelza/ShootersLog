@@ -63,8 +63,9 @@ Notes:
   (`packaging/Dockerfile.linux`: Go 1.26 + GTK 3 + WebKitGTK 4.0, image
   `shooterslog-linux-builder`). On a Linux host `make linux` builds natively.
 - Windows cross-builds from macOS; the macOS build produces an arm64 `.app` bundle.
-- The version comes from `VERSION ?= 0.22.2` in `Makefile` (passed to the binary as
-  `-X main.version=...`).
+- The version comes from `VERSION ?= 0.22.7` in `Makefile` (passed to the binary as
+  `-X main.version=...`, and to `packaging/package.sh` so deployment packages carry it in their
+  names, e.g. `shooterslog-linux-amd64-0.22.7.zip`).
 - To run the app directly against a logbook folder:
   `./run.sh` (this folder) or `./run.sh -root ~/shoots` (another folder); on Windows run
   `app\build\bin\shooterslog.exe -root <folder>`.
@@ -80,9 +81,9 @@ This builds macOS arm64, Linux amd64 (Docker if the host is not Linux) and Windo
 
 | Package | Contents | How to run |
 |:---|:---|:---|
-| `shooterslog-macos-arm64.zip` | `shooterslog.app/` (Apple silicon) | double-click `shooterslog.app` |
-| `shooterslog-windows-amd64.zip` | `shooterslog.exe` | double-click `shooterslog.exe` |
-| `shooterslog-linux-amd64.zip` | `shooterslog` (amd64) | double-click (or run) `shooterslog` |
+| `shooterslog-macos-arm64-<version>.zip` | `shooterslog.app/` (Apple silicon) | double-click `shooterslog.app` |
+| `shooterslog-windows-amd64-<version>.zip` | `shooterslog.exe` | double-click `shooterslog.exe` |
+| `shooterslog-linux-amd64-<version>.zip` | `shooterslog` (amd64) | double-click (or run) `shooterslog` |
 
 Each zip contains at its top level — **no enclosing folder**:
 
@@ -90,15 +91,16 @@ Each zip contains at its top level — **no enclosing folder**:
 - `config.json` (the clean default settings from `config.Default()`),
 - `README.md`, `logbook.md` and `License.md`.
 
-Beside the zips, `deploy/` also contains unpacked copies (`shooterslog-macos-arm64/`,
-`shooterslog-windows-amd64/`, `shooterslog-linux-amd64/`), this deployment guide as
-`deploy/README.md`, and `SHA256SUMS` (SHA-256 hashes of the zips). `deploy/` and the built binaries
-are ignored by git.
+Beside the zips, `deploy/` also contains unpacked copies (`shooterslog-macos-arm64-<version>/`,
+`shooterslog-windows-amd64-<version>/`, `shooterslog-linux-amd64-<version>/`), this deployment guide
+as `deploy/README.md`, and `SHA256SUMS` (SHA-256 hashes of the zips). Older versioned platform
+packages in `deploy/` are removed when packaging a new build. `deploy/` and the built binaries are
+ignored by git.
 
 ### Deploying into a logbook folder
 
-1. Copy the package for your platform (e.g. `deploy/shooterslog-windows-amd64.zip`) into the folder
-   you want to become your logbook root.
+1. Copy the package for your platform (e.g. `deploy/shooterslog-windows-amd64-<version>.zip`) into
+   the folder you want to become your logbook root.
 2. Extract it there. The archive has no top-level folder, so the app, `config.json` and the
    documents land directly in that folder.
 3. Double-click the app — `shooterslog.app` on macOS, `shooterslog.exe` on Windows, `shooterslog` on

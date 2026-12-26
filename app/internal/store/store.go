@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   store
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   store.go
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20
@@ -73,7 +73,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.2"
+	Version   = "0.22.7"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -329,7 +329,7 @@ func (s *Store) Create(date, location, shooter string) (string, *model.Document,
 		}
 		dir = fmt.Sprintf("%s_%d", FolderName(date, location, shooter), i)
 	}
-	for _, sub := range []string{"source_artefacts", "output_artefacts", "chrono"} {
+	for _, sub := range []string{"source_artefacts", "output_artefacts", "chrono", "kestrel"} {
 		if err := os.MkdirAll(filepath.Join(s.entriesDir(), dir, sub), 0o755); err != nil {
 			return "", nil, err
 		}

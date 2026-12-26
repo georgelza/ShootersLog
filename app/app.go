@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   main
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   app.go
 //   Created               :   14 Dec 2026
 //   Revised               :   22 Dec 2026 @ 16:40
@@ -578,12 +578,83 @@ func (a *App) About() string {
 		"Git Repo: https://github.com/georgelza/ShotLog_Logbook.git", a.version)
 }
 
-// OpenURL opens a link from the About dialog in the platform's browser or default handler.
-func (a *App) OpenURL(url string) {
-	if a.ctx == nil {
-		return
+// OpenURL opens a web link (the Entry's Lat / long Google Maps link, About links) in the browser
+// chosen in Settings ▸ Behaviour ▸ Browser app; a blank setting uses the platform's default
+// browser. An error is returned to the page when the configured browser cannot be launched.
+func (a *App) OpenURL(url string) error {
+	url = strings.TrimSpace(url)
+	if url == "" {
+		return fmt.Errorf("no URL to open")
 	}
-	wailsruntime.BrowserOpenURL(a.ctx, url)
+	browser := ""
+	if a.config != nil {
+		browser = strings.TrimSpace(a.config.Browser)
+	}
+	if browser == "" && a.server != nil && a.server.Config != nil {
+		browser = strings.TrimSpace(a.server.Config.Browser)
+	}
+	browser = strings.TrimSpace(strings.Trim(browser, `"'`))
+	if browser != "" {
+		name, args := browserInvocation(runtime.GOOS, browser, url)
+		if err := startBrowserCommand(name, args); err != nil {
+			return fmt.Errorf("could not open %s in %s: %w", url, browser, err)
+		}
+		return nil
+	}
+	if a.ctx != nil {
+		wailsruntime.BrowserOpenURL(a.ctx, url)
+		return nil
+	}
+	name, args := browserInvocation(runtime.GOOS, "", url)
+	if err := startBrowserCommand(name, args); err != nil {
+		return fmt.Errorf("could not open %s: %w", url, err)
+	}
+	return nil
+}
+
+// startBrowserCommand starts an external browser command. The platform launchers (open, rundll32,
+// cmd start) exit quickly, so their non-zero status is reported here (e.g. a mistyped macOS app
+// name); a browser executable itself is started without waiting for it to close.
+func startBrowserCommand(name string, args []string) error {
+	cmd := exec.Command(name, args...)
+	switch name {
+	case "open", "rundll32", "cmd":
+		return cmd.Run()
+	default:
+		return cmd.Start()
+	}
+}
+
+// browserInvocation builds the platform command that opens url in browser. A blank browser uses
+// the platform's default handler. On macOS -a takes an application name or .app path (a path to
+// an executable inside a bundle runs directly); on Windows an executable path or .exe name runs
+// directly while a bare name goes through the shell's start; on Linux the browser is an
+// executable name or path.
+func browserInvocation(goos, browser, url string) (string, []string) {
+	switch goos {
+	case "darwin":
+		if browser == "" {
+			return "open", []string{url}
+		}
+		if strings.Contains(browser, ".app/") {
+			return browser, []string{url}
+		}
+		return "open", []string{"-a", browser, url}
+	case "windows":
+		if browser == "" {
+			return "rundll32", []string{"url.dll,FileProtocolHandler", url}
+		}
+		low := strings.ToLower(browser)
+		if strings.ContainsAny(browser, `/\`) || strings.HasSuffix(low, ".exe") {
+			return browser, []string{url}
+		}
+		return "cmd", []string{"/c", "start", "", browser, url}
+	default:
+		if browser == "" {
+			return "xdg-open", []string{url}
+		}
+		return browser, []string{url}
+	}
 }
 
 // RevealRoot opens the logbook folder in the platform's file manager.
@@ -655,6 +726,8 @@ func pickFilter(kind string) wailsruntime.FileFilter {
 		filter = wailsruntime.FileFilter{DisplayName: "Chronograph files", Pattern: "*.csv;*.xlsx;*.fit"}
 	case "load":
 		filter = wailsruntime.FileFilter{DisplayName: "Loads", Pattern: "*.csrload;*.grtload;*.dat;*.slload"}
+	case "kestrel", "weather":
+		filter = wailsruntime.FileFilter{DisplayName: "Environmental logs (CSV)", Pattern: "*.csv;*.txt"}
 	}
 	return filter
 }

@@ -19,6 +19,7 @@
   <span class="spacer"></span>
   <input type="file" id="photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
   <input type="file" id="chrono-file" accept=".fit,.csv,.xlsx,.CSV,.FIT,.XLSX" multiple hidden>
+  <input type="file" id="kestrel-file" accept=".csv,.txt,.CSV,.TXT" hidden>
   <input type="file" id="rifle-photo-file" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.HEIC" multiple hidden>
   <input type="file" id="page-photo-file" accept=".jpg,.jpeg,.png,.heic,.HEIC" hidden>
   <input type="file" id="steel-visual-file" accept=".jpg,.jpeg,.png,.webp,.gif,.heic,.HEIC" hidden>
@@ -35,12 +36,12 @@
     </details>
 
     <details class="fold" open>
-      <summary><span id="places-title">Target</span> <button id="btn-add-place" class="mini" title="New target">+</button></summary>
+      <summary><span id="places-title">Target Page</span> <button id="btn-add-place" class="mini" title="New target page">+</button></summary>
       <ul id="places" class="list"></ul>
     </details>
 
     <details class="fold" open>
-      <summary><span id="targets-title">Target Page</span> <span id="targets-page" class="fold-note"></span><button id="btn-add-target" class="mini" title="Add a target page/plate to this target">+</button></summary>
+      <summary><span id="targets-title">Targets on Page</span> <span id="targets-page" class="fold-note"></span><button id="btn-add-target" class="mini" title="Add a target on this page or plate to this target page">+</button></summary>
       <ul id="targets" class="list"></ul>
     </details>
 
@@ -175,8 +176,8 @@
 
 <dialog id="page-kind">
   <form method="dialog">
-    <h2>Target type</h2>
-    <p class="hint">Is this a paper target or a steel/plate target?</p>
+    <h2>Target page type</h2>
+    <p class="hint">Is this a paper target page or a steel/plate page?</p>
     <div class="dialog-actions">
       <button value="cancel">Cancel</button>
       <button value="paper" class="primary">Paper target</button>
@@ -201,6 +202,22 @@
     <div class="dialog-actions">
       <button value="cancel">Cancel</button>
       <button id="save-report-ok" value="save" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="weather-upload">
+  <form method="dialog">
+    <h2>Upload environmental log</h2>
+    <div class="settings">
+      <label class="rename-row"><span>Device</span><select id="weather-upload-device"></select></label>
+      <label class="rename-row"><span>Make / model</span><input id="weather-upload-model" type="text" autocomplete="off"></label>
+      <label class="rename-row"><span>Version</span><input id="weather-upload-version" type="text" autocomplete="off"></label>
+      <p class="hint" id="weather-upload-default"></p>
+    </div>
+    <div class="dialog-actions">
+      <button value="cancel">Cancel</button>
+      <button id="weather-upload-ok" value="ok" class="primary">Choose file…</button>
     </div>
   </form>
 </dialog>
@@ -247,8 +264,21 @@
     <h2>New entry</h2>
     <div class="settings">
       <label class="rename-row"><span>Date</span><input id="new-entry-date" type="text" placeholder="dd/mm/yyyy" autocomplete="off"></label>
+      <p class="field-hint new-entry-hint" id="new-entry-date-hint" hidden></p>
       <label class="rename-row"><span>Location</span><input id="new-entry-location" type="text" placeholder="Range or place"></label>
+      <p class="field-hint new-entry-hint" id="new-entry-location-hint" hidden>The range or place where you shot (e.g. Bisley or Matroosberg).</p>
       <label class="rename-row"><span>Shooter</span><input id="new-entry-shooter" type="text"></label>
+      <p class="field-hint new-entry-hint" id="new-entry-shooter-hint" hidden>Who fired the shots; it also becomes part of the entry folder name.</p>
+    </div>
+    <div class="guided-hint" id="new-entry-guide" hidden>
+      <strong>What next?</strong>
+      <ol>
+        <li>After <b>Create</b>, click <b>+</b> beside <b>Target Page</b> in the left sidebar; choose <b>Paper target</b> or <b>Steel / plate</b>, the distance and the page label.</li>
+        <li>Have you created your <b>Rifle</b> yet? If not, open <b>File ▸ Rifles…</b> first.</li>
+        <li>In the right-hand <b>Load</b> card, select that rifle and define the load used on this target — bullet, powder, charge, case and COAL — or use <b>copy from…</b> to copy a previous target's load (same or another page of this Entry).</li>
+        <li>For a paper page, set the <b>Reference</b> length on the photo.</li>
+        <li>Then click <b>+</b> beside <b>Targets on Page</b> to add each aim point on that single sheet; give each target its load (create a new one or copy from a previous target).</li>
+      </ol>
     </div>
     <div class="dialog-actions">
       <button value="cancel">Cancel</button>

@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   report.go
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20
@@ -152,6 +152,10 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 	if e.Location.Latitude != nil || e.Location.Longitude != nil {
 		row("latitude / longitude", fmt.Sprintf("%s / %s", optNum(e.Location.Latitude), optNum(e.Location.Longitude)))
 	}
+	if e.Location.AltitudeM != nil {
+		u := units.UnitFor("altitude")
+		row("altitude (above sea level)", fmt.Sprintf("%.*f %s", u.Decimals, config.Convert(*e.Location.AltitudeM, u), u.ID))
+	}
 	if e.Note != "" {
 		row("note", e.Note)
 	}
@@ -180,6 +184,35 @@ func (s *Server) ReportHTML(dir string) (string, error) {
 	}
 	cond("shooting direction", c.ShootingDirDeg, "direction")
 	cond("inclination (+ up / − down)", c.InclinationDeg, "direction")
+	if ws := c.WeatherSource; ws != nil {
+		names := map[string]string{"kestrel": "Kestrel", "calypso": "Calypso Mini All-in-One", "vortex": "VORTEX ACE Ballistic Weather Meter"}
+		parts := []string{}
+		if ws.Device != "" {
+			if n := names[ws.Device]; n != "" {
+				parts = append(parts, n)
+			} else {
+				parts = append(parts, ws.Device)
+			}
+		}
+		if ws.Model != "" {
+			parts = append(parts, ws.Model)
+		}
+		if ws.Version != "" {
+			parts = append(parts, ws.Version)
+		}
+		if ws.VersionDate != "" {
+			parts = append(parts, "from "+ws.VersionDate)
+		}
+		if ws.File != "" {
+			parts = append(parts, ws.File)
+		}
+		if ws.ReadingTime != "" {
+			parts = append(parts, "@ "+ws.ReadingTime)
+		}
+		if len(parts) > 0 {
+			row("weather source", strings.Join(parts, " · "))
+		}
+	}
 	b.WriteString(`</table>`)
 
 	// ---- the pages and their targets: loads and pictures ----

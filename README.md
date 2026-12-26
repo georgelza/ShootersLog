@@ -134,6 +134,9 @@ I've gone ahead and precompiled and uploaded binaries to Dropbox:
 
 [ShootersLog on Dropbox](https://www.dropbox.com/scl/fo/7rjk6faytqa4j5jzdj0g9/AIvC5gQGMyKloNZ0vA-Vpuw?rlkey=ckyzw6j5ftjnonwgn6710a1et&st=mz22cpt9&dl=0)
 
+Each uploaded package carries its version in the file name, for example
+`shooterslog-linux-amd64-<version>.zip`.
+
 ---
 
 ## Preparing, building and packaging (`packaging/README.md`)
@@ -152,9 +155,9 @@ version.
 
 | Package | Platform | Binary inside | Size |
 |:---|:---|:---|:---|
-| `shooterslog-macos-arm64.zip` | macOS on Apple silicon | `shooterslog.app/` (bundle, `Contents/MacOS/shooterslog`) | ~4 MB |
-| `shooterslog-windows-amd64.zip` | Windows on amd64 | `shooterslog.exe` | ~5 MB |
-| `shooterslog-linux-amd64.zip` | Linux on amd64 | `shooterslog` (ELF, executable) | ~4 MB |
+| `shooterslog-macos-arm64-<version>.zip` | macOS on Apple silicon | `shooterslog.app/` (bundle, `Contents/MacOS/shooterslog`) | ~4 MB |
+| `shooterslog-windows-amd64-<version>.zip` | Windows on amd64 | `shooterslog.exe` | ~5 MB |
+| `shooterslog-linux-amd64-<version>.zip` | Linux on amd64 | `shooterslog` (ELF, executable) | ~4 MB |
 
 Each zip also contains: 
 - `config.json` (the clean default settings from `config.Default()`), 
@@ -162,11 +165,11 @@ Each zip also contains:
 - `logbook.md` and 
 - `README.md`, 
 
-all at the top level of the archive — **no enclosing folder** — so extracting a package into a directory places the app and its documents directly there. Unpacked copies of the same three packages (`deploy/shooterslog-macos-arm64/`, `deploy/shooterslog-windows-amd64/`, `deploy/shooterslog-linux-amd64/`), `deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them. `deploy/` and the built binaries are ignored by git.
+all at the top level of the archive — **no enclosing folder** — so extracting a package into a directory places the app and its documents directly there. Unpacked copies of the same three packages (`deploy/shooterslog-macos-arm64-<version>/`, `deploy/shooterslog-windows-amd64-<version>/`, `deploy/shooterslog-linux-amd64-<version>/`), `deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them. The version is the `VERSION` in `Makefile`, e.g. `0.22.7`. `deploy/` and the built binaries are ignored by git.
 
 **Self-deploying into a root directory:**
 
-1. Copy the package for your platform (e.g. `deploy/shooterslog-windows-amd64.zip`) into the folder you want
+1. Copy the package for your platform (e.g. `deploy/shooterslog-windows-amd64-<version>.zip`) into the folder you want
    to become your logbook root.
 2. Extract it in that folder (`shooterslog` for Linux keeps its executable bit in the zip).
 3. Double-click the app — `shooterslog.app` on macOS, `shooterslog.exe` on Windows, `shooterslog` on Linux.
@@ -184,8 +187,8 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 │ Logbook             │ Logbook · Report ×                │ …entry name… │[Report] [Settings…]  │
 ├ sidebar (left) ─────┬ canvas (middle) ──────────────────┬ cards (right)───────────────────────┤
 │ Entry               │ toolbar: Look · Set reference ·   │ Entry                               │
-│ Target              │ Point of aim · Mark impact ·      │ Conditions                          │
-│ Target Pages        │ zoom − % + Fit wheel · rotate ↺90°│ Page                                │
+│ Target Page         │ Point of aim · Mark impact ·      │ Conditions                          │
+│ Targets on Page     │ zoom − % + Fit wheel · rotate ↺90°│ Page                                │
 │ Photos              │                                   │ Load                                │ 
 │ Chronograph File(s) │                                   │ Group                               │
 │ Chronograph Mappings│ the photograph of the page        │ Chronograph                         │
@@ -194,7 +197,7 @@ Most of the information on the left bar is input/source, **most, not all ;)** of
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it); the **cards** are the record of what is selected. The sidebar headings pluralise with their contents (`Entry`/`Entries`, `Target`/`Targets`, `Target Page`/`Target Pages` on paper or `Plate`/`Plates` on steel). 
+The **sidebar** chooses what you work on; the **canvas** is the page itself (marks are made on it); the **cards** are the record of what is selected. The sidebar headings pluralise with their contents (`Entry`/`Entries`, `Target Page`/`Target Pages`, and `Target on Page`/`Targets on Page` on paper or `Plate`/`Plates` on steel). 
 
 Expanded sidebar sections share the available height: short lists keep their rows, taller lists take the remaining space and scroll only when their rows do not fit; collapsing a section hands its space to the others, and expanding one takes space back and adds scroll bars where needed. The entry name in the title bar is renamed by **right-clicking** it. 
 
@@ -202,7 +205,7 @@ Drag the divider beside the left sidebar or the right-hand cards to resize eithe
 
 On the **first start** (while `config.json` has no `welcomeSeen: true`) ShootersLog opens the one-time **Getting Started** screen in the centre of the window — white on black in dark mode, black on white in light mode — with a note at the top that its contents come from `Getting_started.md` in the logbook root (read from disk at runtime, never compiled into the binary; `package.sh` ships the file beside the app). 
 
-It walks through building a rifle (`File ▸ Rifles…`), creating the first Entry, adding a Target and its Target Pages or Plates, importing chronograph files (optional), setting each Target Page/Plate's load, and matching chronograph shots to targets/hits. Closing it writes `welcomeSeen: true` to `config.json` so it is not shown again; reopen it any time from **Help ▸ Getting Started**, or edit `Getting_started.md` directly.
+It walks through building a rifle (`File ▸ Rifles…`), creating the first Entry, adding a Target Page and its Targets on Page or Plates, importing chronograph files (optional), setting each Target on Page/Plate's load, and matching chronograph shots to targets/hits. Closing it writes `welcomeSeen: true` to `config.json` so it is not shown again; reopen it any time from **Help ▸ Getting Started**, or edit `Getting_started.md` directly.
 
 ---
 
@@ -212,18 +215,18 @@ It walks through building a rifle (`File ▸ Rifles…`), creating the first Ent
 
 The entries in the logbook's `data/` folder, ordered by **Settings ▸ Behaviour ▸ Entry order** (`date_desc` newest first by default, `date_asc` oldest first, or location A–Z/Z–A followed by date newest/oldest first). The open one is highlighted; `+` creates one; `−` deletes the entry and **everything in its folder** (with a confirmation that says so).
 
-Required to make a new entry: **date**, **location**, **shooter** — the three that also name its folder under `data/` (`ddmmyyyy_location_shooter`).
+Required to make a new entry: **date**, **location**, **shooter** — the three that also name its folder under `data/` (`ddmmyyyy_location_shooter`). The **Date** field in the New entry and Rename entry dialogs is a text field shown in the configured **Settings ▸ Behaviour ▸ Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`) rather than the browser's native date layout. With **Show hints** ticked (default), the New entry dialog explains each box and adds a **What next?** guide through Target Page, Rifle, Load, Reference and Targets on Page, and the status bar points to the next step after creating the entry/page/target or adding the photo.
 
-### Target
+### Target Page
 
-The **targets** of the open entry: each is one distance, either paper or steel. `+` first asks the **type** — **Paper target** or **Steel / plate** — then the **distance in metres**, then the **target page label** (prefilled `<target number> - <distance> m - `, with the free comment typed after the final dash). A paper target creates after the label and opens the photograph panel for it; a steel target has no paper photo, reference or scale (an optional visualization picture can be added to each plate in the Steel card) and starts with its first **Plate 1** ready. `−` deletes the target and everything under it; on a paper target the photograph stays in `source_artefacts/`. The current target's name is shown in the title bar beside the entry name with a dotted underline; **right-click it** (or double-click the row) to rename the target.
+The **Target Pages** of the open entry: each is one distance, either paper or steel. `+` first asks the **type** — **Paper target** or **Steel / plate** — then the **distance in metres**, then the **target page label** (prefilled `<target number> - <distance> m - `, with the free comment typed after the final dash). A paper Target Page creates after the label and opens the photograph panel for it; a steel Target Page has no paper photo, reference or scale (an optional visualization picture can be added to each plate in the Steel card) and starts with its first **Plate 1** ready. `−` deletes the Target Page and everything under it; on a paper page the photograph stays in `source_artefacts/`. The current Target Page's name is shown in the title bar beside the entry name with a dotted underline; **right-click it** (or double-click the row) to rename the page.
 
-A paper target row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`, or both; a steel target row shows `· steel`. Drag a target row up or down to reorder the targets in the entry (and in the report).
+A paper Target Page row shows its label and, in brackets, what it still lacks: `(no photo)`, `(no scale)`, or both; a steel Target Page row shows `· steel`. Drag a Target Page row up or down to reorder the Target Pages in the entry (and in the report).
 
-### Target Pages / Plates
+### Targets on Page / Plates
 
-Below the selected Target are the **Target Pages** of a paper sheet (one per bull/aim) or the **Plates** of a steel target (Plate 1, Plate 2, …), whichever the selected target holds. The heading is **Target Page** / **Target Pages** on paper and **Plate** / **Plates** on steel. `+` adds one; double-click a row to rename it; `−` deletes it and its holes/shots. Drag a row up or down to reorder the Target Pages/Plates (the target numbers follow the new order); on paper targets the `№` button shows or
-hides that target's number on the photograph. On a steel target a plate row shows its hits/shots.
+Below the selected Target Page are the **Targets on Page** of a paper sheet (one per bull/aim) or the **Plates** of a steel Target Page (Plate 1, Plate 2, …), whichever the selected Target Page holds. The heading is **Target on Page** / **Targets on Page** on paper and **Plate** / **Plates** on steel. `+` adds one; double-click a row to rename it; `−` deletes it and its holes/shots. Drag a row up or down to reorder the Targets on Page/Plates (the target numbers follow the new order); on paper targets the `№` button shows or
+hides that target's number on the photograph. On a steel Target Page a plate row shows its hits/shots.
 
 ### Photos
 
@@ -249,6 +252,16 @@ The shots of the session the selected target reads, as a table: shot number, vel
   While you hold and drag, a small **envelope** carrying the shot (`18 · 2795.8 fps · 09:11:45`) follows
   the mouse, and the hole you are over is outlined; letting go over another Chronograph Mappings row reorders the
   session instead.
+- **Drag a Chronograph File row (left) onto the shot table (right)** to map that file's
+  **first available records, one for one and in order**, onto the table's shot rows. The same
+  **envelope** shows the file name and record count while you drag and the shots table is outlined
+  as the drop target. Records already assigned to another target/plate using the same session are
+  skipped: dropping a 10-record file on a 5-row table maps the first 5 available records in order
+  (records 1–5, or records 3–7 if records 1 and 2 are already assigned elsewhere) onto rows 1–5.
+  The drop needs at least as many available records as shot rows; with too few, nothing changes and
+  the status bar explains why. Each row keeps its existing hit/miss or hole geometry and takes the
+  file's record for its place in the table; the target then reads that file from its first record.
+  This works on both paper Targets on Page and steel Plates.
 - **Hover the shot table's shot, time or velocity cell** to light the matching record in the Chronograph Mappings list; the cell's tooltip names the shot and the chronograph file it comes from (`shot 3 of Rifle_session_started_at_07-44_2026-12-12_07-44-14.xlsx`).
 - **Hover any shot table row** to also put a frame around the matching primary line in the **Chronograph Files** list — even when that file is not the one currently selected in the sidebar — so a reading from another chronograph file is visible at a glance.
 - Click a row to highlight the hole it belongs to (or, in *Mark impact* mode, to choose the shot the
@@ -270,7 +283,8 @@ The **Entry** name at the top (and its row in the Entry list) is white in the da
 | date | the day | yes | `entry.date` (`yyyy-mm-dd`) |
 | shooter | who shot it | yes | `entry.shooter` |
 | location | range or place | yes | `entry.location.name` |
-| Lat / long | the place on a map; **click the label** to open Google Maps at those coordinates (or search the location name) | no | `entry.location.latitude` / `longitude` |
+| Lat / long | the place on a map; **click the label** to open Google Maps at those coordinates (or search the location name) in the browser chosen in **Settings ▸ Behaviour ▸ Browser app** (blank = system default) | no | `entry.location.latitude` / `longitude` |
+| altitude | height above sea level, shown in **m** or **ft** (per-entry unit picker; always stored in metres). **lookup** sources it from the latitude/longitude using Open-Meteo's elevation service; it is also filled automatically when both coordinates are entered while altitude is blank | no | `entry.location.altitude_m` |
 | note | free text for the day (three lines) | no | `entry.note` |
 
 Changing date, location or shooter **renames the entry's folder** (ask first; a name already taken
@@ -278,17 +292,70 @@ gains `_2`).
 
 ### Conditions
 
-The day's weather and geometry — one set for the whole day. All optional, all in the units chosen for their quantity (each row has its own unit picker, which applies to this entry only):
+The day's weather and geometry — one set for the whole day. All optional, all in the units chosen for their quantity (each measured row has its own unit picker, which applies to this entry only; humidity is a percentage):
 
 | Field | Meaning | On disk |
 |:---|:---|:---|
 | Temperature | air temperature | `conditions.temperature_C` |
 | Air pressure | barometric pressure | `conditions.airPressure_hpa` |
+| Humidity | relative humidity % (0–100) | `conditions.humidity_percent` |
 | Wind speed | at the firing point | `conditions.wind_mps` |
 | Wind direction | degrees | `conditions.windDirection_deg` |
 | Shooting dir | the direction the shooter faces | `conditions.shootingDirection_deg` |
 | Inclination ± | up or down slope, degrees | `conditions.inclination_deg` |
 | Wind ref | what the wind direction is measured against: `compass` (from north) or `shooting` (0 = from straight ahead) | `conditions.windReference` |
+
+**Humidity and altitude notes.**
+
+- **Humidity** is relative humidity as a percentage (0–100), typed directly in the **Humidity** row
+  (`conditions.humidity_percent`). It has no unit picker; it feeds the moist-air density used for
+  **speed at target**, **time to target** and the **supersonic→transonic** boundary, and prints in
+  the report. Clear the box to remove the value.
+- **Altitude** (height above sea level) lives on the Entry card, not under Conditions, because it
+  belongs to the place: `entry.location.altitude_m`, always stored in **metres**. The row's
+  **m / ft** picker is a per-entry display/input choice (`units.altitude`) and changes only how that
+  entry shows it. **lookup** asks the server's Open-Meteo elevation lookup for the current
+  latitude/longitude (`GET /api/elevation?lat=&lon=`); it also fills automatically when both
+  coordinates are entered while altitude is blank. The lookup needs internet; if it fails the
+  status bar says why and the record still saves. The report prints altitude in the entry's
+  altitude unit.
+- **Weather sources for Conditions.** Conditions can be filled three ways: **(1)** manual user
+  entry in each row; **(2)** the **weather** button in the Conditions heading, which calls
+  `GET /api/weather?lat=&lon=&date=&time=` for the entry date and coordinates and fills
+  temperature, air pressure (station pressure), humidity, wind speed and wind direction (compass)
+  from Open-Meteo's free historical archive (`archive-api.open-meteo.com/v1/archive`), falling
+  back to Open-Meteo's forecast endpoint for dates the archive does not cover yet. It picks the
+  hourly reading nearest the first chronograph shot time, or 12:00 local when the entry has no
+  chrono shots; it can also fill a blank altitude from the service's `elevation`; **(3)** an
+  environmental meter log: choose the meter in the **device** row of Conditions — **Kestrel**
+  (Kestrel LiNK CSV), **Calypso Mini All-in-One** (Anemotracker CSV) or **VORTEX ACE Ballistic
+  Weather Meter** (GeoBallistics CSV) — then use the **Environmental** row. `+` opens an upload
+  dialog where you can pick the device and optionally give the **make/model** and **version** at
+  upload time, or leave them blank to use **Settings ▸ Behaviour ▸ Weather device versions** for
+  the entry date; choose the `.csv`/`.txt` log in the platform's file panel (or the browser file
+  input in devserver), and `−` removes it. Files are stored with the entry in
+  `data/<entry>/kestrel/<file>`, `data/<entry>/calypso/<file>` or
+  `data/<entry>/vortex/<file>`. Device CSV layouts vary by model, firmware and app version and
+  there is no single official public spec, so the reader is tolerant: it finds the header row,
+  reads the units row (or units in the headings), accepts comma/semicolon/tab exports and either a
+  combined timestamp (including UTC/offset timestamps) or separate date/time columns, reads
+  Temperature, Relative Humidity, Station Pressure (preferred over Barometric Pressure), Wind
+  Speed, Compass Magnetic Direction / Wind Direction and Altitude (plus common aliases such as
+  Temp, Wind Spd, Compass Direction), ignores gust/dew-point/wet-bulb/derived columns, and
+  converts °F/°C, inHg/hPa/psi/mbar/mmHg/Pa, mph/m/s/km/h/ft/s/knots and ft/m to SI. Choose the
+  file in the **Environmental** dropdown; the **reading** dropdown lists its timestamped readings
+  with the one nearest the first chronograph shot time (or 12:00) preselected; **apply** fills
+  Temperature, Air pressure, Humidity, Wind speed and compass Wind direction in Conditions (and a
+  blank altitude if the reading has one). **Device versions:** **Settings ▸ Behaviour ▸ Weather
+  device versions** records, per device, the make/model and version with the **change date** it
+  took effect (adding the same date again updates it; `−` removes an entry). When a reading is
+  applied, the device, model, version, version change date, file path and reading timestamp are
+  stored in the entry's `logbook.json` under `conditions.weatherSource` (and printed on the
+  report). Device logs are exact-time series, whereas Conditions is one set per Entry day — the
+  chosen reading becomes that entry's Conditions; per-shot conditions are not stored yet. Other
+  free public historical sources for the same job include **NASA POWER**, **Meteostat** and
+  **NOAA ISD**, but Open-Meteo's archive (ERA5) is the one used here because it needs no API key
+  and takes coordinates and a date directly.
 
 ### Target
 
@@ -298,7 +365,7 @@ The day's weather and geometry — one set for the whole day. All optional, all 
 | distance | firing point to paper/steel (m / yd / ft) | yes | `shotPlaces[].distance_m` |
 | reference | the known length on the paper used to scale the photo | paper, for any mark | `reference.length_mm` |
 | scale | derived: pixels per millimetre | paper | `shotPlaces[].pxPerMm` |
-| target pages / plates | how many Target Pages (paper) or Plates (steel) this target holds | — | `shotPlaces[].targets` |
+| targets on page / plates | how many Targets on Page (paper) or Plates (steel) this Target Page holds | — | `shotPlaces[].targets` |
 | photo | paper only: the photograph; click the name to open it, **Replace…** to choose another | paper | `shotPlaces[].photo` (+ `photoSource`, the upload) |
 | visual | steel plate only: optional visualization picture (plate or range), with **+ / −** controls in the Steel card; stored in the entry's `photos/` folder | no | `targets[].visual` |
 
@@ -319,7 +386,11 @@ A **steel / plate** target is for shooting steel with no paper target and no geo
   **column headings** to add a new record row, or drop it on an **existing row** to replace that
   row's record. Each ticked/dragged record is stored on the plate's impact with that file's
   `dataset` id and shot number, so a plate may take shots from several files (clicking another file
-  switches the list without clearing what is already ticked). Clicking a linked number in the steel
+  switches the list without clearing what is already ticked). Dragging a **Chronograph File** row
+  onto the steel shot table maps that file's first available records in order onto the plate's
+  rows (records already assigned elsewhere are skipped; at least as many available records as rows
+  are needed — the same drop as paper targets).
+  Clicking a linked number in the steel
   shot table's **shot** column unlinks that record from the row (the hit/miss row stays), and rows
   can be reordered by dragging them up/down as the hits were recorded. Nothing is seeded
   automatically; several plates can share one session by picking different records: a record ticked
@@ -514,7 +585,7 @@ The speeds are stored in m/s and displayed in the chosen velocity unit (`Setting
 
 `Esc` leaves whatever mode is active. The page is always drawn with every target's aim, holes and group circle; the selected target's cards are drawn when their Group/Chronograph ticks are on.
 
-**Every target also carries its number** — the same number the *Target Pages* list shows beside it — in a small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows the pointer; **click again (or press Enter) to place it**, or **Escape** to put it back where it was. The placement is stored as a fraction of the picture, so it is the same in the page, the exported overlay and the printed report, and is painted above the overlay cards so a card cannot cover it. Each target in the *Target Pages* list has a **№** toggle to remove its number from the page or add it back (`hideNumber` in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet's four groups apart.
+**Every target also carries its number** — the same number the *Targets on Page* list shows beside it — in a small dark badge beside its aim. **Click the badge to pick it up**: its ring turns dotted and it follows the pointer; **click again (or press Enter) to place it**, or **Escape** to put it back where it was. The placement is stored as a fraction of the picture, so it is the same in the page, the exported overlay and the printed report, and is painted above the overlay cards so a card cannot cover it. Each target in the *Targets on Page* list has a **№** toggle to remove its number from the page or add it back (`hideNumber` in `logbook.json`; the placement is kept). That is what tells a Benchrest sheet's four groups apart.
 
 ---
 
@@ -560,7 +631,7 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 ## Settings (ShootersLog ▸ Settings…)
 
-**Behaviour** also holds **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`), **Time format** (`24h` or `12h`) and **Log level**. Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date format; chronograph times in the Chronograph Mappings list, drag envelope, hover card, time cells and report follow the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
+**Behaviour** also holds **Browser app**, **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`), **Time format** (`24h` or `12h`) and **Log level**. **Browser app** (`config.json` `browser`, blank = system default) names the application used to open web links: on macOS the app name or `.app` path (`Safari`, `Google Chrome`, `/Applications/Google Chrome.app`), on Windows/Linux an executable name or path (`chrome`, `firefox`). It is used by the Entry **Lat / long** Google Maps link and the About links; if the named browser cannot be launched the status bar reports the error. Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date format; chronograph times in the Chronograph Mappings list, drag envelope, hover card, time cells and report follow the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
 
 **Settings is the one place settings are edited.** Every setting in `config.json` has a field here — the file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs, Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top right. *Help ▸ About ShootersLog* shows the version, what the application is for, the author’s contact and the Git repository as a clickable link.
 
@@ -570,7 +641,7 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 | **Units** | the chosen unit of every quantity (see below) |
 | **Load files** | *Folders* — where `Load…` starts (one per line, `~` and paths beside the logbook work; the logbook's own `loads/` library is also searched when present) · *Extensions* — default `.csrload .grtload .dat .slload` (`.dat` and `.slload` are always accepted) · *Depth* |
 | **Programs** | subtabs **ChamberSim**, **GRT**, **GMP**, **QuickLoad** and **User Config**; a green **✓** beside a program tab means that program has a configured Home + Program/binary or a configured data path. Each program tab holds that program's **Home folder** and **Program / binary** (each with **Browse…**: a folder panel for Home and a file panel for the program — a macOS `.app` bundle, executable or shell script; the program may live outside Home, in which case its full path is kept as the binary pointer and Home remains the data base), followed by its data fields: **ChamberSim** has *ChamberSim data folder*; **GRT** has *GRT projectiles folder* and *GRT plain SQLite database*; **GMP** has *GMP data folder* (may point at `GRTMultiPlatform.app/Contents/MacOS/Database`; blank = GMP user Database and program Database — on macOS the folder panel enters `.app` bundles as folders and starts from the configured GMP Home/Binary, so the bundled `Contents/MacOS/Database` can be browsed and selected); **QuickLoad** has its Home/binary only. The blank-path/auto-crawl explanations are in clickable **(i)** hints beside the field labels rather than in the entry boxes. **User Config** holds the active source choices for *Projectiles*, *Calibers* and *Propellants* (`Auto` — ChamberSim, then GRT, then GMP; `ChamberSim`, `GRT`, `GMP (GRT Multi Platform)`, `Manual only`). **GMP (GRT Multi Platform)** uses the same `.grtload` load files as GRT: **Tools ▸ Open ▸ GMP** opens the current `.grtload` load in GMP, and its `Database` XML files (`caliber.xml`, `projectile.xml`, `propellant.xml`) are a load-data source. **QuickLOAD** is Windows-only: install it in `C:\Program Files (x86)\QuickLOAD` (older versions `C:\Program Files\QuickLOAD`) with `QLOADFW.EXE` and `QLOADFW.INI` (the manual `ql_eng.pdf` sits there too); shared data on modern Windows is in `C:\Users\Public\Documents\QuickLOAD\data` (`bullets` `.bul`, `powders` `.pro`, `calibers` `.vol`), or under the program folder on older versions. Saved loads are `.dat` files wherever QuickLOAD's Save put them; `QLOADFW.INI` records the last one (`labfil`) and recent ones (`recent0`–`recent8`). Blank paths are found by crawling each program's Home folder (and nearby ancestors) for `projectiles`/`calibers`/`propellants` folders holding **JSON or XML**, and GRT SQLite `.db` files anywhere under the base; GMP reads its `caliber.xml`/`projectile.xml`/`propellant.xml` directly from the GMP folders described above. The active source only is read; no library means manual fields |
-| **Behaviour** | *Reference length* — the default for the scale, a value **and its unit** (`mm` or `in`; stored in mm, shown as chosen) · *Wheel zoom step* · *Wheel zoom by default* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim · *Entry order* — date newest/oldest first, or location A–Z/Z–A then date newest/oldest first (`entrySort`) · *Date format* · *Time format* · *Log level* — `error`, `info`, `debug` or `trace` (applies immediately on Save and logs the new level) |
+| **Behaviour** | *Reference length* — the default for the scale, a value **and its unit** (`mm` or `in`; stored in mm, shown as chosen) · *Wheel zoom step* · *Wheel zoom by default* · *Statistics* — SD convention (sample n−1 or population n) · *Group basis* — centre or point of aim · *Entry order* — date newest/oldest first, or location A–Z/Z–A then date newest/oldest first (`entrySort`) · *Show hints* — ticked (default) shows the guided field/next-step hints (`hints`) · *Browser app* — browser used for web links such as the Entry's Lat / long Google Maps link (`browser`; blank = system default) · *Weather device versions* — per device **Kestrel**, **Calypso Mini All-in-One**, **VORTEX ACE Ballistic Weather Meter**: make/model, version and change date history (`weatherDevices`); applied logs record the version in effect on the entry/reading date in `conditions.weatherSource` · *Date format* · *Time format* · *Log level* — `error`, `info`, `debug` or `trace` (applies immediately on Save and logs the new level) |
 | **Report** | *Page size* — A4, A3, A5, Letter, Legal or Tabloid · *Orientation* — portrait or landscape: the paper the report prints on (stored as `report.pageSize`, `report.orientation`; default A4 portrait) |
 
 ### Units
@@ -583,24 +654,32 @@ In the Settings dialog the fields take half of each row, so a full unit name or 
 
 **Right panel.** The right-hand cards and shot table use the full panel width: the card grid and label/value columns are constrained with `minmax(0, 1fr)` and `min-width: 0` (including the Entry note textarea), so long values or a narrow resizer cannot push the right side of the panel past its column/window edge; everything fits inside the panel padding.
 
-| Quantity | Choices | Base |
+The list follows the unit pickers down the right-hand cards — Entry (altitude), Conditions, Target
+Page, Load, then the Group/Chronograph displays — in the same order. Volume values keep up to six
+decimal places so an entered value such as `50.74` grains of water is shown as entered rather than
+rounded to `50.7`. Altitude is always stored in metres (`entry.location.altitude_m`); the unit
+picker only changes how this entry shows and accepts it.
+
+| Quantity (fields in the nav bar) | Choices | Base |
 |:---|:---|:---|
-| Length | mm, cm, in, m | mm |
-| Distance | m, yd, ft | m |
-| Velocity | m/s, fps, km/h, mph | m/s |
-| Energy | J, ft·lb | J |
-| Group / offsets | moa, mil | moa |
-| Adjustment to zero | moa, mil, in, cm | moa |
-| Bullet diameter | mm, in | mm |
-| Bullet mass | gr, g | gr |
-| Charge | gr, g | gr |
-| Case volume | ml, cm³, gr (water) | ml |
-| COAL | mm, in | mm |
-| Headspace | mm, in | mm |
+| Altitude — above sea level | m, ft | m |
 | Temperature | °C, °F | °C |
 | Air pressure | hPa, inHg, psi, bar | hPa |
 | Wind speed | m/s, fps, km/h, mph, kn | m/s |
-| Wind direction | degrees, compass | degrees |
+| Wind / shooting direction / inclination | degrees, compass | degrees |
+| Distance | m, yd, ft | m |
+| Length — reference, bullet length, case headspace, neck tension, brass case length | mm, cm, in, m | mm |
+| Bullet diameter | mm, in | mm |
+| Bullet mass | gr, g | gr |
+| Powder charge | gr, g | gr |
+| Cartridge length (COAL) | mm, in | mm |
+| Headspace — ogive, neck wall thickness | mm, in | mm |
+| Brass case volume | ml, cm³, gr (water) | ml |
+| Powder fill | ml, gr (water) | ml |
+| Group / offsets | moa, mil | moa |
+| Adjustment to zero | moa, mil, in, cm | moa |
+| Velocity | m/s, fps, km/h, mph | m/s |
+| Energy | J, ft·lb | J |
 
 ### Interaction log
 
@@ -634,7 +713,10 @@ Each time the program opens it creates a new `<logbook root>/logs/logbook_<datet
 │       ├── output_artefacts/      exported overlays
 │       ├── photos/                the entry's interesting photos (+ plate visuals, not listed in Photos)
 │       ├── loads/                 local copies of chosen load files: <target>/<target>/<file>
-│       └── chrono/                chronograph files (CSV, XLSX, FIT)
+│       ├── chrono/                chronograph files (CSV, XLSX, FIT)
+│       ├── kestrel/               Kestrel LiNK CSV environmental logs for this entry
+│       ├── calypso/               Calypso Mini All-in-One (Anemotracker) CSV logs
+│       └── vortex/                VORTEX ACE Ballistic Weather Meter CSV logs
 └── app/                            the program — all source, and the built window
     ├── main.go · app.go · menu.go  the window: startup, platform panels, menus
     ├── wails.json · frontend/      the Wails configuration (the page itself is embedded in Go)
@@ -655,7 +737,7 @@ Keeping the records in `data/` and the program in `app/` means the two never mix
 ```json
 {
   "format": 1,
-  "app": "shooterslog 0.22.2",
+  "app": "shooterslog 0.22.7",
   "created_at": "2026-12-12T07:30:00Z",
   "modified_at": "2026-12-12T18:05:00Z",
   "units": { "velocity": "fps", "length": "in", "pressure": "hPa", ... },

@@ -29,9 +29,25 @@ const state = {
   reportFormat: 'pdf',       // last File ▸ Save / Save As… report format chosen in this window
   listDrag: null,            // a page or target row being dragged up/down in the sidebar
   suppressListClickUntil: 0, // a drag just ended: the click that follows must not select the row
+  weatherDevice: 'kestrel',  // selected environmental device: kestrel | calypso | vortex
+  weatherFiles: [],          // logs in this entry's <device>/ folder
+  weatherName: '',           // the log whose readings are shown in Conditions
+  weatherLog: null,          // parsed readings of weatherName
+  weatherMeta: {},           // "<device>/<file>" -> make/model/version override chosen at upload
+  weatherPendingMeta: null,  // upload dialog values waiting for the browser file input
 };
 
 const el = (id) => document.getElementById(id);
+
+// the environmental meter sources: Kestrel (LiNK CSV), Calypso Mini All-in-One (Anemotracker
+// CSV) and VORTEX ACE Ballistic Weather Meter (GeoBallistics CSV). The key is also the entry's
+// sub-folder for that device's logs.
+const WEATHER_DEVICES = [
+  ['kestrel', 'Kestrel'],
+  ['calypso', 'Calypso Mini All-in-One'],
+  ['vortex', 'VORTEX ACE Ballistic Weather Meter'],
+];
+const weatherDeviceName = (id) => (WEATHER_DEVICES.find(([k]) => k === id) || [id, id])[1];
 
 // ids must survive deletion: "P" + count would reuse P1 after P1 is deleted, and the photo
 // stored as P1.jpg would be overwritten by the next page.
@@ -269,6 +285,11 @@ async function newEntry() {
   dateInput.value = fmtDate(today);
   el('new-entry-location').value = '';
   el('new-entry-shooter').value = state.cfg?.shooter || '';
+  const showHints = hintsEnabled();
+  el('new-entry-date-hint').textContent = `The day of this shoot, in the ${datePref()} format.`;
+  for (const id of ['new-entry-date-hint', 'new-entry-location-hint', 'new-entry-shooter-hint', 'new-entry-guide']) {
+    el(id).hidden = !showHints;
+  }
   const answer = await new Promise((resolve) => {
     const end = () => {
       dialog.removeEventListener('close', end);
@@ -300,7 +321,11 @@ async function newEntry() {
   });
   await loadEntries();
   await loadEntry(res.dir);
-  setHint(`entry ${res.dir} created`);
+  if (hintsEnabled()) {
+    setHint(`entry ${res.dir} created — next: click + beside Target Page (build your Rifle first via File ▸ Rifles… if needed), then define the load on the right Load card or copy from…`);
+  } else {
+    setHint(`entry ${res.dir} created`);
+  }
 }
 
 el('btn-new-entry').onclick = () => newEntry().catch(err => setHint('error: ' + err.message));
@@ -357,6 +382,10 @@ async function loadEntry(dir) {
   state.placeId = state.doc.entry.shotPlaces?.[0]?.id || null;
   state.targetId = state.doc.entry.shotPlaces?.[0]?.targets?.[0]?.id || null;
   state.mappingDs = {};
+  state.weatherFiles = []; state.weatherName = ''; state.weatherLog = null;
+  const srcDevice = state.doc.entry.conditions?.weatherSource?.device;
+  if (WEATHER_DEVICES.some(([id]) => id === srcDevice)) state.weatherDevice = srcDevice;
+  await loadWeatherFiles();
   updateEntryLabel();
   // the entry list shows which entry is open
   document.querySelectorAll('#entries li').forEach(li => li.classList.toggle('selected', li.dataset.dir === dir));
@@ -408,20 +437,21 @@ function updatePageLabel() {
   const label = el('page-label');
   if (!label) return;
   const p = currentPlace();
-  label.textContent = p ? (p.label || `${p.distance_m} m`) : 'no target';
-  label.title = p ? 'Right-click to rename the target' : 'no target selected';
+  label.textContent = p ? (p.label || `${p.distance_m} m`) : 'no target page';
+  label.title = p ? 'Right-click to rename the target page' : 'no target page selected';
 }
 
-// pluralize the sidebar fold headings by what they hold: the top fold is the Target (paper or
-// steel at a distance); beneath a paper target are its Target Pages, beneath a steel target its Plates.
+// pluralize the sidebar fold headings by what they hold: the top fold is the Target Page (paper or
+// steel at a distance); beneath a paper Target Page are its Targets on Page, beneath a steel one its
+// Plates.
 function updateSectionTitles() {
   const set = (id, n, one, many) => { const e = el(id); if (e) e.textContent = n > 1 ? many : one; };
   set('entries-title', el('entries')?.children.length || 0, 'Entry', 'Entries');
-  set('places-title', state.doc?.entry?.shotPlaces?.length || 0, 'Target', 'Targets');
+  set('places-title', state.doc?.entry?.shotPlaces?.length || 0, 'Target Page', 'Target Pages');
   const steel = isSteelPlace(currentPlace());
-  set('targets-title', currentPlace()?.targets?.length || 0, steel ? 'Plate' : 'Target Page', steel ? 'Plates' : 'Target Pages');
+  set('targets-title', currentPlace()?.targets?.length || 0, steel ? 'Plate' : 'Target on Page', steel ? 'Plates' : 'Targets on Page');
   const addTarget = el('btn-add-target');
-  if (addTarget) addTarget.title = steel ? 'Add a plate' : 'Add a target page';
+  if (addTarget) addTarget.title = steel ? 'Add a plate' : 'Add a target on this page';
 }
 
 // save writes the document. `quiet` is for form fields: it must not re-render the cards, or the
@@ -494,6 +524,7 @@ function fmt(id, base, withLabel = true) {
 const pad2 = (n) => String(n).padStart(2, '0');
 const datePref = () => (state.cfg?.dateFormat === 'mm/dd/yyyy' ? 'mm/dd/yyyy' : 'dd/mm/yyyy');
 const timePref = () => (state.cfg?.timeFormat === '12h' ? '12h' : '24h');
+const hintsEnabled = () => state.cfg?.hints !== false;
 
 function fmtDate(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || '');
@@ -651,12 +682,22 @@ if (typeof window !== 'undefined') {
   else document.addEventListener('DOMContentLoaded', () => setTimeout(bindWindow, 200));
 }
 
-// About ShootersLog: the Help ▸ About ShootersLog menu item opens this dialog so the repo and
-// contact links are clickable.
-function openExternal(url) {
+// openExternal opens a web link in the browser chosen in Settings ▸ Behaviour ▸ Browser app (or
+// the platform default when blank) through the window's native OpenURL; in the browser/devserver
+// it falls back to a new tab. Returns false when the native open failed (a hint is shown).
+async function openExternal(url) {
   const api = napi();
-  if (api?.OpenURL) { api.OpenURL(url); return; }
+  if (api?.OpenURL) {
+    try {
+      await api.OpenURL(url);
+      return true;
+    } catch (err) {
+      setHint('could not open link: ' + (err?.message || err));
+      return false;
+    }
+  }
   window.open(url, '_blank', 'noopener');
+  return true;
 }
 
 function openAbout() {
@@ -1116,13 +1157,13 @@ function prefsRow(box, label, control, hintText = '') {
   return control;
 }
 
-function prefsText(box, label, value, set, placeholder = '') {
+function prefsText(box, label, value, set, placeholder = '', hintText = '') {
   const input = document.createElement('input');
   input.type = 'text';
   input.value = value ?? '';
   input.placeholder = placeholder;
   input.onchange = () => set(input.value);
-  return prefsRow(box, label, input);
+  return prefsRow(box, label, input, hintText);
 }
 
 // prefsPath is a text field with a Browse… button. In the window it opens the platform's folder or
@@ -1471,6 +1512,7 @@ function openSettings(page = 'logbook') {
   prefsChoice(behaviour, 'Group basis', cfg.groupBasis || 'centre',
     [['centre', 'the group’s centre'], ['aim', 'the point of aim']],
     (v) => { cfg.groupBasis = v; });
+  prefsCheck(behaviour, 'Show hints', cfg.hints !== false, (v) => { cfg.hints = v; });
   prefsChoice(behaviour, 'Entry order', cfg.entrySort || 'date_desc',
     [['date_desc', 'Date — newest first'],
      ['date_asc', 'Date — oldest first'],
@@ -1485,6 +1527,9 @@ function openSettings(page = 'logbook') {
   prefsChoice(behaviour, 'Time format', cfg.timeFormat === '12h' ? '12h' : '24h',
     [['24h', '24h'], ['12h', '12h']],
     (v) => { cfg.timeFormat = v; });
+  prefsText(behaviour, 'Browser app', cfg.browser || '', (v) => { cfg.browser = String(v || '').trim(); },
+    'blank = system default',
+    'The browser application used when you click a web link — the Entry Lat / long Google Maps link and the About links. On macOS give the app name or .app path (e.g. Safari, Google Chrome, /Applications/Google Chrome.app); on Windows/Linux an executable name or path (e.g. chrome, firefox). Blank uses the platform default browser.');
   prefsChoice(behaviour, 'Log level', cfg.logLevel || 'info',
     [['error', 'error — errors only'], ['info', 'info — errors + user actions'],
      ['debug', 'debug — + diagnostic detail'], ['trace', 'trace — + clicks and field changes']],
@@ -1493,6 +1538,89 @@ function openSettings(page = 'logbook') {
   logNote.className = 'hint prefs-intro';
   logNote.textContent = `Interaction log: ${state.logFile || 'logs/logbook_<datetime>.log'} — a new file is created each time the program opens; a changed level applies immediately on Save.`;
   behaviour.appendChild(logNote);
+
+  // Weather device model/version history: each change has the date it took effect, so applying a
+  // device reading records the version in effect on the entry/reading date in logbook.json.
+  cfg.weatherDevices = cfg.weatherDevices || {};
+  for (const [key] of WEATHER_DEVICES) {
+    if (!Array.isArray(cfg.weatherDevices[key])) cfg.weatherDevices[key] = [];
+  }
+  prefsHeading(behaviour, 'Weather device versions');
+  const wdIntro = document.createElement('p');
+  wdIntro.className = 'hint prefs-intro';
+  wdIntro.textContent = 'Record each environmental meter model and version and the date it took effect. When you apply a log reading, the version in effect on the entry/reading date is stored with the entry in logbook.json. Use the same change date again to update that version.';
+  behaviour.appendChild(wdIntro);
+  let wdDevice = 'kestrel';
+  prefsChoice(behaviour, 'Device', wdDevice, WEATHER_DEVICES, (v) => { wdDevice = v; renderWdList(); });
+  const wdInput = (label, placeholder = '') => {
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.placeholder = placeholder; inp.autocomplete = 'off';
+    prefsRow(behaviour, label, inp);
+    return inp;
+  };
+  const wdModel = wdInput('Make / model', 'e.g. Kestrel 5700 Elite, Mini All-in-One, ACE');
+  const wdVersion = wdInput('Version', 'e.g. firmware / app version');
+  const wdDate = wdInput('Change date', datePref());
+  wdDate.value = fmtDate(new Date().toISOString().slice(0, 10));
+  const wdAdd = document.createElement('button');
+  wdAdd.type = 'button';
+  wdAdd.textContent = 'Add / update version';
+  wdAdd.title = 'Record this model and version from the change date (same date replaces that version)';
+  prefsRow(behaviour, 'Version history', wdAdd);
+  const wdList = document.createElement('div');
+  wdList.className = 'prefs-wd-list';
+  behaviour.appendChild(wdList);
+  function renderWdList() {
+    wdList.innerHTML = '';
+    const items = [...(cfg.weatherDevices[wdDevice] || [])]
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    if (!items.length) {
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = `No versions recorded for ${weatherDeviceName(wdDevice)} yet — add the model, version and change date above.`;
+      wdList.appendChild(p);
+      return;
+    }
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'unit-row';
+      const text = document.createElement('span');
+      text.textContent = `${fmtDate(item.date) || item.date} · ${item.model || '—'}${item.version ? ' · ' + item.version : ''}`;
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'mini'; del.textContent = '−';
+      del.title = 'Remove this version history entry';
+      del.onclick = () => {
+        cfg.weatherDevices[wdDevice] = (cfg.weatherDevices[wdDevice] || []).filter(x => x !== item);
+        renderWdList();
+      };
+      row.append(text, del);
+      wdList.appendChild(row);
+    }
+  }
+  renderWdList();
+  wdAdd.onclick = () => {
+    const err = el('prefs-error');
+    const iso = parseDateValue(wdDate.value);
+    if (!iso) {
+      if (err) err.textContent = `Change date should look like ${datePref()}`;
+      return;
+    }
+    const model = wdModel.value.trim();
+    const version = wdVersion.value.trim();
+    if (!model && !version) {
+      if (err) err.textContent = 'Give the device make/model or version (or both)';
+      return;
+    }
+    const list = cfg.weatherDevices[wdDevice] || (cfg.weatherDevices[wdDevice] = []);
+    const existing = list.find(x => x.date === iso);
+    if (existing) { existing.model = model; existing.version = version; }
+    else list.push({ date: iso, model, version });
+    list.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    if (err) err.textContent = '';
+    renderWdList();
+    wdModel.value = ''; wdVersion.value = '';
+    setHint(`weather device version recorded for ${weatherDeviceName(wdDevice)} from ${fmtDate(iso)} — Save writes config.json`);
+  };
 
   const overlayPane = prefsPane(box, 'overlay');
   const ov = cfg.overlay || (cfg.overlay = {});
@@ -1627,7 +1755,9 @@ async function pickPagePhoto(place) {
     place.photoOriginalName = info.originalName;
     await save();
     await loadImage(); fitView(); draw(); renderLists(); renderResults();
-    setHint('photo added to ' + place.label);
+    setHint(hintsEnabled()
+      ? `${place.label}: photo added — set the Reference length on the page, then click + beside Targets on Page to add targets and their loads`
+      : 'photo added to ' + place.label);
   } catch (err) { setHint('could not add the photo: ' + err.message); }
 }
 
@@ -2074,6 +2204,7 @@ async function renderChronoFiles() {
         : ` — another encoding of ${primaryName}; the targets read ${primaryName}`
           + (usage ? ` — ${usage}` : ' — no target reads this session yet'));
     name.onclick = async () => {
+      if (state.suppressShotClick) return;
       if (!ds) return;
       if (!primary) {
         // the CSV/FIT of a session that was marked with the XLSX were not used: clicking them
@@ -2117,10 +2248,110 @@ async function renderChronoFiles() {
       if (syncSteelTargets()) await save(true);
       renderLists(); renderResults(); setHint('removed ' + f.name);
     };
+    // Drag a Chronograph File row onto the shots table (right) to map its records 1:1 in order
+    // onto the target's shot rows. Same mouse-event drag and envelope as a Chronograph Mappings
+    // record; the table is the drop zone and the mapping is all-or-nothing.
+    li.onmousedown = (ev) => {
+      if (ev.button !== 0 || state.suppressShotClick) return;
+      if (ev.target.closest('.row-delete')) return;
+      const targetNow = currentTarget();
+      const fileDatasets = datasets().filter(d => fileOf(d).includes(f.name));
+      const dropDs = (targetNow && fileDatasets.find(d => activeDatasetFor(targetNow)?.id === d.id)) || fileDatasets[0] || null;
+      const count = dropDs ? (dropDs.shots || []).length : 0;
+      ev.preventDefault();
+      const drag = { startX: ev.clientX, startY: ev.clientY, active: false };
+      const clearHints = () => document.querySelectorAll('#impacts tr.drag-over, #impacts.drag-over')
+        .forEach((e) => e.classList.remove('drag-over'));
+      const onMove = (mv) => {
+        if (!drag.active) {
+          if (Math.hypot(mv.clientX - drag.startX, mv.clientY - drag.startY) < 5) return;
+          drag.active = true;
+          document.body.classList.add('shot-dragging');
+          showDragEnvelope(`${f.name} · ${count} record${count === 1 ? '' : 's'}`, mv);
+        }
+        moveDragEnvelope(mv);
+        clearHints();
+        const under = document.elementFromPoint(mv.clientX, mv.clientY);
+        const tbl = under && under.closest('#impacts');
+        if (tbl) tbl.classList.add('drag-over');
+        const res = document.querySelector('.results');
+        if (res) {
+          const r = res.getBoundingClientRect();
+          if (mv.clientY < r.top + 36) res.scrollTop -= 16;
+          else if (mv.clientY > r.bottom - 36) res.scrollTop += 16;
+        }
+      };
+      const onUp = async (up) => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        hideDragEnvelope();
+        clearHints();
+        document.body.classList.remove('shot-dragging');
+        if (!drag.active) return;
+        state.suppressShotClick = true;
+        setTimeout(() => { state.suppressShotClick = false; }, 60);
+        if (up.preventDefault) up.preventDefault();
+        const under = document.elementFromPoint(up.clientX, up.clientY);
+        if (!(under && under.closest('#impacts'))) return;
+        await mapChronoFileToShots(currentTarget(), f, dropDs);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    };
     li.append(name, badge, del);
     list.appendChild(li);
   }
   fitSidebar();
+}
+
+// mapChronoFileToShots links a dropped file's first available chronograph records to the
+// target's shots table rows in order: the first free record -> row 1, the next -> row 2, ...
+// Records already assigned to another target/plate using the same session are skipped, so a
+// 10-record file dropped on 5 rows maps 5 records, starting at the first free one (if shots 1
+// and 2 belong elsewhere, rows 1–5 get shots 3–7). At least as many free records as rows are
+// needed, otherwise nothing changes.
+async function mapChronoFileToShots(t, f, ds) {
+  if (!t) { setHint('pick a target first'); return; }
+  const place = currentPlace();
+  const rows = t.impacts || [];
+  if (!ds) {
+    setHint(`${f.name} has no imported chronograph session`);
+    return;
+  }
+  if (!rows.length) {
+    setHint(`${t.label} has no shot rows to map ${f.name} onto`);
+    return;
+  }
+  const records = ds.shots || [];
+  const owners = shotOwnersMap(ds.id, t);
+  const available = records.filter(rec => !owners.has(rec.n));
+  if (available.length < rows.length) {
+    const locked = records.length - available.length;
+    if (locked > 0) {
+      setHint(`${f.name}: only ${available.length} available record${available.length === 1 ? '' : 's'} of ${records.length} (${locked} already assigned elsewhere) for ${rows.length} shot${rows.length === 1 ? '' : 's'} in ${t.label} — need at least ${rows.length}`);
+    } else {
+      setHint(`${f.name}: ${records.length} chronograph record${records.length === 1 ? '' : 's'} for ${rows.length} shot${rows.length === 1 ? '' : 's'} in ${t.label} — need at least ${rows.length} record${rows.length === 1 ? '' : 's'}`);
+    }
+    return;
+  }
+  const chosen = available.slice(0, rows.length);
+  rows.forEach((im, i) => {
+    im.dataset = ds.id;
+    im.datasetShot = chosen[i].n;
+    im.time = undefined;
+    im.velocity_mps = undefined;
+  });
+  // this target now reads the dropped file, from the first chosen record in the first table row
+  state.mappingDs = state.mappingDs || {};
+  state.mappingDs[t.id] = ds.id;
+  if (!isSteelPlace(place)) {
+    t.dataset = ds.id;
+    t.firstShot = 1;
+  }
+  state.pendingShot = 0; state.pendingShotDataset = ''; state.highlightShot = 0;
+  state.mappingKey = '';
+  await save(true); renderLists(); renderResults(); draw();
+  setHint(`${t.label}: ${chosen.length} record${chosen.length === 1 ? '' : 's'} from ${f.name} (shots ${chosen.map(r => r.n).join(', ')}) mapped in order to rows 1–${rows.length}`);
 }
 
 async function finishChronoImports(imported, errors) {
@@ -2912,10 +3143,10 @@ function draw() {
   empty.style.display = img ? 'none' : 'grid';
   if (!img) {
     empty.textContent = !place
-      ? 'No target yet — add one, then choose its photo.'
+      ? 'No Target Page yet — add one, then choose its photo.'
       : place.photo
-        ? `The photo this target names (${place.photo.split('/').pop()}) is not in source_artefacts/ — use “Replace…” in the Target card.`
-        : 'This target has no photo yet — use “Add photo…” in the Target card.';
+        ? `The photo this Target Page names (${place.photo.split('/').pop()}) is not in source_artefacts/ — use “Replace…” in the Target Page card.`
+        : 'This Target Page has no photo yet — use “Add photo…” in the Target Page card.';
   }
   canvasSize();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3552,7 +3783,7 @@ document.querySelectorAll('.mode').forEach(b => {
 async function exportOverlay() {
   const place = currentPlace(), t = currentTarget();
   if (!state.dir || !place || !t) {
-    await showMessage('Export overlay', 'Select a target and one of its targets/plates first.');
+    await showMessage('Export overlay', 'Select a Target Page and one of its Targets on Page or Plates first.');
     return;
   }
   if (isSteelPlace(place)) {
@@ -3691,7 +3922,7 @@ async function askTargetLabel(kind, dist, number) {
 
 el('btn-add-place').onclick = async () => {
   if (!state.doc) {
-    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a target.');
+    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a Target Page.');
     return;
   }
   const kind = await askPageKind();
@@ -3716,17 +3947,21 @@ el('btn-add-place').onclick = async () => {
   }
   await save(); renderLists(); renderResults(); draw();
   // paper starts with its photo; steel's visual is optional per plate in the Steel card
-  if (kind === 'paper') await pickPagePhoto(place);
+  if (kind === 'paper') {
+    await pickPagePhoto(place);
+  } else if (hintsEnabled()) {
+    setHint('target created — select the rifle in the right Load card and define its load (or use copy from…)');
+  }
 };
 
 el('btn-add-target').onclick = async () => {
   if (!state.doc) {
-    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a Target Page or Plate.');
+    await showMessage('No entry yet', 'Add an entry first (use the + next to Entry), then add a Target Page.');
     return;
   }
   const place = currentPlace();
   if (!place) {
-    await showMessage('No target yet', 'Add a target first (use the + next to Target), then add a Target Page or Plate.');
+    await showMessage('No target page yet', 'Add a Target Page first (use the + next to Target Page), then add a Target on Page or Plate.');
     return;
   }
   const t = newTarget(place);
@@ -3734,6 +3969,7 @@ el('btn-add-target').onclick = async () => {
   await save();
   if (isSteelPlace(place)) { await loadImage(); fitView(); }
   renderLists(); draw(); renderResults();
+  if (hintsEnabled()) setHint(`${t.label} added — define its load on the right Load card, or use copy from…`);
 };
 
 
@@ -3743,6 +3979,23 @@ el('chrono-file').onchange = async (ev) => {
   ev.target.value = '';
   if (!files.length || !state.dir) return;
   await importChronoBrowserFiles(files);
+};
+
+// the environmental log upload in a browser/devserver: the window uses PickFile('kestrel') instead
+el('kestrel-file').onchange = async (ev) => {
+  const f = ev.target.files?.[0];
+  ev.target.value = '';
+  if (!f || !state.dir) return;
+  const meta = state.weatherPendingMeta || null;
+  state.weatherPendingMeta = null;
+  const device = meta?.device || state.weatherDevice;
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('device', device);
+  try {
+    const res = await api('/api/kestrel/' + encodeURIComponent(state.dir), { method: 'POST', body: fd });
+    await afterWeatherImport(res, meta);
+  } catch (err) { setHint('could not import the environmental log: ' + err.message); }
 };
 
 // The header's photo button is a plain library: the picture is copied into photos/ and nothing else
@@ -4297,16 +4550,38 @@ function renderEntry() {
   mapLink.title = (lat != null && lon != null)
     ? `Open ${lat}, ${lon} in Google Maps`
     : 'Add a latitude and longitude (or a location), then open it in Google Maps';
-  mapLink.onclick = (ev) => {
+  mapLink.onclick = async (ev) => {
     ev.preventDefault();
     const url = mapsURL(e.location);
     if (!url) { setHint('add a latitude and longitude, or a location, first'); return; }
-    window.open(url, '_blank', 'noopener');
-    setHint('opened ' + url);
+    if (await openExternal(url)) setHint('opened ' + url);
   };
   dtl.appendChild(mapLink);
   const ddl = document.createElement('dd');
   ddl.className = 'pair';
+  let altitudeInput = null;
+  // lookupElevation sources the height above sea level from the coordinates through the server's
+  // elevation lookup (Open-Meteo); called by the altitude lookup button and automatically when
+  // both coordinates are entered while altitude is still blank.
+  async function lookupElevation(auto = false) {
+    const alat = e.location?.latitude, alon = e.location?.longitude;
+    if (typeof alat !== 'number' || typeof alon !== 'number' || !Number.isFinite(alat) || !Number.isFinite(alon)) {
+      if (!auto) setHint('enter a latitude and longitude first');
+      return;
+    }
+    try {
+      const res = await api(`/api/elevation?lat=${encodeURIComponent(alat)}&lon=${encodeURIComponent(alon)}`);
+      if (res.elevation_m == null || !Number.isFinite(Number(res.elevation_m))) throw new Error('no elevation returned');
+      e.location = e.location || {};
+      e.location.altitude_m = Number(res.elevation_m);
+      const u = unitOf('altitude');
+      if (altitudeInput) altitudeInput.value = trim(e.location.altitude_m * u.factor + (u.offset || 0), u.decimals);
+      await save(true);
+      setHint(`altitude ${fmt('altitude', e.location.altitude_m)} for ${alat}, ${alon}`);
+    } catch (err) {
+      setHint('could not look up elevation: ' + (err?.message || err));
+    }
+  }
   const coord = (placeholder, value, set) => {
     const inp = document.createElement('input');
     inp.type = 'number'; inp.step = 'any'; inp.placeholder = placeholder; inp.title = placeholder;
@@ -4317,12 +4592,67 @@ function renderEntry() {
       set(Number.isNaN(v) ? undefined : v);
       await save(true);
       mapLink.href = mapsURL(e.location) || '#';
+      mapLink.title = (typeof e.location.latitude === 'number' && typeof e.location.longitude === 'number')
+        ? `Open ${e.location.latitude}, ${e.location.longitude} in Google Maps`
+        : 'Add a latitude and longitude (or a location), then open it in Google Maps';
+      if (e.location.altitude_m == null
+        && typeof e.location.latitude === 'number' && typeof e.location.longitude === 'number') {
+        await lookupElevation(true);
+      }
     };
     return inp;
   };
   ddl.append(coord('latitude', lat, v => { e.location.latitude = v; }),
              coord('longitude', lon, v => { e.location.longitude = v; }));
   dl.append(dtl, ddl);
+
+  // altitude above sea level: stored in metres in location.altitude_m; the unit picker changes
+  // only how this entry shows it. lookup fills it from the coordinates.
+  {
+    const dt = document.createElement('dt'); dt.textContent = 'altitude';
+    const dd = document.createElement('dd'); dd.className = 'pair';
+    const u = unitOf('altitude');
+    const inp = document.createElement('input');
+    inp.type = 'number'; inp.step = 'any'; inp.placeholder = 'altitude';
+    inp.title = 'Height above sea level';
+    const base = e.location?.altitude_m;
+    inp.value = base == null ? '' : trim(base * u.factor + (u.offset || 0), u.decimals);
+    inp.onchange = async () => {
+      const v = parseFloat(inp.value);
+      e.location = e.location || {};
+      if (Number.isNaN(v)) delete e.location.altitude_m;
+      else e.location.altitude_m = (v - (u.offset || 0)) / u.factor;
+      await save(true);
+    };
+    altitudeInput = inp;
+    const sel = document.createElement('select');
+    sel.title = 'Show and enter height above sea level in metres or feet';
+    for (const c of quantityById('altitude').choices) {
+      const o = document.createElement('option');
+      o.value = c.id; o.textContent = c.id;
+      if (c.id === u.id) o.selected = true;
+      sel.appendChild(o);
+    }
+    sel.onchange = async () => {
+      state.doc.units = state.doc.units || {};
+      state.doc.units.altitude = sel.value;
+      const res = await api('/api/entry/' + encodeURIComponent(state.dir), {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state.doc),
+      });
+      state.derived = res.derived || {};
+      state.entryUnits = res.units || {};
+      state.quantities = res.quantities || state.quantities;
+      renderResults(); draw();
+      setHint(`this entry now shows altitude in ${sel.value}`);
+    };
+    const look = document.createElement('button');
+    look.type = 'button'; look.className = 'mini'; look.textContent = 'lookup';
+    look.title = 'Look up height above sea level for the latitude and longitude';
+    look.onclick = () => lookupElevation(false);
+    dd.append(inp, sel, look);
+    dl.append(dt, dd);
+  }
 
   const dt = document.createElement('dt'); dt.textContent = 'note';
   const dd = document.createElement('dd');
@@ -4347,9 +4677,9 @@ function showPhoto(path, title, source) {
 function renderPage() {
   const p = currentPlace();
   const box = el('card-page');
-  if (!p) { box.innerHTML = '<h3>Target</h3><p class="hint">no target selected</p>'; return; }
+  if (!p) { box.innerHTML = '<h3>Target Page</h3><p class="hint">no target page selected</p>'; return; }
   const steel = isSteelPlace(p);
-  box.innerHTML = '<h3>Target · ' + (p.label || '') + '</h3>';
+  box.innerHTML = '<h3>Target Page · ' + (p.label || '') + '</h3>';
   const dl = document.createElement('dl');
 
   // distance, in the chosen distance unit, with the unit beside it
@@ -4399,7 +4729,7 @@ function renderPage() {
     dl.append(dt, dd);
   }
 
-  const dt2 = document.createElement('dt'); dt2.textContent = steel ? 'plates' : 'target pages';
+  const dt2 = document.createElement('dt'); dt2.textContent = steel ? 'plates' : 'targets on page';
   const dd2 = document.createElement('dd');
   dd2.textContent = String(p.targets?.length || 0);
   dl.append(dt2, dd2);
@@ -4719,12 +5049,12 @@ function syncAllPowderFill() {
 }
 
 // fillVolumeChoice is the unit the powder fill's free/over amount is shown in: ml or gr (grains of
-// water), defaulting to the case volume's chosen unit; the dropdown's choice is stored on the
-// target as units.fillVolume.
+// water), defaulting to the Settings ▸ Units choice for powder fill; the dropdown's choice is
+// stored on the target as units.fillVolume.
 function fillVolumeChoice(t) {
-  const choices = quantityById('volume').choices || [];
+  const choices = quantityById('fillVolume').choices || [];
   const own = t?.units?.fillVolume;
-  const base = unitForTarget(t, 'volume')?.id;
+  const base = unitOf('fillVolume')?.id;
   const id = own === 'gr' || own === 'ml' ? own : (base === 'gr' ? 'gr' : 'ml');
   return choices.find(c => c.id === id) || { id: 'ml', factor: 1, decimals: 2 };
 }
@@ -4793,7 +5123,7 @@ function refreshPowderFill(t = currentTarget()) {
 function renderLoad() {
   const t = currentTarget();
   const box = el('card-load');
-  if (!t) { box.innerHTML = '<h3>Load</h3><p class="hint">no target selected</p>'; return; }
+  if (!t) { box.innerHTML = '<h3>Load</h3><p class="hint">no target on page selected</p>'; return; }
   t.load = t.load || { source: 'manual' };
   const L = t.load;
   box.innerHTML = '';
@@ -5480,10 +5810,10 @@ function renderLoad() {
     const unitSel = document.createElement('select');
     unitSel.id = 'load-fill-unit'; unitSel.className = 'fill-unit';
     unitSel.title = 'Show the free/over amount in millilitres (ml) or grains of water (gr)';
-    for (const [id, label] of [['ml', 'ml'], ['gr', 'gr']]) {
+    for (const c of quantityById('fillVolume').choices) {
       const o = document.createElement('option');
-      o.value = id; o.textContent = label;
-      if (id === fillVolumeChoice(t).id) o.selected = true;
+      o.value = c.id; o.textContent = c.id;
+      if (c.id === fillVolumeChoice(t).id) o.selected = true;
       unitSel.appendChild(o);
     }
     unitSel.onchange = async () => {
@@ -5540,7 +5870,7 @@ function renderResults() {
   const g = el('card-group');
   const steel = isSteelPlace(place);
   if (!dv) {
-    g.innerHTML = steel ? '<h3>Steel</h3><p class="hint">no plate selected</p>' : '<h3>Group</h3><p class="hint">no target selected</p>';
+    g.innerHTML = steel ? '<h3>Steel</h3><p class="hint">no plate selected</p>' : '<h3>Group</h3><p class="hint">no target on page selected</p>';
     el('card-chrono').innerHTML = '<h3>Chronograph</h3><p class="hint">—</p>';
   } else if (steel) {
     const counted = (t.impacts || []).filter(im => !im.ignored);
@@ -5899,34 +6229,327 @@ function renderResults() {
   if (t && (overlayShown(t, 'group') || overlayShown(t, 'chrono'))) draw();
 }
 
+// ---------- environmental device logs kept in this entry's <device>/ folder ----------
+
+// weatherDeviceVersionAt returns the model/version from Settings whose change date is the latest
+// on or before date (yyyy-mm-dd); null when none has been recorded yet.
+function weatherDeviceVersionAt(device, date) {
+  const list = state.cfg?.weatherDevices?.[device];
+  if (!Array.isArray(list) || !date) return null;
+  let best = null;
+  for (const v of list) {
+    if (!v || !v.date) continue;
+    if (v.date <= date && (!best || v.date > best.date)) best = v;
+  }
+  return best;
+}
+
+async function loadWeatherFiles() {
+  if (!state.dir) { state.weatherFiles = []; state.weatherName = ''; state.weatherLog = null; return; }
+  const dev = state.weatherDevice;
+  try {
+    const res = await api(`/api/kestrel-files/${encodeURIComponent(state.dir)}?device=${encodeURIComponent(dev)}`);
+    state.weatherFiles = Array.isArray(res.files) ? res.files : [];
+  } catch { state.weatherFiles = []; }
+  const names = state.weatherFiles.map(f => f.name);
+  if (state.weatherName && !names.includes(state.weatherName)) { state.weatherName = ''; state.weatherLog = null; }
+  if (!state.weatherName && names.length) state.weatherName = names[0];
+  if (state.weatherName) await loadWeatherLog(state.weatherName);
+  else state.weatherLog = null;
+}
+
+async function loadWeatherLog(name) {
+  if (!name) { state.weatherName = ''; state.weatherLog = null; return; }
+  const dev = state.weatherDevice;
+  try {
+    const res = await api(`/api/kestrel/${encodeURIComponent(state.dir)}?name=${encodeURIComponent(name)}&device=${encodeURIComponent(dev)}`);
+    state.weatherName = name;
+    state.weatherLog = res.log || null;
+  } catch (err) {
+    state.weatherLog = null;
+    setHint('could not read environmental log: ' + err.message);
+  }
+}
+
+function weatherReadingLabel(r) {
+  const bits = [];
+  const stamp = `${r.date ? r.date + ' ' : ''}${String(r.time || '').slice(0, 5)}`.trim();
+  if (stamp) bits.push(stamp);
+  if (r.temperature_C != null) bits.push(fmt('temperature', r.temperature_C));
+  if (r.humidity_percent != null) bits.push(trim(r.humidity_percent, 1) + ' %');
+  if (r.airPressure_hpa != null) bits.push(fmt('pressure', r.airPressure_hpa));
+  if (r.wind_mps != null) bits.push(fmt('wind', r.wind_mps));
+  return bits.join(' · ') || 'reading';
+}
+
+// The first chronograph shot time recorded in the entry, or '' when there is none.
+function firstChronoShotTime() {
+  for (const ds of state.doc?.entry?.datasets || []) {
+    for (const shot of ds.shots || []) {
+      if (shot.time) return String(shot.time);
+    }
+  }
+  return '';
+}
+
+// nearestWeatherIndex picks the reading closest to the entry date and the first shot time (or
+// 12:00 when there are no chrono shots), so the right timestamp starts selected.
+function nearestWeatherIndex(readings) {
+  const entryDate = state.doc?.entry?.date || '';
+  const time = firstChronoShotTime() || '12:00:00';
+  const target = Date.parse(`${entryDate}T${time}`);
+  let best = 0, bestDiff = Infinity;
+  readings.forEach((r, i) => {
+    const ts = Date.parse(`${r.date || entryDate}T${r.time}`);
+    if (!Number.isFinite(ts)) return;
+    const diff = Number.isFinite(target) ? Math.abs(ts - target) : i;
+    if (diff < bestDiff) { best = i; bestDiff = diff; }
+  });
+  return best;
+}
+
+async function applyWeatherReading(r) {
+  const e = state.doc?.entry;
+  if (!e || !r) return;
+  const device = state.weatherDevice;
+  const when = r.date || e.date || '';
+  const key = `${device}/${state.weatherName}`;
+  const meta = state.weatherMeta?.[key] || null;
+  const v = meta && (meta.model || meta.version) ? meta : weatherDeviceVersionAt(device, when);
+  e.conditions = e.conditions || {};
+  const c = e.conditions;
+  if (r.temperature_C != null) c.temperature_C = r.temperature_C;
+  if (r.airPressure_hpa != null) c.airPressure_hpa = r.airPressure_hpa;
+  if (r.humidity_percent != null) c.humidity_percent = r.humidity_percent;
+  if (r.wind_mps != null) c.wind_mps = r.wind_mps;
+  if (r.wind_direction_deg != null) {
+    c.windDirection_deg = r.wind_direction_deg;
+    c.windReference = 'compass';
+  }
+  if (r.altitude_m != null && e.location && e.location.altitude_m == null) e.location.altitude_m = r.altitude_m;
+  // record which meter and model/version produced this reading in the entry file
+  const ws = {
+    device,
+    file: `${device}/${state.weatherName}`,
+    readingTime: `${r.date || e.date || ''}T${r.time || ''}`,
+  };
+  if (v && v.model) ws.model = v.model;
+  if (v && v.version) ws.version = v.version;
+  if (v && v.date) ws.versionDate = v.date;
+  c.weatherSource = ws;
+  await save(true);
+  renderResults();
+  const ver = [v?.model, v?.version].filter(Boolean).join(' ');
+  setHint(`${weatherDeviceName(device)} reading ${weatherReadingLabel(r)} applied to Conditions${ver ? ' · ' + ver : ''}`);
+}
+
+async function afterWeatherImport(res, meta) {
+  const device = res.device || state.weatherDevice || 'kestrel';
+  state.weatherDevice = device;
+  state.weatherName = res.name || '';
+  state.weatherLog = res.log || null;
+  if (meta && (meta.model || meta.version)) {
+    state.weatherMeta[`${device}/${state.weatherName}`] = {
+      model: meta.model || '',
+      version: meta.version || '',
+      date: meta.date || state.doc?.entry?.date || '',
+    };
+  }
+  try {
+    const list = await api(`/api/kestrel-files/${encodeURIComponent(state.dir)}?device=${encodeURIComponent(device)}`);
+    state.weatherFiles = Array.isArray(list.files) ? list.files : [];
+  } catch { /* keep what we have */ }
+  renderResults();
+  const n = (res.log?.readings || []).length;
+  setHint(`${weatherDeviceName(device)} log ${res.name} imported (${n} reading${n === 1 ? '' : 's'}) into ${device}/`);
+}
+
+// askWeatherUpload asks for the device and, optionally, the make/model/version at upload time;
+// blank fields mean "use the version in effect in Settings for the entry date".
+function askWeatherUpload() {
+  return new Promise((resolve) => {
+    const dialog = el('weather-upload');
+    const devSel = el('weather-upload-device');
+    const modelInput = el('weather-upload-model');
+    const versionInput = el('weather-upload-version');
+    const note = el('weather-upload-default');
+    devSel.innerHTML = '';
+    for (const [id, label] of WEATHER_DEVICES) {
+      const o = document.createElement('option');
+      o.value = id; o.textContent = label;
+      devSel.appendChild(o);
+    }
+    devSel.value = WEATHER_DEVICES.some(([id]) => id === state.weatherDevice) ? state.weatherDevice : 'kestrel';
+    modelInput.value = '';
+    versionInput.value = '';
+    const entryDate = state.doc?.entry?.date || '';
+    const refresh = () => {
+      const dev = devSel.value;
+      const dv = weatherDeviceVersionAt(dev, entryDate);
+      const def = dv ? [dv.model, dv.version].filter(Boolean).join(' ') : '';
+      note.textContent = `Blank make/model or version uses Settings ▸ Behaviour ▸ Weather device versions for ${entryDate ? fmtDate(entryDate) : 'the entry date'}: ${def || 'not recorded yet'}${dv?.date ? ` (from ${fmtDate(dv.date)})` : ''}.`;
+      modelInput.placeholder = dv?.model || 'e.g. Kestrel 5700 Elite, Mini All-in-One, ACE';
+      versionInput.placeholder = dv?.version || 'e.g. firmware / app version';
+    };
+    devSel.onchange = refresh;
+    refresh();
+    const end = () => {
+      dialog.removeEventListener('close', end);
+      if (dialog.returnValue !== 'ok') { resolve(null); return; }
+      resolve({
+        device: devSel.value,
+        model: modelInput.value.trim(),
+        version: versionInput.value.trim(),
+        date: entryDate,
+      });
+    };
+    dialog.returnValue = '';
+    dialog.addEventListener('close', end);
+    dialog.showModal();
+    modelInput.focus();
+  });
+}
+
+async function pickWeatherFile() {
+  if (!state.dir) {
+    await showMessage('No entry yet', 'Add or open an entry first, then import an environmental log.');
+    return;
+  }
+  const meta = await askWeatherUpload();
+  if (!meta) return;
+  const native = napi();
+  if (!native) {
+    state.weatherPendingMeta = meta;
+    el('kestrel-file').click();
+    return;
+  }
+  try {
+    const path = await native.PickFile('kestrel');
+    if (!path) return;
+    const res = await postPath('/api/kestrel-path/' + encodeURIComponent(state.dir), { path, device: meta.device });
+    await afterWeatherImport(res, meta);
+  } catch (err) { setHint('could not import the environmental log: ' + err.message); }
+}
+
+async function deleteWeatherFile(name) {
+  if (!name) return;
+  const device = state.weatherDevice;
+  if (!(await askYes('Remove the environmental log', `${name} leaves ${device}/ in this entry.`, 'Remove'))) return;
+  try {
+    const res = await api(`/api/kestrel-file/${encodeURIComponent(state.dir)}?name=${encodeURIComponent(name)}&device=${encodeURIComponent(device)}`, { method: 'DELETE' });
+    state.weatherFiles = Array.isArray(res.files) ? res.files : [];
+    delete state.weatherMeta[`${device}/${name}`];
+    if (state.weatherName === name) { state.weatherName = ''; state.weatherLog = null; }
+    await loadWeatherFiles();
+    renderResults();
+    setHint('removed environmental log ' + name);
+  } catch (err) { setHint('could not remove the environmental log: ' + err.message); }
+}
+
 function renderConditions() {
   const cond = state.doc?.entry?.conditions || {};
   const rows = [
     ['temperature', 'temperature_C', 'Temperature'],
     ['pressure', 'airPressure_hpa', 'Air pressure'],
+    [null, 'humidity_percent', 'Humidity'],
     ['wind', 'wind_mps', 'Wind speed'],
     ['direction', 'windDirection_deg', 'Wind direction'],
     ['direction', 'shootingDirection_deg', 'Shooting dir'],
     ['direction', 'inclination_deg', 'Inclination ±'],
   ];
+  // the public weather lookup: fills the entry Conditions from Open-Meteo for the entry date and
+  // coordinates, at the hour nearest the first chronograph shot time (or 12:00 when there is none)
+  const weatherLookup = async () => {
+    const e = state.doc?.entry;
+    const lat = e?.location?.latitude, lon = e?.location?.longitude;
+    if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      setHint('enter a latitude and longitude on the Entry card first');
+      return;
+    }
+    if (!e.date) { setHint('the entry has no date'); return; }
+    let at = '';
+    for (const ds of e.datasets || []) {
+      for (const shot of ds.shots || []) {
+        if (shot.time) { at = String(shot.time).slice(0, 5); break; }
+      }
+      if (at) break;
+    }
+    try {
+      const res = await api(`/api/weather?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&date=${encodeURIComponent(e.date)}${at ? `&time=${encodeURIComponent(at)}` : ''}`);
+      e.conditions = e.conditions || {};
+      const c = e.conditions;
+      if (res.temperature_C != null) c.temperature_C = res.temperature_C;
+      if (res.airPressure_hpa != null) c.airPressure_hpa = res.airPressure_hpa;
+      if (res.humidity_percent != null) c.humidity_percent = res.humidity_percent;
+      if (res.wind_mps != null) c.wind_mps = res.wind_mps;
+      if (res.wind_direction_deg != null) {
+        c.windDirection_deg = res.wind_direction_deg;
+        c.windReference = 'compass';
+      }
+      if (res.elevation_m != null && e.location && e.location.altitude_m == null) {
+        e.location.altitude_m = res.elevation_m;
+      }
+      await save(true);
+      renderResults();
+      const when = res.time ? ` at ${String(res.time).slice(11, 16)}` : '';
+      setHint(`weather${when} for ${e.date} from ${res.source || 'Open-Meteo'} filled into Conditions`);
+    } catch (err) {
+      setHint('could not look up weather: ' + (err?.message || err));
+    }
+  };
   const box = el('card-conditions');
-  box.innerHTML = '<h3>Conditions</h3>';
+  box.innerHTML = '';
+  const head = document.createElement('h3');
+  head.textContent = 'Conditions';
+  const weatherBtn = document.createElement('button');
+  weatherBtn.type = 'button'; weatherBtn.className = 'mini';
+  weatherBtn.id = 'btn-conditions-weather';
+  weatherBtn.textContent = 'weather';
+  weatherBtn.style.marginLeft = 'auto';
+  weatherBtn.title = 'Look up temperature, humidity, pressure and wind for the entry\'s date and latitude/longitude (Open-Meteo historical weather)';
+  weatherBtn.onclick = () => weatherLookup();
+  head.appendChild(weatherBtn);
+  box.appendChild(head);
   const dl = document.createElement('dl');
   for (const [qid, key, label] of rows) {
-    const u = unitOf(qid);
+    const u = qid ? unitOf(qid) : { id: '%', factor: 1, offset: 0, decimals: 2 };
     const dt = document.createElement('dt'); dt.textContent = label;
     const dd = document.createElement('dd');
     const inp = document.createElement('input');
     inp.type = 'number'; inp.step = 'any';
     const base = cond[key];
-    inp.value = base == null ? '' : trim(base * u.factor + (u.offset || 0), u.decimals);
+    if (qid) {
+      inp.value = base == null ? '' : trim(base * u.factor + (u.offset || 0), u.decimals);
+    } else {
+      inp.min = '0'; inp.max = '100'; inp.placeholder = '0–100'; inp.title = 'Relative humidity %';
+      inp.value = base == null ? '' : trim(base, 2);
+    }
     inp.onchange = async () => {
       const val = parseFloat(inp.value);
+      if (!qid) {
+        if (Number.isNaN(val)) delete cond[key];
+        else if (val < 0 || val > 100) {
+          setHint('humidity should be between 0 and 100 %');
+          inp.value = base == null ? '' : trim(base, 2);
+          return;
+        } else cond[key] = val;
+        state.doc.entry.conditions = cond;
+        await save(true);
+        return;
+      }
       if (Number.isNaN(val)) delete cond[key];
       else cond[key] = (val - (u.offset || 0)) / u.factor;
       state.doc.entry.conditions = cond;
       await save(true);
     };
+    if (!qid) {
+      const pct = document.createElement('span');
+      pct.textContent = '%';
+      pct.className = 'hint';
+      dd.append(inp, pct);
+      dl.append(dt, dd);
+      continue;
+    }
     // the unit picker here is the entry's own: changing it writes the choice into this entry's
     // document, not into config.json, so the record keeps the units it was measured in
     const sel = document.createElement('select');
@@ -5966,6 +6589,89 @@ function renderConditions() {
   sel.onchange = async () => { cond.windReference = sel.value; state.doc.entry.conditions = cond; await save(true); };
   dd.appendChild(sel);
   dl.append(dt, dd);
+
+  // Environmental device logs stored with the entry (<device>/<file>): choose the device and
+  // file, upload/remove it, and apply one of its timestamped readings to this entry's Conditions.
+  {
+    const dtDev = document.createElement('dt'); dtDev.textContent = 'device';
+    const ddDev = document.createElement('dd');
+    const devSel = document.createElement('select');
+    devSel.id = 'weather-device';
+    devSel.title = 'Environmental meter source';
+    devSel.style.flex = '1';
+    for (const [id, label] of WEATHER_DEVICES) {
+      const o = document.createElement('option');
+      o.value = id; o.textContent = label;
+      if (id === state.weatherDevice) o.selected = true;
+      devSel.appendChild(o);
+    }
+    devSel.onchange = async () => {
+      state.weatherDevice = devSel.value;
+      state.weatherName = ''; state.weatherLog = null;
+      await loadWeatherFiles();
+      renderConditions();
+    };
+    ddDev.append(devSel);
+    dl.append(dtDev, ddDev);
+
+    const dt = document.createElement('dt'); dt.textContent = 'Environmental';
+    const dd = document.createElement('dd');
+    const fileSel = document.createElement('select');
+    fileSel.title = `Environmental logs in this entry's ${state.weatherDevice}/ folder`;
+    fileSel.style.flex = '1';
+    const none = document.createElement('option');
+    none.value = ''; none.textContent = '— no file —';
+    fileSel.appendChild(none);
+    for (const f of state.weatherFiles || []) {
+      const o = document.createElement('option');
+      o.value = f.name; o.textContent = f.name;
+      if (f.name === state.weatherName) o.selected = true;
+      fileSel.appendChild(o);
+    }
+    fileSel.onchange = async () => {
+      state.weatherName = fileSel.value;
+      state.weatherLog = null;
+      if (state.weatherName) await loadWeatherLog(state.weatherName);
+      renderConditions();
+    };
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button'; addBtn.className = 'mini'; addBtn.textContent = '+';
+    addBtn.id = 'btn-add-kestrel';
+    addBtn.title = "Import an environmental log (Kestrel LiNK, Calypso Anemotracker or VORTEX/GeoBallistics CSV) into this entry";
+    addBtn.onclick = () => pickWeatherFile();
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button'; delBtn.className = 'mini'; delBtn.textContent = '−';
+    delBtn.id = 'btn-del-kestrel';
+    delBtn.title = `Remove the selected log from ${state.weatherDevice}/`;
+    delBtn.disabled = !state.weatherName;
+    delBtn.onclick = () => { if (state.weatherName) deleteWeatherFile(state.weatherName); };
+    dd.append(fileSel, addBtn, delBtn);
+    dl.append(dt, dd);
+
+    const log = state.weatherLog;
+    if (log && Array.isArray(log.readings) && log.readings.length) {
+      const dt2 = document.createElement('dt'); dt2.textContent = 'reading';
+      const dd2 = document.createElement('dd');
+      const rsel = document.createElement('select');
+      rsel.id = 'kestrel-reading';
+      rsel.title = 'Choose the log reading to apply to Conditions (the one nearest the first shot time is preselected)';
+      rsel.style.flex = '1';
+      log.readings.forEach((r, i) => {
+        const o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = weatherReadingLabel(r);
+        rsel.appendChild(o);
+      });
+      rsel.value = String(nearestWeatherIndex(log.readings));
+      const apply = document.createElement('button');
+      apply.type = 'button'; apply.className = 'mini'; apply.textContent = 'apply';
+      apply.id = 'btn-apply-kestrel';
+      apply.title = "Apply the selected reading to this entry's Conditions";
+      apply.onclick = () => applyWeatherReading(log.readings[Number(rsel.value)]);
+      dd2.append(rsel, apply);
+      dl.append(dt2, dd2);
+    }
+  }
 
   box.appendChild(dl);
 }

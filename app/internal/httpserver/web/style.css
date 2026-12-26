@@ -595,6 +595,8 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
   font-size: 12px; color: var(--placeholder); text-transform: uppercase; letter-spacing: .06em;
   border-bottom: 1px solid var(--mid);
 }
+.prefs-wd-list { display: grid; gap: 4px; }
+.prefs-wd-list .unit-row { grid-template-columns: minmax(0, 1fr) auto; }
 .prefs-pane .prefs-check { grid-template-columns: minmax(160px, 1fr) auto; }
 .prefs-pane .prefs-check input[type="checkbox"] { width: 17px; height: 17px; min-height: 0; justify-self: end; cursor: pointer; }
 /* Programs subtabs: ChamberSim / GRT / GMP / QuickLoad / User Config */
@@ -697,3 +699,13 @@ body.list-reordering, body.list-reordering * { cursor: grabbing !important; user
 /* steel shot table: a second + adds a row without a chronograph record */
 .impacts-tools { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; flex-wrap: wrap; }
 .impacts-tools[hidden] { display: none; }
+
+/* guided hints in the New Entry dialog (Settings ▸ Behaviour ▸ Show hints) */
+.field-hint { margin: -3px 0 2px 120px; color: var(--placeholder); font-size: 11.5px; line-height: 1.35; }
+.field-hint[hidden], .guided-hint[hidden] { display: none; }
+.guided-hint {
+  margin-top: 10px; padding: 8px 10px; border: 1px solid var(--mid); border-radius: var(--radius);
+  background: var(--alt); font-size: 12px; line-height: 1.45;
+}
+.guided-hint ol { margin: 5px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.guided-hint strong { font-size: 12px; }

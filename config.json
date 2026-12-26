@@ -12,14 +12,15 @@
     "direction": "deg",
     "distance": "m",
     "energy": "J",
+    "fillVolume": "gr",
     "headspace": "in",
-    "length": "mm",
+    "length": "in",
     "mass": "gr",
     "pressure": "psi",
-    "temperature": "F",
+    "temperature": "C",
     "velocity": "fps",
-    "volume": "ml",
-    "wind": "fps"
+    "volume": "gr",
+    "wind": "km/h"
   },
   "loads": {
     "roots": [
@@ -88,6 +89,9 @@
   "groupBasis": "centre",
   "dateFormat": "dd/mm/yyyy",
   "timeFormat": "24h",
+  "entrySort": "location_asc_date_desc",
+  "hints": true,
+  "browser": "safari.app",
   "logLevel": "info",
   "listen": "127.0.0.1:0"
 }

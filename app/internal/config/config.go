@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   config
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   config.go
 //   Created               :   14 Dec 2026
-//   Revised               :   24 Dec 2026 @ 10:45
+//   Revised               :   25 Dec 2026 @ 16:30
 //
 //   config.json: the logbook root, the chosen units, the load folders and the programs to launch.
 //
@@ -43,13 +43,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.2"
+	Version   = "0.22.7"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -104,6 +105,14 @@ func (p *Program) UnmarshalJSON(b []byte) error {
 	}
 	*p = Program{Home: obj.Home, Binary: obj.Binary}
 	return nil
+}
+
+// DeviceVersion is one model/version of an environmental meter and the date it took effect
+// (yyyy-mm-dd). Settings keeps a history so an entry can record the version in effect on its date.
+type DeviceVersion struct {
+	Date    string `json:"date"`
+	Model   string `json:"model"`
+	Version string `json:"version"`
 }
 
 // Config is config.json.
@@ -176,42 +185,31 @@ type Config struct {
 	// EntrySort is the order of the Entry list: "date_desc" (newest first, the default),
 	// "date_asc", or location_asc/location_desc followed by _date_desc/_date_asc.
 	EntrySort string `json:"entrySort"`
+	// Hints enables the guided hints in the New Entry dialog and after key steps (default true).
+	Hints bool `json:"hints"`
+	// Browser is the browser application used to open web links (the Entry map link, About
+	// links): an application name or path such as "Safari", "Google Chrome",
+	// "/Applications/Google Chrome.app", "chrome" or "firefox". Blank uses the platform default.
+	Browser string `json:"browser"`
+	// WeatherDevices records the model/version history of the environmental meters (Kestrel,
+	// Calypso Mini All-in-One, VORTEX ACE), each change dated yyyy-mm-dd, so an applied weather
+	// reading can store the version in effect on the entry date in logbook.json.
+	WeatherDevices struct {
+		Kestrel []DeviceVersion `json:"kestrel"`
+		Calypso []DeviceVersion `json:"calypso"`
+		Vortex  []DeviceVersion `json:"vortex"`
+	} `json:"weatherDevices"`
 	// LogLevel is the minimum level written to logs/logbook_<datetime>.log: "error", "info",
 	// "debug" or "trace". Changing it in Settings applies immediately.
 	LogLevel string `json:"logLevel"`
 	Listen   string `json:"listen"`
 }
 
-// catalytic: the unit tables, in the order the UI shows them.
+// catalytic: the unit tables, in the order the right-hand cards show their unit pickers
+// (Conditions -> Target Page -> Load -> Group/Chronograph), so Settings ▸ Units follows the nav bar.
 var quantities = []Quantity{
-	{ID: "length", Label: "Length", Chosen: "mm", Choices: []Unit{
-		{"mm", "millimetres", 1, 0, 2}, {"cm", "centimetres", 0.1, 0, 3},
-		{"in", "inches", 1.0 / 25.4, 0, 3}, {"m", "metres", 0.001, 0, 4}}},
-	{ID: "distance", Label: "Distance", Chosen: "m", Choices: []Unit{
-		{"m", "metres", 1, 0, 1}, {"yd", "yards", 1.0936133, 0, 0}, {"ft", "feet", 3.2808399, 0, 0}}},
-	{ID: "velocity", Label: "Velocity", Chosen: "m/s", Choices: []Unit{
-		{"m/s", "metres per second", 1, 0, 1}, {"fps", "feet per second", 1 / 0.3048, 0, 1},
-		{"km/h", "kilometres per hour", 3.6, 0, 1}, {"mph", "miles per hour", 2.236936, 0, 1}}},
-	{ID: "energy", Label: "Energy", Chosen: "J", Choices: []Unit{
-		{"J", "joules", 1, 0, 0}, {"ft·lb", "foot-pounds", 0.737562149, 0, 0}}},
-	{ID: "angular", Label: "Group and offsets in", Chosen: "moa", Choices: []Unit{
-		{"moa", "minutes of angle", 1, 0, 3}, {"mil", "milliradians", 1, 0, 3}}},
-	{ID: "atz", Label: "Adjustment to zero in", Chosen: "moa", Choices: []Unit{
-		{"moa", "minutes of angle", 1, 0, 2}, {"mil", "milliradians", 1, 0, 2},
-		{"in", "inches", 1, 0, 2}, {"cm", "centimetres", 1, 0, 2}}},
-	{ID: "diameter", Label: "Bullet diameter", Chosen: "mm", Choices: []Unit{
-		{"mm", "millimetres", 1, 0, 2}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
-	{ID: "mass", Label: "Bullet mass", Chosen: "gr", Choices: []Unit{
-		{"gr", "grains", 1, 0, 1}, {"g", "grams", 1.0 / 15.4323584, 0, 3}}},
-	{ID: "charge", Label: "Charge", Chosen: "gr", Choices: []Unit{
-		{"gr", "grains", 1, 0, 2}, {"g", "grams", 1.0 / 15.4323584, 0, 4}}},
-	{ID: "coal", Label: "Cartridge length (COAL)", Chosen: "mm", Choices: []Unit{
-		{"mm", "millimetres", 1, 0, 2}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
-	{ID: "headspace", Label: "Headspace", Chosen: "mm", Choices: []Unit{
-		{"mm", "millimetres", 1, 0, 3}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
-	{ID: "volume", Label: "Case volume", Chosen: "ml", Choices: []Unit{
-		{"ml", "millilitres", 1, 0, 2}, {"cm³", "cubic centimetres", 1, 0, 2},
-		{"gr", "grains of water", 15.4323584, 0, 1}}},
+	{ID: "altitude", Label: "Altitude — above sea level", Chosen: "m", Choices: []Unit{
+		{"m", "metres", 1, 0, 2}, {"ft", "feet", 3.2808399, 0, 2}}},
 	{ID: "temperature", Label: "Temperature", Chosen: "C", Choices: []Unit{
 		{"C", "degrees Celsius", 1, 0, 1}, {"F", "degrees Fahrenheit", 1.8, 32, 1}}},
 	{ID: "pressure", Label: "Air pressure", Chosen: "hPa", Choices: []Unit{
@@ -221,9 +219,39 @@ var quantities = []Quantity{
 		{"m/s", "metres per second", 1, 0, 1}, {"fps", "feet per second", 1 / 0.3048, 0, 1},
 		{"km/h", "kilometres per hour", 3.6, 0, 1}, {"mph", "miles per hour", 2.236936, 0, 1},
 		{"kn", "knots", 1.943844, 0, 1}}},
-	{ID: "direction", Label: "Wind direction", Chosen: "deg", Choices: []Unit{
+	{ID: "direction", Label: "Wind / shooting direction / inclination", Chosen: "deg", Choices: []Unit{
 		{"deg", "degrees from the firing point", 1, 0, 0},
 		{"compass", "compass point", 1, 0, 0}}},
+	{ID: "distance", Label: "Distance", Chosen: "m", Choices: []Unit{
+		{"m", "metres", 1, 0, 1}, {"yd", "yards", 1.0936133, 0, 0}, {"ft", "feet", 3.2808399, 0, 0}}},
+	{ID: "length", Label: "Length — reference, bullet length, case headspace, neck tension, brass case length", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 2}, {"cm", "centimetres", 0.1, 0, 3},
+		{"in", "inches", 1.0 / 25.4, 0, 3}, {"m", "metres", 0.001, 0, 4}}},
+	{ID: "diameter", Label: "Bullet diameter", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 2}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
+	{ID: "mass", Label: "Bullet mass", Chosen: "gr", Choices: []Unit{
+		{"gr", "grains", 1, 0, 1}, {"g", "grams", 1.0 / 15.4323584, 0, 3}}},
+	{ID: "charge", Label: "Powder charge", Chosen: "gr", Choices: []Unit{
+		{"gr", "grains", 1, 0, 2}, {"g", "grams", 1.0 / 15.4323584, 0, 4}}},
+	{ID: "coal", Label: "Cartridge length (COAL)", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 2}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
+	{ID: "headspace", Label: "Headspace — ogive, neck wall thickness", Chosen: "mm", Choices: []Unit{
+		{"mm", "millimetres", 1, 0, 3}, {"in", "inches", 1.0 / 25.4, 0, 4}}},
+	{ID: "volume", Label: "Brass case volume", Chosen: "ml", Choices: []Unit{
+		{"ml", "millilitres", 1, 0, 6}, {"cm³", "cubic centimetres", 1, 0, 6},
+		{"gr", "grains of water", 15.4323584, 0, 6}}},
+	{ID: "fillVolume", Label: "Powder fill", Chosen: "ml", Choices: []Unit{
+		{"ml", "millilitres", 1, 0, 2}, {"gr", "grains of water", 15.4323584, 0, 4}}},
+	{ID: "angular", Label: "Group and offsets in", Chosen: "moa", Choices: []Unit{
+		{"moa", "minutes of angle", 1, 0, 3}, {"mil", "milliradians", 1, 0, 3}}},
+	{ID: "atz", Label: "Adjustment to zero in", Chosen: "moa", Choices: []Unit{
+		{"moa", "minutes of angle", 1, 0, 2}, {"mil", "milliradians", 1, 0, 2},
+		{"in", "inches", 1, 0, 2}, {"cm", "centimetres", 1, 0, 2}}},
+	{ID: "velocity", Label: "Velocity", Chosen: "m/s", Choices: []Unit{
+		{"m/s", "metres per second", 1, 0, 1}, {"fps", "feet per second", 1 / 0.3048, 0, 1},
+		{"km/h", "kilometres per hour", 3.6, 0, 1}, {"mph", "miles per hour", 2.236936, 0, 1}}},
+	{ID: "energy", Label: "Energy", Chosen: "J", Choices: []Unit{
+		{"J", "joules", 1, 0, 0}, {"ft·lb", "foot-pounds", 0.737562149, 0, 0}}},
 }
 
 // Quantities returns the tables with the configured choice applied.
@@ -279,6 +307,7 @@ func Default() *Config {
 		DateFormat:           "dd/mm/yyyy",
 		TimeFormat:           "24h",
 		EntrySort:            "date_desc",
+		Hints:                true,
 		LogLevel:             "info",
 		Listen:               "127.0.0.1:0",
 	}
@@ -294,6 +323,7 @@ func Default() *Config {
 	c.DataSources.Projectiles = "auto"
 	c.DataSources.Calibers = "auto"
 	c.DataSources.Propellants = "auto"
+	c.normalizeWeatherDevices()
 	return c
 }
 
@@ -354,7 +384,10 @@ func Load(root string) (*Config, error) {
 	if c.TimeFormat != "12h" {
 		c.TimeFormat = "24h"
 	}
+	c.Browser = strings.TrimSpace(c.Browser)
+	c.normalizeWeatherDevices()
 	c.normalizeEntrySort()
+	c.normalizeWeatherDevices()
 	c.normalizeEntrySort()
 	c.normalizeLogLevel()
 	c.ensureLoadExtensions()
@@ -381,6 +414,36 @@ func (c *Config) ensureLoadExtensions() {
 			c.Loads.Extensions = append(c.Loads.Extensions, want)
 		}
 	}
+}
+
+// normalizeWeatherDevices trims the device model/version history and sorts each list by its
+// change date (oldest first), dropping empty rows.
+func (c *Config) normalizeWeatherDevices() {
+	norm := func(in []DeviceVersion) []DeviceVersion {
+		out := make([]DeviceVersion, 0, len(in))
+		for _, v := range in {
+			v.Date = strings.TrimSpace(v.Date)
+			v.Model = strings.TrimSpace(v.Model)
+			v.Version = strings.TrimSpace(v.Version)
+			if v.Date == "" && v.Model == "" && v.Version == "" {
+				continue
+			}
+			out = append(out, v)
+		}
+		sort.SliceStable(out, func(i, j int) bool {
+			if out[i].Date != out[j].Date {
+				return out[i].Date < out[j].Date
+			}
+			if out[i].Model != out[j].Model {
+				return out[i].Model < out[j].Model
+			}
+			return out[i].Version < out[j].Version
+		})
+		return out
+	}
+	c.WeatherDevices.Kestrel = norm(c.WeatherDevices.Kestrel)
+	c.WeatherDevices.Calypso = norm(c.WeatherDevices.Calypso)
+	c.WeatherDevices.Vortex = norm(c.WeatherDevices.Vortex)
 }
 
 // normalizeEntrySort keeps the Entry-list ordering to one of the supported choices.

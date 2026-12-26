@@ -5,10 +5,10 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   config
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   config_test.go
 //   Created               :   14 Dec 2026
-//   Revised               :   22 Dec 2026 @ 16:40
+//   Revised               :   25 Dec 2026 @ 16:30
 //
 //   Writing config.json from the preferences screen: a bad save leaves the good file alone.
 //
@@ -24,6 +24,7 @@
 package config
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -188,6 +189,138 @@ func TestWelcomeSeenDefaultsFalseAndPersists(t *testing.T) {
 	}
 	if !cfg.WelcomeSeen {
 		t.Error("welcomeSeen true should persist")
+	}
+}
+
+// Settings ▸ Units follows the right-hand card unit pickers top-to-bottom, and the volume
+// choices keep enough decimals that an entered value such as 50.74 gr is not truncated.
+func TestQuantitiesOrderAndVolumePrecision(t *testing.T) {
+	want := []string{"altitude", "temperature", "pressure", "wind", "direction", "distance", "length",
+		"diameter", "mass", "charge", "coal", "headspace", "volume", "fillVolume",
+		"angular", "atz", "velocity", "energy"}
+	got := Default().Quantities()
+	if len(got) != len(want) {
+		t.Fatalf("quantities = %d, want %d", len(got), len(want))
+	}
+	for i, id := range want {
+		if got[i].ID != id {
+			t.Errorf("quantity[%d] = %q, want %q (order follows the right-hand cards)", i, got[i].ID, id)
+		}
+	}
+	var vol, fill *Quantity
+	for i := range got {
+		switch got[i].ID {
+		case "volume":
+			vol = &got[i]
+		case "fillVolume":
+			fill = &got[i]
+		}
+	}
+	if vol == nil || fill == nil {
+		t.Fatalf("volume/fillVolume missing: %+v", got)
+	}
+	grDecimals := -1
+	for _, c := range vol.Choices {
+		if c.ID == "gr" {
+			grDecimals = c.Decimals
+		}
+	}
+	if grDecimals < 2 {
+		t.Errorf("volume gr decimals = %d, want at least 2 so 50.74 is shown as entered", grDecimals)
+	}
+	if len(fill.Choices) != 2 || fill.Choices[0].ID != "ml" || fill.Choices[1].ID != "gr" {
+		t.Errorf("fillVolume choices = %+v, want ml and gr", fill.Choices)
+	}
+	var alt *Quantity
+	for i := range got {
+		if got[i].ID == "altitude" {
+			alt = &got[i]
+		}
+	}
+	if alt == nil || len(alt.Choices) != 2 || alt.Choices[0].ID != "m" || alt.Choices[1].ID != "ft" {
+		t.Errorf("altitude choices = %+v, want m and ft", alt)
+	}
+	// an entered brass case volume survives the SI round-trip: 50.74 gr of water comes back 50.74
+	var gr Unit
+	for _, c := range vol.Choices {
+		if c.ID == "gr" {
+			gr = c
+		}
+	}
+	for _, want := range []float64{50.74, 50.7, 3.2879} {
+		if got := Convert(ToBase(want, gr), gr); math.Abs(got-want) > 1e-6 {
+			t.Errorf("volume %v gr round-trip = %v, want %v", want, got, want)
+		}
+	}
+}
+
+// The browser app setting is blank by default (system default browser) and is trimmed on load.
+func TestBrowserAppSetting(t *testing.T) {
+	if Default().Browser != "" {
+		t.Errorf("default browser = %q, want blank", Default().Browser)
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"browser":"  Google Chrome  "}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil || cfg.Browser != "Google Chrome" {
+		t.Errorf("saved browser = %q, err %v, want Google Chrome", cfg.Browser, err)
+	}
+	cfg.Browser = "  Safari  "
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Load(root)
+	if err != nil || back.Browser != "Safari" {
+		t.Errorf("reloaded browser = %q, err %v, want Safari", back.Browser, err)
+	}
+}
+
+// Weather device model/version history persists, is trimmed and sorted by change date.
+func TestWeatherDeviceVersions(t *testing.T) {
+	root := t.TempDir()
+	raw := `{"weatherDevices":{"kestrel":[{"date":"2026-12-01","model":" 5700 Elite ","version":" 1.20 "},{"date":"2026-01-15","model":"Kestrel 5700","version":"1.10"}],"calypso":[{"date":"2026-06-01","model":"Mini All-in-One","version":"2.1"}],"vortex":[]}}`
+	if err := SaveText(root, []byte(raw)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := cfg.WeatherDevices.Kestrel
+	if len(k) != 2 || k[0].Date != "2026-01-15" || k[1].Date != "2026-12-01" {
+		t.Fatalf("kestrel history = %+v", k)
+	}
+	if k[0].Model != "Kestrel 5700" || k[1].Version != "1.20" {
+		t.Errorf("kestrel values not trimmed: %+v", k)
+	}
+	if len(cfg.WeatherDevices.Calypso) != 1 || cfg.WeatherDevices.Calypso[0].Model != "Mini All-in-One" {
+		t.Errorf("calypso history = %+v", cfg.WeatherDevices.Calypso)
+	}
+	// updating through Save normalises and persists
+	cfg.WeatherDevices.Vortex = []DeviceVersion{{Date: "2026-12-25", Model: " ACE ", Version: " 3.0 "}}
+	if err := cfg.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Load(root)
+	if err != nil || len(back.WeatherDevices.Vortex) != 1 || back.WeatherDevices.Vortex[0].Model != "ACE" {
+		t.Errorf("vortex reload = %+v err=%v", back.WeatherDevices.Vortex, err)
+	}
+}
+
+// Show-hints defaults true and persists when switched off.
+func TestHintsDefaultAndPersistence(t *testing.T) {
+	if !Default().Hints {
+		t.Error("hints should default true")
+	}
+	root := t.TempDir()
+	if err := SaveText(root, []byte(`{"hints":false}`)); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(root)
+	if err != nil || cfg.Hints {
+		t.Errorf("saved hints = %v, err %v, want false", cfg.Hints, err)
 	}
 }
 

@@ -9,7 +9,19 @@ OUT="$HERE/deploy"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/shooterslog-deploy.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
+# The package names carry the version: shooterslog-<platform>-<arch>-<version>.zip. `make deploy`
+# passes VERSION through; running package.sh directly reads the default from the Makefile.
+VERSION="${VERSION:-$(sed -n 's/^VERSION[[:space:]]*?=[[:space:]]*//p' "$HERE/Makefile" | head -n 1 | tr -d '[:space:]')}"
+if [ -z "$VERSION" ]; then
+	echo "package.sh: VERSION is not set and could not be read from Makefile" >&2
+	exit 1
+fi
+
 mkdir -p "$OUT"
+# deploy/ is generated: drop the previous platform packages so old version names do not pile up.
+for plat in macos-arm64 windows-amd64 linux-amd64; do
+	rm -rf "$OUT/shooterslog-$plat" "$OUT/shooterslog-$plat.zip" "$OUT/shooterslog-$plat"-*
+done
 DEFAULT_CFG="$TMP/config.json"
 (cd "$APP" && go run ./cmd/shooterslog defaults) > "$DEFAULT_CFG"
 
@@ -51,11 +63,11 @@ if [ -n "$missing" ]; then
 	exit 1
 fi
 
-stage shooterslog-macos-arm64 macos
-stage shooterslog-windows-amd64 windows
-stage shooterslog-linux-amd64 linux
+stage "shooterslog-macos-arm64-$VERSION" macos
+stage "shooterslog-windows-amd64-$VERSION" windows
+stage "shooterslog-linux-amd64-$VERSION" linux
 
-cp "$HERE/packaging/DEPLOY.md" "$OUT/README.md"
+sed "s/@VERSION@/$VERSION/g" "$HERE/packaging/DEPLOY.md" > "$OUT/README.md"
 (cd "$OUT" && shasum -a 256 shooterslog-*.zip > SHA256SUMS 2>/dev/null || sha256sum shooterslog-*.zip > SHA256SUMS)
 echo "deployment packages in $OUT:"
 ls -1 "$OUT" | sed 's/^/  /'

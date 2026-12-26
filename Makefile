@@ -6,7 +6,7 @@
 #   make linux   Linux amd64 (native on Linux; in Docker on macOS/Windows)
 #   make win     Windows amd64
 #   make deploy  build all three and write the deployment packages to deploy/
-VERSION ?= 0.22.2
+VERSION ?= 0.22.7
 LDFLAGS := -s -w -X main.version=$(VERSION)
 LINUX_IMAGE ?= shooterslog-linux-builder
 WAILS_VERSION ?= v2.17.2
@@ -38,4 +38,4 @@ win:
 	cd app && wails build -s -platform windows/amd64 -ldflags "$(LDFLAGS)"
 
 deploy: arm64 linux win
-	./packaging/package.sh
+	VERSION="$(VERSION)" ./packaging/package.sh

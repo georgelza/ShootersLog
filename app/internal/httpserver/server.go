@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
 //   Revised               :   24 Dec 2026 @ 10:45
@@ -68,7 +68,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.2"
+	Version   = "0.22.7"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -168,6 +168,12 @@ type Server struct {
 	// OnConfigChange is called after /api/config has saved new settings (the window uses it to
 	// refresh menu items such as Tools ▸ Open).
 	OnConfigChange func(*config.Config)
+	// elevationURL is a test hook for the elevation lookup endpoint; "" uses Open-Meteo.
+	elevationURL string
+	// weatherArchiveURL and weatherForecastURL are test hooks for the public weather lookup;
+	// "" uses Open-Meteo's archive (historical) and forecast endpoints.
+	weatherArchiveURL  string
+	weatherForecastURL string
 }
 
 // Handler returns the mux.
@@ -211,6 +217,16 @@ func (s *Server) Handler() http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
+
+	// elevation above sea level and public weather for a latitude/longitude + date
+	mux.HandleFunc("/api/elevation", s.handleElevation)
+	mux.HandleFunc("/api/weather", s.handleWeather)
+
+	// Kestrel CSV logs kept in the entry's kestrel/ folder
+	mux.HandleFunc("/api/kestrel-files/", s.handleKestrelFiles)
+	mux.HandleFunc("/api/kestrel-file/", s.handleKestrelFile)
+	mux.HandleFunc("/api/kestrel-path/", s.handleKestrelPath)
+	mux.HandleFunc("/api/kestrel/", s.handleKestrel)
 
 	// interaction events from the page: user actions/clicks and client-side status messages
 	mux.HandleFunc("/api/getting-started", s.handleGettingStarted)

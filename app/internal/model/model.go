@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   model
-//   Version               :   0.22.2
+//   Version               :   0.22.7
 //   File                  :   model.go
 //   Created               :   14 Dec 2026
 //   Revised               :   16 Dec 2026 @ 14:20
@@ -56,7 +56,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.2"
+	Version   = "0.22.7"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 
@@ -477,6 +477,18 @@ type Location struct {
 	AltitudeM *float64 `json:"altitude_m,omitempty"`
 }
 
+// WeatherSource records the environmental meter and model/version used to fill Conditions, and
+// the reading/file it came from. It is written to logbook.json when a Kestrel/Calypso/VORTEX
+// reading is applied; the version is the one in effect on the entry/reading date.
+type WeatherSource struct {
+	Device      string `json:"device,omitempty"`      // kestrel | calypso | vortex
+	Model       string `json:"model,omitempty"`       // meter model from Settings history
+	Version     string `json:"version,omitempty"`     // firmware/app version from Settings history
+	VersionDate string `json:"versionDate,omitempty"` // yyyy-mm-dd change date of that version
+	File        string `json:"file,omitempty"`        // kestrel/<file>, calypso/<file> or vortex/<file>
+	ReadingTime string `json:"readingTime,omitempty"` // yyyy-mm-ddTHH:MM:SS of the applied reading
+}
+
 // Conditions are the day's weather and target geometry, all optional.
 type Conditions struct {
 	TemperatureC *float64 `json:"temperature_C,omitempty"`
@@ -486,10 +498,11 @@ type Conditions struct {
 	WindDirDeg   *float64 `json:"windDirection_deg,omitempty"`
 	// WindReference says what WindDirDeg is measured against: "compass" (from north) or
 	// "shooting" (relative to the firing direction, 0 = from straight ahead).
-	WindReference  string   `json:"windReference,omitempty"`
-	ShootingDirDeg *float64 `json:"shootingDirection_deg,omitempty"`
-	InclinationDeg *float64 `json:"inclination_deg,omitempty"` // positive up, negative down
-	ElevationDeg   *float64 `json:"elevation_deg,omitempty"`
+	WindReference  string         `json:"windReference,omitempty"`
+	ShootingDirDeg *float64       `json:"shootingDirection_deg,omitempty"`
+	InclinationDeg *float64       `json:"inclination_deg,omitempty"` // positive up, negative down
+	ElevationDeg   *float64       `json:"elevation_deg,omitempty"`
+	WeatherSource  *WeatherSource `json:"weatherSource,omitempty"`
 }
 
 // Entry is one shooter's session: one date, one location, one set of conditions.

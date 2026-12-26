@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   kestrel
-//   Version               :   0.22.7
+//   Version               :   0.22.7.1
 //   File                  :   kestrel.go
 //   Created               :   26 Dec 2026
 //   Revised               :   26 Dec 2026 @ 12:00

@@ -4,6 +4,7 @@
   "theme": "dark",
   "welcomeSeen": true,
   "units": {
+    "altitude": "m",
     "angular": "moa",
     "atz": "moa",
     "charge": "gr",
@@ -92,6 +93,17 @@
   "entrySort": "location_asc_date_desc",
   "hints": true,
   "browser": "safari.app",
+  "weatherDevices": {
+    "kestrel": [
+      {
+        "date": "2026-12-26",
+        "model": "Kestrel 5700 Elite",
+        "version": ""
+      }
+    ],
+    "calypso": [],
+    "vortex": []
+  },
   "logLevel": "info",
   "listen": "127.0.0.1:0"
 }

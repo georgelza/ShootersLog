@@ -3929,6 +3929,44 @@ Tests: `TestGarminXLSXWithoutTitleRow`, `TestGarminXLSXBlankTitleRow`.
 - **Wording.** The upload/file row in Conditions is labelled **Environmental** (not Kestrel);
   `device` chooses the source. README Conditions and Settings Behaviour notes updated.
 
+#### 16.4.76 Collapsible right-hand cards and "get weather" (v0.22.7.1)
+
+- **Collapsible right cards.** Each right-hand card heading (`#card-entry`, `#card-conditions`,
+  `#card-page`, `#card-load`, `#card-group`, `#card-chrono`) gets the sidebar folds' disclosure
+  arrow via CSS (`▾` open / `▸` collapsed) and clicking the heading toggles `.card.collapsed`
+  (all children except the `h3` are hidden). Controls inside a heading (the weather button,
+  overlay tick, info button, copy # select) do not toggle the card. Collapse state lives on the
+  card element, so it survives the card being re-rendered in the session.
+- **"get weather".** The Conditions heading button is now labelled **get weather** (was
+  **weather**).
+- **Collapsed Entry heading.** When `#card-entry` is collapsed, its heading reads
+  `Entry: <date> · <location> · <shooter>` (same name as the left sidebar row/title bar); when
+  expanded it reads `Entry`. `applyEntryCardHeading()` runs on render and on the heading toggle.
+- **Version.** Relabelled **0.22.7.1**.
+
+#### 16.4.77 Settings Save stays open; Close reverts unsaved edits (v0.22.7.1)
+
+- **Save keeps Settings open.** `btn-prefs-save` writes `config.json` through `PUT /api/config`,
+  applies the saved config (theme, units, libraries, entries, report) and re-renders the Settings
+  body on the same tab with the saved values, preserving the pane scroll position, instead of
+  calling `close()`. `openSettings(page, keepBaseline)` only calls `showModal()` when the dialog
+  is not already open.
+- **Close / Revert button.** `openSettings` snapshots the saved config into `prefsBaseline`
+  (updated after each successful Save). The second there is an edit — `prefsInputDirty` is set on
+  the first `input` event as the user types (`prefsWeatherTextDirty` also covers the draft
+  Weather device versions fields after blur until Save/Add/Revert), and mutations from
+  change/click are compared with the baseline — the dialog button changes from **Close** to
+  **Revert**; clicking **Revert**
+  restores the baseline copy, re-renders Settings on the same tab
+  and stays open (the button is **Close** again). **Close** is only available when there is
+  nothing unsaved (on opening, or after Save), and closes normally without reverting. Esc on a
+  dirty Settings dialog is refused with a hint to use Revert or Save, then Close.
+- **Weather device version fields.** The Weather device versions inputs prefill from the latest
+  saved entry for the selected device; clicking **Save** also commits a typed make/model/version/
+  change date (and **Add / update version** keeps the values in the boxes instead of clearing
+  them), so after Save the entry box still shows the saved model and the history list has it.
+- README Settings notes updated.
+
 #### 16.5 Settings and units
 
 `config.json` is now written on first start and read on every start, and the page has a **Units…** dialog that changes it

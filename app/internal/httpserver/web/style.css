@@ -614,6 +614,12 @@ button.photo-fav { min-height: 22px; padding: 1px 6px; }
 
 /* the heading (i) buttons in the results cards sit inline with the heading */
 .card h3 .info-btn { margin-left: 5px; vertical-align: middle; }
+/* right-hand cards collapse from their heading, with the sidebar folds' arrows */
+.card h3 { cursor: pointer; user-select: none; }
+.card h3::before { content: "▾"; font-size: 10px; color: var(--placeholder); flex: 0 0 auto; }
+.card.collapsed h3::before { content: "▸"; }
+.card.collapsed > :not(h3) { display: none; }
+.card.collapsed h3 { margin-bottom: 0; }
 /* the gun row's rifle name reads from the same left edge as the fields above and below */
 #card-load dd.gun-row { justify-content: flex-start; text-align: left; }
 

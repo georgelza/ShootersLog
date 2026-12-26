@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.7
+//   Version               :   0.22.7.1
 //   File                  :   server.go
 //   Created               :   14 Dec 2026
 //   Revised               :   24 Dec 2026 @ 10:45
@@ -68,7 +68,7 @@ import (
 const (
 	Author    = "George Leonard"
 	Email     = "georgelza@gmail.com"
-	Version   = "0.22.7"
+	Version   = "0.22.7.1"
 	Copyright = "Copyright 2026, - G Leonard"
 )
 

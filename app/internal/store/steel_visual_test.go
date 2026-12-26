@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   store
-//   Version               :   0.22.7
+//   Version               :   0.22.7.1
 //   File                  :   steel_visual_test.go
 //   Created               :   19 Dec 2026
 //   Revised               :   19 Dec 2026

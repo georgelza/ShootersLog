@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.7
+//   Version               :   0.22.7.1
 //   File                  :   weather.go
 //   Created               :   26 Dec 2026
 //   Revised               :   26 Dec 2026 @ 11:00

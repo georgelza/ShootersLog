@@ -5,7 +5,7 @@
 //   Git REPO              :   https://github.com/georgelza/ShootersLog_Logbook
 //
 //   Package               :   httpserver
-//   Version               :   0.22.7
+//   Version               :   0.22.7.1
 //   File                  :   slload_test.go
 //   Created               :   20 Dec 2026
 //   Revised               :   20 Dec 2026 @ 14:30

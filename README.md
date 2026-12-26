@@ -165,7 +165,7 @@ Each zip also contains:
 - `logbook.md` and 
 - `README.md`, 
 
-all at the top level of the archive — **no enclosing folder** — so extracting a package into a directory places the app and its documents directly there. Unpacked copies of the same three packages (`deploy/shooterslog-macos-arm64-<version>/`, `deploy/shooterslog-windows-amd64-<version>/`, `deploy/shooterslog-linux-amd64-<version>/`), `deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them. The version is the `VERSION` in `Makefile`, e.g. `0.22.7`. `deploy/` and the built binaries are ignored by git.
+all at the top level of the archive — **no enclosing folder** — so extracting a package into a directory places the app and its documents directly there. Unpacked copies of the same three packages (`deploy/shooterslog-macos-arm64-<version>/`, `deploy/shooterslog-windows-amd64-<version>/`, `deploy/shooterslog-linux-amd64-<version>/`), `deploy/README.md` (deployment steps) and `deploy/SHA256SUMS` (hashes of the zips) are written beside them. The version is the `VERSION` in `Makefile`, e.g. `0.22.7.1`. `deploy/` and the built binaries are ignored by git.
 
 **Self-deploying into a root directory:**
 
@@ -320,7 +320,7 @@ The day's weather and geometry — one set for the whole day. All optional, all 
   status bar says why and the record still saves. The report prints altitude in the entry's
   altitude unit.
 - **Weather sources for Conditions.** Conditions can be filled three ways: **(1)** manual user
-  entry in each row; **(2)** the **weather** button in the Conditions heading, which calls
+  entry in each row; **(2)** the **get weather** button in the Conditions heading, which calls
   `GET /api/weather?lat=&lon=&date=&time=` for the entry date and coordinates and fills
   temperature, air pressure (station pressure), humidity, wind speed and wind direction (compass)
   from Open-Meteo's free historical archive (`archive-api.open-meteo.com/v1/archive`), falling
@@ -633,7 +633,7 @@ Pictures are capped at 1800 px and embedded as JPEG, so a report is a couple of 
 
 **Behaviour** also holds **Browser app**, **Date format** (`dd/mm/yyyy` or `mm/dd/yyyy`), **Time format** (`24h` or `12h`) and **Log level**. **Browser app** (`config.json` `browser`, blank = system default) names the application used to open web links: on macOS the app name or `.app` path (`Safari`, `Google Chrome`, `/Applications/Google Chrome.app`), on Windows/Linux an executable name or path (`chrome`, `firefox`). It is used by the Entry **Lat / long** Google Maps link and the About links; if the named browser cannot be launched the status bar reports the error. Dates in the entry list, entry label, Entry card, report and rifle timestamps follow the date format; chronograph times in the Chronograph Mappings list, drag envelope, hover card, time cells and report follow the time format. Stored values stay in their canonical form (dates `yyyy-mm-dd`, times 24h `HH:MM:SS`).
 
-**Settings is the one place settings are edited.** Every setting in `config.json` has a field here — the file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs, Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately. The window keeps one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top right. *Help ▸ About ShootersLog* shows the version, what the application is for, the author’s contact and the Git repository as a clickable link.
+**Settings is the one place settings are edited.** Every setting in `config.json` has a field here — the file is only where they are stored. The screen has **seven tabs** — Logbook, Units, Load files, Programs, Behaviour, Overlay, Report — and one *Save* writes the file and the window uses it immediately, **without closing the dialog** (it stays on the current tab with the saved values so several tabs can be edited and saved in one visit). The dialog button reads **Close** while everything is saved; as soon as a change is made it becomes **Revert**, which discards the unsaved changes back to the last saved settings and stays in the dialog. **Close** is shown again after *Save*, when there is nothing unsaved, and simply closes the dialog. The window keeps one size whichever tab is showing (sized to the largest, Units) and carries the program's icon at its top right. *Help ▸ About ShootersLog* shows the version, what the application is for, the author’s contact and the Git repository as a clickable link.
 
 | Tab | Fields |
 |:---|:---|
@@ -653,6 +653,8 @@ In the Settings dialog the fields take half of each row, so a full unit name or 
 **Dialogs can be moved.** Drag the **Settings** window by its heading or tab bar, and drag the **photo viewer** by the picture itself to anywhere on screen; fields, tabs and buttons still work as usual. A dialog opens centred again the next time it is shown. Values are stored in the entry's units in the file and in SI in memory, so switching units never changes a number's meaning.
 
 **Right panel.** The right-hand cards and shot table use the full panel width: the card grid and label/value columns are constrained with `minmax(0, 1fr)` and `min-width: 0` (including the Entry note textarea), so long values or a narrow resizer cannot push the right side of the panel past its column/window edge; everything fits inside the panel padding.
+
+**Collapsible cards.** Click a right-hand card heading (or its **▾** arrow, matching the sidebar folds) to collapse that card to just its heading (**▸**) and click again to expand it — for example collapse **Conditions** once entered to give the **Load** card more room. When the **Entry** card is collapsed its heading shows the entry name from the left sidebar — `Entry: <date> · <location> · <shooter>` — and returns to `Entry` when expanded. Controls inside a heading (the **get weather** button, overlay ticks, **(i)** hints, **copy #**) still work without collapsing the card.
 
 The list follows the unit pickers down the right-hand cards — Entry (altitude), Conditions, Target
 Page, Load, then the Group/Chronograph displays — in the same order. Volume values keep up to six
@@ -737,7 +739,7 @@ Keeping the records in `data/` and the program in `app/` means the two never mix
 ```json
 {
   "format": 1,
-  "app": "shooterslog 0.22.7",
+  "app": "shooterslog 0.22.7.1",
   "created_at": "2026-12-12T07:30:00Z",
   "modified_at": "2026-12-12T18:05:00Z",
   "units": { "velocity": "fps", "length": "in", "pressure": "hPa", ... },

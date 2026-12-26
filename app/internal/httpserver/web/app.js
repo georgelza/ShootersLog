@@ -1318,7 +1318,22 @@ el('prefs-tabs').addEventListener('click', (ev) => {
   if (tab) showPrefsTab(tab.dataset.prefs);
 });
 
-function openSettings(page = 'logbook') {
+// prefsBaseline is the saved config.json as it was when Settings opened (or last saved): Close
+// reverts state.cfg to it when there are unsaved edits, or simply closes when everything is saved.
+let prefsBaseline = null;
+// the Weather device versions form: the selected device and a commit function run by Save so a
+// typed make/model/version is not lost when Save refreshes the Settings body.
+let prefsWeatherDraft = null;
+let prefsWdDevice = 'kestrel';
+// true between the first keystroke in a Settings text field and the change/blur that commits it
+// into cfg, so the Close button turns into Revert immediately as the user types.
+let prefsInputDirty = false;
+// the Weather device versions fields edit a draft list (committed on Save/Add), so their typed
+// text keeps the button on Revert after blur until it is saved, added or reverted.
+let prefsWeatherTextDirty = false;
+
+function openSettings(page = 'logbook', keepBaseline = false) {
+  if (!keepBaseline) prefsBaseline = JSON.parse(JSON.stringify(state.cfg));
   const cfg = state.cfg;
   const box = el('prefs-body');
   box.innerHTML = '';
@@ -1550,8 +1565,9 @@ function openSettings(page = 'logbook') {
   wdIntro.className = 'hint prefs-intro';
   wdIntro.textContent = 'Record each environmental meter model and version and the date it took effect. When you apply a log reading, the version in effect on the entry/reading date is stored with the entry in logbook.json. Use the same change date again to update that version.';
   behaviour.appendChild(wdIntro);
-  let wdDevice = 'kestrel';
-  prefsChoice(behaviour, 'Device', wdDevice, WEATHER_DEVICES, (v) => { wdDevice = v; renderWdList(); });
+  let wdDevice = WEATHER_DEVICES.some(([id]) => id === prefsWdDevice) ? prefsWdDevice : 'kestrel';
+  const wdSorted = (device) => [...(cfg.weatherDevices[device] || [])]
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
   const wdInput = (label, placeholder = '') => {
     const inp = document.createElement('input');
     inp.type = 'text'; inp.placeholder = placeholder; inp.autocomplete = 'off';
@@ -1561,7 +1577,25 @@ function openSettings(page = 'logbook') {
   const wdModel = wdInput('Make / model', 'e.g. Kestrel 5700 Elite, Mini All-in-One, ACE');
   const wdVersion = wdInput('Version', 'e.g. firmware / app version');
   const wdDate = wdInput('Change date', datePref());
-  wdDate.value = fmtDate(new Date().toISOString().slice(0, 10));
+  const fillWdInputs = () => {
+    const items = wdSorted(wdDevice);
+    const last = items[items.length - 1];
+    wdModel.value = last?.model || '';
+    wdVersion.value = last?.version || '';
+    wdDate.value = last?.date ? fmtDate(last.date) : fmtDate(new Date().toISOString().slice(0, 10));
+    prefsWeatherTextDirty = false;
+  };
+  fillWdInputs();
+  for (const inp of [wdModel, wdVersion, wdDate]) {
+    inp.addEventListener('input', () => {
+      prefsWeatherTextDirty = true;
+      syncPrefsDirtyState();
+    });
+  }
+  const wdDeviceRow = prefsChoice(behaviour, 'Device', wdDevice, WEATHER_DEVICES, (v) => {
+    wdDevice = v; prefsWdDevice = v; fillWdInputs(); renderWdList();
+  });
+  wdDeviceRow.id = 'prefs-wd-device';
   const wdAdd = document.createElement('button');
   wdAdd.type = 'button';
   wdAdd.textContent = 'Add / update version';
@@ -1598,28 +1632,40 @@ function openSettings(page = 'logbook') {
     }
   }
   renderWdList();
-  wdAdd.onclick = () => {
+  // commitWdDraft writes the current make/model/version/change date into the history list when
+  // they differ from the saved row; Save calls it too, so typing a value and clicking Save keeps it.
+  const commitWdDraft = () => {
     const err = el('prefs-error');
-    const iso = parseDateValue(wdDate.value);
-    if (!iso) {
-      if (err) err.textContent = `Change date should look like ${datePref()}`;
-      return;
-    }
     const model = wdModel.value.trim();
     const version = wdVersion.value.trim();
     if (!model && !version) {
-      if (err) err.textContent = 'Give the device make/model or version (or both)';
-      return;
+      if (err) err.textContent = '';
+      return true;
+    }
+    const iso = parseDateValue(wdDate.value);
+    if (!iso) {
+      if (err) err.textContent = `Change date should look like ${datePref()}`;
+      return false;
     }
     const list = cfg.weatherDevices[wdDevice] || (cfg.weatherDevices[wdDevice] = []);
     const existing = list.find(x => x.date === iso);
+    if (existing && existing.model === model && existing.version === version) {
+      if (err) err.textContent = '';
+      prefsWeatherTextDirty = false;
+      return true;
+    }
     if (existing) { existing.model = model; existing.version = version; }
     else list.push({ date: iso, model, version });
     list.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
     if (err) err.textContent = '';
+    prefsWeatherTextDirty = false;
+    return true;
+  };
+  prefsWeatherDraft = commitWdDraft;
+  wdAdd.onclick = () => {
+    if (!commitWdDraft()) return;
     renderWdList();
-    wdModel.value = ''; wdVersion.value = '';
-    setHint(`weather device version recorded for ${weatherDeviceName(wdDevice)} from ${fmtDate(iso)} — Save writes config.json`);
+    setHint(`weather device version recorded for ${weatherDeviceName(wdDevice)} — Save writes config.json`);
   };
 
   const overlayPane = prefsPane(box, 'overlay');
@@ -1660,12 +1706,65 @@ function openSettings(page = 'logbook') {
 
   showPrefsTab(page);
   el('prefs-error').textContent = '';
-  el('prefs').showModal();
+  if (!el('prefs').open) el('prefs').showModal();
+  syncPrefsDirtyState();
 }
 
-el('btn-prefs-close').onclick = () => el('prefs').close();
+// The Settings button reads Close while everything is saved and changes to Revert the moment there
+// are unsaved edits: Revert restores the last saved settings and stays in the dialog; Close only
+// closes when there is nothing unsaved (after Save or no edits).
+function prefsIsDirty() {
+  if (prefsInputDirty || prefsWeatherTextDirty) return true;
+  if (!prefsBaseline) return false;
+  try { return JSON.stringify(state.cfg) !== JSON.stringify(prefsBaseline); } catch { return false; }
+}
+function syncPrefsDirtyState() {
+  const btn = el('btn-prefs-close');
+  if (!btn) return;
+  const dirty = prefsIsDirty();
+  btn.textContent = dirty ? 'Revert' : 'Close';
+  btn.title = dirty ? 'Discard unsaved settings and restore the saved values' : 'Close Settings';
+  btn.classList.toggle('revert', dirty);
+}
+el('prefs-body').addEventListener('input', () => {
+  prefsInputDirty = true;
+  syncPrefsDirtyState();
+});
+el('prefs-body').addEventListener('change', () => setTimeout(() => {
+  prefsInputDirty = false;
+  syncPrefsDirtyState();
+}, 0));
+el('prefs-body').addEventListener('click', () => setTimeout(() => syncPrefsDirtyState(), 0));
+
+el('btn-prefs-close').onclick = () => {
+  if (!prefsIsDirty()) { el('prefs').close(); return; }
+  const activePage = el('prefs-tabs').querySelector('.tab.active')?.dataset.prefs || 'logbook';
+  const scroll = el('prefs-body').scrollTop;
+  prefsInputDirty = false;
+  prefsWeatherTextDirty = false;
+  state.cfg = JSON.parse(JSON.stringify(prefsBaseline));
+  openSettings(activePage, true);
+  el('prefs-body').scrollTop = scroll;
+  syncPrefsDirtyState();
+  setHint('settings reverted — unsaved changes discarded');
+};
+el('prefs').addEventListener('cancel', (ev) => {
+  if (!prefsIsDirty()) return;
+  ev.preventDefault();
+  syncPrefsDirtyState();
+  setHint('settings have unsaved changes — click Revert to discard them or Save, then Close');
+});
+el('prefs').addEventListener('close', () => {
+  prefsWeatherDraft = null;
+  prefsBaseline = null;
+  prefsInputDirty = false;
+  prefsWeatherTextDirty = false;
+});
 el('btn-prefs-save').onclick = async () => {
   try {
+    // a make/model/version typed in the Weather device versions form is part of the save
+    if (prefsWeatherDraft && !prefsWeatherDraft()) return;
+    const activePage = el('prefs-tabs').querySelector('.tab.active')?.dataset.prefs || 'logbook';
     const res = await api('/api/config', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state.cfg),
     });
@@ -1676,13 +1775,24 @@ el('btn-prefs-save').onclick = async () => {
     await loadLoadLibraries();
     applyTheme();
     el('prefs-error').textContent = '';
-    el('prefs').close();
+    prefsInputDirty = false;
+    prefsWeatherTextDirty = false;
+    prefsBaseline = JSON.parse(JSON.stringify(state.cfg));
     await loadEntries();
     updateEntryLabel();
     renderLists(); renderResults(); draw();
     if (reportTab()) loadReport(); // the paper size and the theme are the report's too
+    // Save keeps the Settings dialog open on the current tab with the saved values; the button
+    // is Close again because there is nothing unsaved.
+    const scroll = el('prefs-body').scrollTop;
+    openSettings(activePage, true);
+    el('prefs-body').scrollTop = scroll;
+    syncPrefsDirtyState();
     setHint('settings saved — config.json');
-  } catch (err) { el('prefs-error').textContent = String(err.message || err); }
+  } catch (err) {
+    el('prefs-error').textContent = String(err.message || err);
+    syncPrefsDirtyState();
+  }
 };
 
 // ---------- moving a dialog around ----------
@@ -2538,6 +2648,18 @@ el('overlay-chooser-save').onclick = async () => {
 };
 
 // right-click the Group and Chronograph boxes in the results panel
+// clicking a right-hand card heading collapses/expands it (the arrow matches the sidebar folds);
+// controls inside a heading (weather button, overlay ticks, info buttons, copy # select) keep
+// working without collapsing the card.
+document.querySelector('.cards')?.addEventListener('click', (ev) => {
+  const h = ev.target.closest('.card > h3');
+  if (!h) return;
+  if (ev.target.closest('button, input, select, a, textarea, label')) return;
+  h.parentElement.classList.toggle('collapsed');
+  if (h.parentElement.id === 'card-entry') applyEntryCardHeading(h.parentElement);
+  ev.preventDefault();
+});
+
 for (const [id, which] of [['card-group', 'group'], ['card-chrono', 'chrono']]) {
   el(id).addEventListener('contextmenu', (ev) => {
     ev.preventDefault();
@@ -4508,12 +4630,24 @@ el('entry-label').oncontextmenu = (ev) => { ev.preventDefault(); openRenameEntry
 el('entry-label').title = ENTRY_TITLE;
 el('page-label').oncontextmenu = (ev) => { ev.preventDefault(); renamePlace(currentPlace()); };
 
+// applyEntryCardHeading keeps the Entry card heading as "Entry" while open, and shows the entry's
+// name from the left sidebar (date · location · shooter) when the card is collapsed.
+function applyEntryCardHeading(box = el('card-entry'), e = state.doc?.entry) {
+  if (!box) return;
+  const h = box.querySelector('h3');
+  if (!h) return;
+  h.textContent = e && box.classList.contains('collapsed')
+    ? `Entry: ${fmtDate(e.date)} · ${e.location?.name || ''} · ${e.shooter || ''}`
+    : 'Entry';
+}
+
 // the day itself: event, shooter, date, place
 function renderEntry() {
   const e = state.doc?.entry;
   const box = el('card-entry');
-  if (!e) { box.innerHTML = '<h3>Entry</h3>'; return; }
+  if (!e) { box.innerHTML = '<h3>Entry</h3>'; applyEntryCardHeading(box); return; }
   box.innerHTML = '<h3>Entry</h3>';
+  applyEntryCardHeading(box, e);
   const dl = document.createElement('dl');
 
   const add = (label, value, onchange, type = 'text', step = 'any') => {
@@ -6504,7 +6638,7 @@ function renderConditions() {
   const weatherBtn = document.createElement('button');
   weatherBtn.type = 'button'; weatherBtn.className = 'mini';
   weatherBtn.id = 'btn-conditions-weather';
-  weatherBtn.textContent = 'weather';
+  weatherBtn.textContent = 'get weather';
   weatherBtn.style.marginLeft = 'auto';
   weatherBtn.title = 'Look up temperature, humidity, pressure and wind for the entry\'s date and latitude/longitude (Open-Meteo historical weather)';
   weatherBtn.onclick = () => weatherLookup();

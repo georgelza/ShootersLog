@@ -38,11 +38,11 @@ Wails window in `app/`. ChamberSim is only an external source of `.csrload` load
   check and, where the logic is testable, a Go test.
 - **Formatting.** Run `gofmt -w` on changed Go files; match the existing Allman-like/Go style and
   the page's existing JS/CSS conventions. Never reformat untouched code in the same change.
-- **Version.** The application version lives in `VERSION ?= 0.22.7` at the top of the root
+- **Version.** The application version lives in `VERSION ?= 0.22.7.1` at the top of the root
   `Makefile` and is passed with `-ldflags "-X main.version=$(VERSION)"`; keep `app/wails.json`
   `productVersion` in step if the version changes. `make deploy` also passes it to
   `packaging/package.sh`, so packages and unpacked folders are named
-  `shooterslog-<platform>-<arch>-<version>` (e.g. `shooterslog-linux-amd64-0.22.7.zip`).
+  `shooterslog-<platform>-<arch>-<version>` (e.g. `shooterslog-linux-amd64-0.22.7.1.zip`).
 - **UI stays usable.** Readable labels, consistent capitalisation, clickable **(i)** hints for
   non-obvious fields, visible actions, and settings remembered in `config.json` (or per target in
   `logbook.json` when the choice is target-specific, such as overlay rows/visibility). Update
